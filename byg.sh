@@ -100,7 +100,13 @@ fi
 
 echo "== Bygger OneSFTP.exe =="
 RC="$(command -v windres || command -v llvm-windres)"
-"$RC" onesftp.rc -O coff -o onesftp_res.o
+# --codepage=65001: onesftp.rc er UTF-8. llvm-windres (MSYS2 CLANG64) ignorerer
+# "#pragma code_page" og ville ellers lave æ/ø/å om til Ã¦/Ã¸/Ã¥ i menuer og vinduer.
+"$RC" --codepage=65001 onesftp.rc -O coff -o onesftp_res.o
+if perl -0777 -ne 'exit(/\xc3\x00[\x85\x86\x98\xa5\xa6\xb8]\x00/ ? 0 : 1)' onesftp_res.o; then
+    echo "FEJL: æ/ø/å er blevet forkert kodet i ressourcerne (onesftp.rc) – bygger IKKE."
+    exit 1
+fi
 # loadcfg.S: CFG-tabellerne + "hent faste DLL'er KUN fra System32" (DependentLoadFlags)
 clang -c loadcfg.S -o loadcfg.o
 
