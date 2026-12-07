@@ -14,3 +14,9 @@ hjemme i et repo (GitHubs hemmeligheds-scanning afviser dem med rette).
 
 openssl.sha256 er rettet tilsvarende (3637 filer). Ved opdatering til en
 ny OpenSSL-version: fjern de samme filer igen, før manifestet laves.
+
+Bemærk ved Git: OpenSSL's egen openssl/.gitignore skjuler 5 filer, der
+hører til kildekoden (4 stk. doc/man1/openssl-*-options.pod og
+include/crypto/riscv_arch.def). De er tilføjet med "git add -f". Ved en ny
+OpenSSL-version: kør "git status --ignored" og tilføj den slags filer igen –
+ellers stopper byg.sh, fordi manifestet ikke passer.
