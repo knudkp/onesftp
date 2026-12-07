@@ -31,7 +31,7 @@
 #define UPD_PORT UPD_TEST_HTTP_PORT
 #define UPD_SECURE 0
 #endif
-#define UPD_PATH L"/knudepunktet/programmer/onesftp-version.txt"
+#define UPD_PATH L"/knudepunktet/versioner/onesftp-version.txt"
 #define UPD_DOWNLOAD L"https://knuds.net/knudepunktet/programmer/onesftp.zip"
 #define UPD_MAX 4096
 #define UPD_INTERVAL (20 * 3600)                     /* højst ca. én gang i døgnet */

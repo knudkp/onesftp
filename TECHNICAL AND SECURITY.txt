@@ -429,7 +429,7 @@ programs, or Site Manager → Import)
   issuers, see below).
 - Update check (can be turned off): at most once a day a small text
   file is fetched over HTTPS (TLS 1.2+) from
-  https://knuds.net/knudepunktet/programmer/onesftp-version.txt.
+  https://knuds.net/knudepunktet/versioner/onesftp-version.txt.
   No redirects, at most 4 KB. Nothing about you is sent. OneSFTP never
   downloads or runs programs itself – "Download now" just opens the
   link in your browser. Messages with links or email addresses are not

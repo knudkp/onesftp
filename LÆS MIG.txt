@@ -20,6 +20,8 @@ NYT I 1.7.2
   Kategori, Hændelse) – klik igen for omvendt rækkefølge.
 - Hele koden er gennemgået med en statisk kodeanalyse (clang), og de
   fund, der kunne give fejl, er rettet.
+- Opdateringstjekket henter nu versionsfilen fra knuds.net/knudepunktet/
+  versioner/ (før: programmer/). Har du 1.7.1, så hent 1.7.2 selv én gang.
 
 
 NYT I 1.7.1

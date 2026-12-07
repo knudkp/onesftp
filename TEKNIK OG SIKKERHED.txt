@@ -411,7 +411,7 @@ programmer, eller Site Manager → Importér)
   udstedere, se nedenfor).
 - Opdateringstjek (kan slås fra): højst én gang i døgnet hentes en lille
   tekstfil over HTTPS (TLS 1.2+) fra
-  https://knuds.net/knudepunktet/programmer/onesftp-version.txt.
+  https://knuds.net/knudepunktet/versioner/onesftp-version.txt.
   Ingen omdirigeringer, højst 4 KB. Der sendes intet om dig. OneSFTP
   henter eller kører aldrig programmer selv – "Hent nu" åbner bare
   linket i din browser. Beskeder med links eller e-mailadresser vises

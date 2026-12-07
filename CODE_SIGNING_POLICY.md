@@ -21,7 +21,7 @@ Every signing request is approved manually by an approver. All team members use 
 
 This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it.
 
-The only automatic network access is the optional update check: at most once a day OneSFTP downloads the small text file `https://knuds.net/knudepunktet/programmer/onesftp-version.txt` over HTTPS. No personal data is sent. It can be turned off under *Settings → Security → "Check for updates automatically"*. Certificate revocation checks (OCSP/CRL) are made by Windows to the issuer of a server certificate only when the user connects to that server.
+The only automatic network access is the optional update check: at most once a day OneSFTP downloads the small text file `https://knuds.net/knudepunktet/versioner/onesftp-version.txt` over HTTPS. No personal data is sent. It can be turned off under *Settings → Security → "Check for updates automatically"*. Certificate revocation checks (OCSP/CRL) are made by Windows to the issuer of a server certificate only when the user connects to that server.
 
 ## Build integrity
 

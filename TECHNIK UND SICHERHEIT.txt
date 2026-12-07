@@ -457,7 +457,7 @@ importieren, oder Site Manager → Importieren)
   Zertifikatsausstellern, siehe unten).
 - Update-Prüfung (abschaltbar): höchstens einmal täglich wird eine
   kleine Textdatei über HTTPS (TLS 1.2+) geladen von
-  https://knuds.net/knudepunktet/programmer/onesftp-version.txt.
+  https://knuds.net/knudepunktet/versioner/onesftp-version.txt.
   Keine Weiterleitungen, höchstens 4 KB. Es wird nichts über Sie
   gesendet. OneSFTP lädt oder startet nie selbst Programme – „Jetzt
   laden“ öffnet nur den Link in Ihrem Browser. Meldungen mit Links oder
