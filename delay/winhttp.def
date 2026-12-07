@@ -1,0 +1,15 @@
+LIBRARY winhttp.dll
+EXPORTS
+    WinHttpAddRequestHeaders
+    WinHttpCloseHandle
+    WinHttpConnect
+    WinHttpOpen
+    WinHttpOpenRequest
+    WinHttpQueryHeaders
+    WinHttpQueryOption
+    WinHttpReadData
+    WinHttpReceiveResponse
+    WinHttpSendRequest
+    WinHttpSetOption
+    WinHttpSetTimeouts
+    WinHttpWriteData

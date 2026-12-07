@@ -1,0 +1,8 @@
+OneSFTP.exe
+OneSFTP.exe.sha256
+*.o
+openssl-clang64/
+libssh2-clang64/
+openssl-byg/
+libssh2-byg/
+delaylib/

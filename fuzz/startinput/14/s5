@@ -1,0 +1,9 @@
+[connections]
+1=A
+[A]
+host=ftps://ftp.example.dk:2121
+username=k
+password=0011223344556677
+[B]
+server=[::1]:22
+user=b

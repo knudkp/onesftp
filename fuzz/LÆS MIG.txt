@@ -1,0 +1,28 @@
+OneSFTP – fuzz-test af alt, der læser data fra servere
+======================================================
+Testene kører OneSFTP's egne fortolkere (trukket ordret ud af kilden i
+mappen over af extract.py) med libFuzzer, AddressSanitizer og
+UndefinedBehaviorSanitizer. Kræver Linux eller WSL med clang.
+
+- Generér:  python3 gen.py
+- Byg (F = -g -O1 -fsanitize=fuzzer,address,undefined):
+    clang $F -DT=1 fuzz.c -o fz1      (T=1..9, se nedenfor)
+    clang $F kc/drv.c -o fz10         (nøglefiler)
+    clang $F fzupd.c -o fz12          (opdateringens versionsfil)
+    python3 gen13.py && clang $F fz13.c -o fz13
+                                      (importfiler: INI-læser, navne og
+                                       godkendte servere – brug -dict=ini.dict)
+    python3 gen14.py && clang $F fz14.c -o fz14
+                                      (import fra andre programmer: Total
+                                       Commander, WinSCP, FileZilla, PuTTY,
+                                       ssh config, Cyberduck, MobaXterm –
+                                       brug -dict=imp.dict)
+    python3 gen15.py && clang $F fz15.c -o fz15
+                                      (sprog: sprogfilerne og genkendelsen af
+                                       færdige beskeder – kør fra mappen fuzz,
+                                       så ../sprog/de.txt findes; brug
+                                       -dict=lang.dict)
+- Mål 1-9: 1 FTP LIST, 2 MLSD, 3 PASV/EPSV/FEAT, 4 WebDAV, 5 HTTP-
+  oversigt, 6 S3, 7 Azure, 8 TFTP, 9 base64/URL/XML/datoer
+- Kør fx:  mkdir k1 && ./fz1 k1 startinput/1 -max_total_time=600
+  (mål 4-7: tilføj -dict=xml.dict)

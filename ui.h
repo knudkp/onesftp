@@ -1,0 +1,83 @@
+/*
+ * OneSFTP - ui.h : fælles for GUI-filerne
+ * (c) 2026 Knud Kjølhede Petersen
+ */
+#ifndef ONESFTP_UI_H
+#define ONESFTP_UI_H
+#include "onesftp.h"
+#include <wctype.h>
+
+int  dlg_sites(HWND owner, Site *out);
+int  dlg_input(HWND owner, const wchar_t *title, const wchar_t *prompt, wchar_t *buf, int cap, int flags);
+#define IN_PASSWORD 1
+#define IN_SELNAME  2
+int  dlg_props(HWND owner, const wchar_t *name, const wchar_t *info, unsigned *mode, int *recursive, int canrec);
+int  dlg_settings(HWND owner);
+void dlg_text(HWND owner, const wchar_t *title, const wchar_t *text, int islog);
+int  dlg_sync(HWND owner, const wchar_t *text, int *del, int *sizeonly);
+int  ask_dialog(HWND owner, int kind, const wchar_t *text);
+int  confirm(HWND owner, const wchar_t *title, const wchar_t *text);
+int  confirm_no(HWND owner, const wchar_t *title, const wchar_t *text);
+void msg_error(HWND owner, const wchar_t *title, const char *utf8);
+void msg_info(HWND owner, const wchar_t *title, const wchar_t *text);
+int  vault_ask_unlock(HWND owner);
+int  lock_screen(HWND owner);
+/* export.c: eksport/import af indstillinger (settings.ini) */
+int  cfg_export(HWND owner);               /* 1 = eksporteret */
+int  cfg_import(HWND owner);               /* 1 = noget er importeret og gemt */
+int  site_export(HWND owner, const wchar_t *name);
+void protect_window(HWND h);
+/* importapp.c */
+int  dlg_import_apps(HWND owner);
+/* about.c / tech.c */
+void dlg_about(HWND owner);
+HWND about_hwnd(void);
+void about_update_text(const wchar_t *t);
+void tech_show(HWND owner);
+/* logwin.c: logvinduet */
+void log_window(HWND owner);
+HWND log_window_hwnd(void);
+int  log_export_file(const wchar_t *path, int csv, int onlyShown);
+/* dnd.c: træk og slip */
+#define WM_APP_DND       (WM_APP + 42)   /* wParam = kildepanel, lParam = 1: flyt */
+#define WM_APP_DNDFILES  (WM_APP + 43)   /* lParam = DndFiles* (frigives af modtageren) */
+typedef struct DndCallbacks { HWND hwnd; int (*hit)(POINT screen); } DndCallbacks;
+typedef struct DndFiles { int side, n; wchar_t **v; } DndFiles;
+int   dnd_init(const DndCallbacks *cb);
+void  dnd_done(void);
+DWORD dnd_drag(int side, const wchar_t *const *files, int n);
+void  dnd_files_free(DndFiles *df);
+void center_on(HWND dlg, HWND owner);
+void set_icon(HWND dlg);
+INT_PTR dlgbox(int id, HWND owner, DLGPROC proc, LPARAM lp);
+HWND dlgcreate(int id, HWND owner, DLGPROC proc, LPARAM lp);
+
+/* theme.c */
+enum { TH_LIGHT = 0, TH_DARK = 1, TH_HC = 2, TH_USER = 3 };
+typedef struct Theme {
+    int dark, hc, user;
+    COLORREF bg, fg, panelBg, panelFg, hidden, mark, pathActBg, pathBg, pathFg, selBg, selFg, selInBg, statusBg, statusFg, line;
+} Theme;
+extern Theme g_th;
+/* egne farver: de 15 farver, brugeren kan ændre (rækkefølgen er den, de gemmes i) */
+#define TH_NCOL 15
+#define TH_UNSET 0xFF000000u                     /* farven er ikke ændret: brug grundtemaets */
+COLORREF *theme_slot(Theme *t, int i);
+void theme_base(int which, Theme *out);          /* grundtemaets farver uden at ændre noget */
+#define TH_OWN() (g_th.dark || g_th.hc || g_th.user)   /* tegner vi selv farverne? */
+int  dlg_colors(HWND owner, void (*apply)(void));
+void theme_init(int which);
+void theme_window(HWND h);
+void theme_dialog(HWND h);
+int  theme_dlgmsg(HWND h, UINT m, WPARAM w, LPARAM l, INT_PTR *res);
+HBRUSH theme_brush(COLORREF c);
+int  theme_menubar(HWND h, UINT m, WPARAM w, LPARAM l, LRESULT *res);
+void theme_control(HWND c, int kind);
+#define TC_LIST   1
+#define TC_EDIT   2
+#define TC_BUTTON 3
+#define TC_STATUS 4
+
+#include "lang.h"
+
+#endif

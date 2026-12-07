@@ -1,0 +1,12 @@
+OneSFTP
+=======
+OneSFTP er lavet af Knud Kjølhede Petersen (c) 2026.
+
+Programmet er gratis at bruge – privat og i virksomheder.
+Det må deles videre i uændret form.
+
+Ved fair brug overvej en donation: paypal.me/knudkp
+
+Tredjepartskomponent:
+OneSFTP indeholder libssh2 (https://libssh2.org), der er udgivet under
+BSD-3-licensen. Se filen LICENS-libssh2.txt.

@@ -1,0 +1,5 @@
+LIBRARY mpr.dll
+EXPORTS
+    WNetAddConnection2W
+    WNetCancelConnection2W
+    WNetGetConnectionW

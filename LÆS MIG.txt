@@ -1,0 +1,626 @@
+OneSFTP 1.7.0 – filoverførselsklient til Windows 11
+====================================================
+SFTP · SCP · FTP · FTPES · FTPS · WebDAV · Amazon S3 (+ R2, B2, Wasabi,
+DigitalOcean Spaces, MinIO) · Azure Blob · Windows-deling (SMB) ·
+HTTP/HTTPS (læsning) · TFTP
+(c) 2026 Knud Kjølhede Petersen
+
+OneSFTP er en filoverførselsklient med to paneler i stil med WinSCP og
+Total Commander – samme tastatur, samme arbejdsgang. Skrevet i ren C
+(Win32) og leveret som én selvstændig OneSFTP.exe uden installation og
+uden DLL'er.
+
+
+NYT I 1.7.0 (SIKKERHED)
+-----------------------
+- Kvantesikker SSH: SFTP og SCP bruger nu ML-KEM-nøgleudveksling
+  (mlkem768x25519-sha256 m.fl.), når serveren kan det (OpenSSH 9.9 og
+  nyere). Det beskytter mod, at nogen optager trafikken i dag og
+  knækker den med en kvantecomputer om nogle år. Loggen viser metoden
+  ("Forbundet: ... mlkem768x25519-sha256").
+- SSH-kryptografien kommer nu fra OpenSSL 3.5 LTS (bygget ind, kun
+  kryptografien, kontrolleret med SHA-256) i stedet for Windows' CNG.
+  TLS (FTPS, https) bruger stadig Windows' Schannel.
+- ed25519-nøglefiler virker nu direkte (også med kode) – ingen agent
+  nødvendig.
+- Master-adgangskoden og eksportfilernes kode beskyttes nu med Argon2id
+  (256 MiB, 3 runder, 4 spor) i stedet for PBKDF2. En eksisterende
+  master-adgangskode opgraderes automatisk første gang, du skriver den.
+  Gamle eksportfiler kan stadig importeres.
+- Control Flow Guard (CFG) og CET-skyggestak er bygget ind i
+  OneSFTP.exe (programmet oversættes nu med clang/LLVM). Windows henter
+  desuden programmets faste DLL'er kun fra System32.
+- Ny indstilling "Ekstra hærdning" (Sikkerhed, standard til): ACG,
+  streng håndtagskontrol, EAF/IAF, sidekanal-isolation (Spectre),
+  tvungen ASLR, CFG strict og RedirectionGuard. Loggen viser ved hver
+  start, hvad der er aktivt.
+- Nødudgang: kan OneSFTP ikke starte, så start den med
+      OneSFTP.exe /uden-haerdning
+  og slå "Ekstra hærdning" fra under Indstillinger → Sikkerhed.
+- Om OneSFTP viser OpenSSL-versionen og den nye beskyttelse.
+
+
+NYT I 1.6.0
+-----------
+- Sprog: ny menu Sprog med små flag – Dansk (altid først), Deutsch og
+  English. Skiftet sker med det samme: menuer, knapper, kolonner,
+  beskeder, hjælp og "Teknik og sikkerhed". Første gang følger
+  OneSFTP Windows' sprog (dansk, tysk – ellers engelsk). Loggen skrives
+  altid på dansk. Oversættelserne ligger i kilde\sprog og kan rettes der.
+- Egne farver: Vis → Tema → "Tilpas egne farver..." – vælg selv 15
+  farver (fx en rød markeringsbjælke) oven på lyst eller mørkt tema. Du
+  ser ændringen med det samme, og "Hurtigt valg" har færdige forslag
+  (Rød markering, Mørk med rød markering, Grøn terminal, Havblå, Varm
+  sepia). Annullér fortryder alt.
+- Bærbar tilstand: Indstillinger → "Bærbar tilstand". Alle data flyttes
+  til mappen OneSFTP-data ved siden af OneSFTP.exe, så programmet kan
+  ligge på et USB-stik. Se afsnittet BÆRBAR TILSTAND nedenfor.
+- Sprogmenuen har også "Automatisk (følg Windows)" nederst – den viser,
+  hvilket sprog Windows giver lige nu.
+- "Om OneSFTP" har fået et animeret 3D-logo: flisen med ikonet drejer
+  roligt med lys, glans og skygge, og små datapakker løber hen over
+  banneret. Står stille, hvis animationer er slået fra i Windows.
+- Mere sikkerhed (gratis, fra Windows selv):
+  - Tilbagekaldte certifikater afvises altid – også for WebDAV, S3 og
+    Azure, hvor Windows ellers ikke tjekker det.
+  - Kun DLL'er signeret af Microsoft må indlæses i OneSFTP (kan slås fra
+    under Indstillinger → Sikkerhed, fx hvis en skærmlæser ikke virker).
+  - Ingen indsprøjtning via gamle udvidelsespunkter, kun Windows'
+    skrifttyper, heap-stop ved ødelagt hukommelse og _FORTIFY_SOURCE.
+  - Loggen viser ved hver start, hvilke beskyttelser der er aktive.
+- Site Manager er gjort lidt bredere, så længere tekster (tysk) kan være
+  der.
+- Rettet (fundet af den nye fuzz-test før udgivelsen): en sprogfil med
+  et ukendt %-felt gav en lille hukommelseslækage, når linjen blev
+  afvist.
+- Teknik-dokumentet findes nu også på engelsk og tysk:
+  TECHNICAL AND SECURITY.txt og TECHNIK UND SICHERHEIT.txt.
+- Nye selvtests: /portabletest og /langtest (se KOMMANDOLINJE).
+
+
+NYT I 1.5.0
+-----------
+- Træk og slip mellem de to paneler (Shift = flyt), fra Stifinder ind
+  på et panel og lokale filer ud til Stifinder.
+- Loggen (Ctrl+L) er bygget om: ALT, hvad programmet gør, logges med
+  tid, niveau og kategori. Filter, søgning, "følg med", kopiér,
+  eksport til .txt og .csv (Excel) og "Rens loggen". Gemmes i
+  onesftp.log, så du kan se tilbage efter en genstart.
+- Importér forbindelser fra andre programmer: Total Commander (FTP og
+  SFTP-plugin), WinSCP, FileZilla, PuTTY, KiTTY, OpenSSH (ssh config),
+  Cyberduck/Mountain Duck og MobaXterm. Du ser listen og vælger selv.
+- Site Manager: Eksportér én forbindelse til en fil (fx til en
+  kollega) – adgangskoden kun med, hvis du vælger det, og så krypteret.
+- Alle drevtyper: drevlisten viser type, navn og ledig plads.
+  Netværksstier (\\server\deling, og \\server viser delingerne),
+  stier over 260 tegn, USB-drev der sættes i/tages ud, og tydelig
+  advarsel, når et drev ikke har papirkurv. Alt+F1/F2 har også genveje
+  til Skrivebord, Dokumenter, Overførsler og OneDrive.
+- Ny "Om OneSFTP" med knappen "Søg efter opdatering", exe-filens
+  SHA-256 og datamappen.
+- Nyt dokument: TEKNIK OG SIKKERHED.txt (også under Hjælp) – alt om,
+  hvad programmet kan, gør og hvordan det beskytter dig.
+- Rettet (fundet af de nye tests før udgivelsen): import kunne lave et
+  forbindelsesnavn med [ ], og FileZilla-koder med ugyldig base64 blev
+  til en forkert kode i stedet for ingen kode.
+
+
+NYT I 1.4.0
+-----------
+- Eksportér og importér indstillinger (menuen Indstillinger eller
+  knapperne nederst i Indstillinger). Filen hedder som standard
+  settings.ini og gemmes i Dokumenter – fx som backup eller for at flytte
+  OneSFTP til en anden pc. Se afsnittet EKSPORT OG IMPORT nedenfor.
+- Adgangskoder kommer KUN med i eksporten, hvis du sætter kryds – og så
+  krypteret med en kode, du selv vælger.
+- ?-ikonerne i Indstillinger er gjort mindre og står nu til venstre for
+  hvert felt.
+- Når et valg giver mindre sikkerhed (ukrypteret login, fjerne master-
+  adgangskoden, rettigheder 666/777 eller en import, der slår sikkerhed
+  fra), er "Nej" forvalgt – et hurtigt tryk på Enter ændrer intet.
+- Hjælpen (F1) er opdateret med alt nyt fra 1.3.0 og 1.4.0.
+
+
+NYT I 1.3.0
+-----------
+- Indstillinger har fået tre faner: Generelt, Sikkerhed og Forbindelse.
+- Hjælp ved hver indstilling: hold musen over feltet eller det blå
+  ?-ikon, og en forklaring vises (i samme farver som temaet). Klik på
+  ?-ikonet for at få forklaringen i et vindue.
+- Sider, der er for lange til vinduet, kan rulles (også med musehjulet,
+  og Tab ruller automatisk til det felt, der får fokus).
+- Nyt under Forbindelse:
+  - Åbn nye forbindelser i højre panel, venstre panel eller det aktive
+    panel.
+  - Tidsgrænse for at forbinde (5-120 sek., før var den fast 20 sek.).
+  - Livstegn (keepalive) efter X sek. uden aktivitet, så webhotellet
+    ikke lukker forbindelsen (0 = fra).
+  - Maks. upload- og downloadhastighed i KB/s, så resten af netværket
+    (fx videomøder) ikke går i stå under store overførsler.
+- Nyt under Sikkerhed:
+  - Lås OneSFTP, når Windows låses (Win+L) eller går i dvale. Kører der
+    en overførsel, låses der, når den er færdig. (Standard: til.)
+  - Gem aldrig adgangskoder – du skriver koden ved hver forbindelse.
+    Slår du det til, tilbyder OneSFTP at slette de koder, der allerede
+    er gemt. Gælder også import fra WinSCP/FileZilla.
+
+
+NYT I 1.2.3
+-----------
+- SSH-biblioteket libssh2 ligger nu med i kildekoden (kilde/libssh2).
+  OneSFTP bygges helt uden at hente noget fra nettet, og byg.sh
+  kontrollerer alle 81 libssh2-filer mod en SHA-256-liste før hvert byg –
+  er en eneste fil ændret, bygges der ikke.
+- Opdateringsbeskeden viser aldrig links, webadresser eller e-mail-
+  adresser fra versionsfilen. Selv hvis knuds.net blev hacket, kan
+  beskeden ikke sende dig hen et andet sted – "Hent nu" går altid til
+  den faste adresse på knuds.net.
+
+
+NYT I 1.2.2 (SIKKERHED + VIGTIG FTP-RETTELSE)
+---------------------------------------------
+- FTP: på servere med MLSD (ProFTPD, Pure-FTPd, FileZilla Server og de
+  fleste moderne servere) viste mapper kun den FØRSTE fil. Rettet.
+- WebDAV: en server kunne få OneSFTP til at gå ned med et bestemt svar
+  (fundet ved fuzz-test). Rettet.
+- TFTP: et svar fra serveren kunne få OneSFTP til at læse forbi enden af
+  netværkspakken. Rettet.
+- FTP: PASV/EPSV-svar valideres nu strengt (porte 1-65535, adresser
+  0-255) – før kunne en server sende ugyldige tal.
+- En server kan ikke længere få OneSFTP til at æde al hukommelsen ved at
+  sende uendelige svar: mappelister og svar har et loft (64-128 MB),
+  og alle steder, hvor hukommelse udvides, tjekkes nu.
+- S3/Azure: navne, der ikke ligger under den åbne mappe, afvises.
+- FTP: på servere, hvor rettigheder, ejer og gruppe er valgfri oplysninger,
+  slår OneSFTP dem nu til (OPTS MLST), så kolonnerne bliver udfyldt.
+- Datoer fra servere kontrolleres (fx år 1601-9999).
+- Opdateringsbesked: OneSFTP tjekker højst én gang i døgnet, om der er en
+  ny version, og fortæller det. Sikkerhedsopdateringer kan ikke springes
+  over. Se afsnittet OPDATERINGER.
+- Al kode, der læser data fra servere, er fuzz-testet med
+  AddressSanitizer og UndefinedBehaviorSanitizer: ca. 190 millioner
+  tilfældige og ondsindede svar på tværs af 13 fortolkere (FTP-lister,
+  MLSD, FEAT, PASV/EPSV, WebDAV, HTTP, S3, Azure, TFTP, nøglefiler,
+  FileZilla-import og versionsfilen). Testprogrammerne ligger i
+  kilde/fuzz.
+
+
+NYT I 1.2.1 (SIKKERHEDSOPDATERING – OPDATÉR VENLIGST)
+-----------------------------------------------------
+- SSH-biblioteket libssh2 er opdateret. Den hidtidige version (1.11.1)
+  har kritiske huller, bl.a. CVE-2026-55200, hvor en ondsindet eller
+  kompromitteret SSH-server kan køre kode på din pc, før du er logget
+  ind. Der findes offentlig angrebskode. libssh2-projektet har endnu
+  ikke udgivet en rettet version, så OneSFTP bygges nu på en fastlåst
+  udgave af libssh2's hovedgren, som indeholder alle rettelserne
+  (CVE-2026-55200, -55199, -7598, -66032, -66033, -66034, -66035 og
+  CVE-2025-15661). Hjælp → Om viser hvilken udgave der er indbygget.
+  Gælder SFTP og SCP – de andre protokoller bruger ikke libssh2.
+- Nøglefiler virker nu i alle almindelige formater. Før kunne kun
+  RSA-nøgler i det gamle PEM-format bruges, så nøgler lavet med
+  ssh-keygen (OpenSSH-format) fejlede. Nu virker:
+  - RSA og ECDSA (P-256, P-384, P-521) i OpenSSH-format
+  - kodebeskyttede OpenSSH-nøgler (aes256-ctr, ssh-keygens standard)
+  - PEM (RSA og EC) og PKCS#8
+  - stier med æ, ø, å og mellemrum
+- Tydelige fejlbeskeder for nøgler, der ikke kan bruges direkte
+  (ed25519, PuTTY .ppk, krypteret PKCS#8, DSA, eller hvis man har
+  valgt .pub-filen ved en fejl) – med forklaring på hvad man gør.
+- Testet med 27.000 tilfældigt beskadigede nøglefiler uden nedbrud.
+
+
+NYT I 1.2
+---------
+- Seks nye protokoller: Amazon S3 og S3-kompatible, Azure Blob Storage,
+  Windows-deling (SMB), HTTP og HTTPS (kun læsning) samt TFTP.
+- Nye skabeloner i Site Manager: Amazon S3, Cloudflare R2, Backblaze B2,
+  Wasabi, DigitalOcean Spaces, MinIO, Azure Blob, Windows-deling og TFTP.
+- Site Manager tilpasser felterne til protokollen (fx "Access key" og
+  "Secret key" for S3, "Konto" og "Kontonøgle" for Azure).
+- Lås hele programmet: master-adgangskoden kræves ved start, og ALT
+  krypteres – forbindelser (også værtsnavne), godkendte servere og
+  overførselsloggen.
+- Glemt koden? Låseskærmen har "Glemt koden – nulstil OneSFTP", som
+  sletter alt (skriv NULSTIL for at bekræfte).
+- Gætte-bremse: hvert forkert forsøg fordobler ventetiden (op til 60 sek).
+- Stærkere nøgleafledning: PBKDF2 med 1.000.000 runder + AES-256-GCM.
+- Kodevinduer skjules for skærmoptagelse, Teams-deling og fjernsupport.
+- Kopierede stier ryddes fra udklipsholderen efter 30 sekunder.
+- Beskyttelse mod DLL-kapring og ekstra hærdning af programfilen.
+- Nye kolonner: Attributter, Ejer og Gruppe. Højreklik på en
+  kolonneoverskrift for at vise/skjule kolonner. Træk for at flytte.
+  Klik for at sortere. Valget huskes.
+- Indstillinger har fået to sider (Generelt / Sikkerhed), og under
+  Generelt kan du nu vælge:
+  - Husk vinduets placering og størrelse
+  - Startmappe for venstre og højre panel (sidst brugte eller fast mappe)
+
+
+PROTOKOLLER
+-----------
+- SFTP (anbefales) og SCP – SSH med ECDH, ChaCha20/AES-GCM/AES-CTR
+- FTP, FTP med TLS (FTPES, port 21) og implicit FTPS (port 990),
+  TLS 1.3 hvor serveren kan, ellers TLS 1.2
+- WebDAV over http og https (Nextcloud, ownCloud, Synology m.fl.)
+- Amazon S3 og S3-kompatible:
+  - Brugernavn = Access key, adgangskode = Secret key.
+  - Mappen "/" viser dine buckets; F7 i roden opretter en ny bucket.
+  - Region gættes ud fra endepunktet (kan sættes i feltet Region).
+  - Står en forkert region, fortæller OneSFTP hvilken der er den rigtige.
+  - Findes startbucketten ikke, vises listen over buckets i stedet.
+- Azure Blob Storage:
+  - Brugernavn = lagerkontoens navn, adgangskode = kontonøglen.
+  - Roden viser containere; F7 i roden opretter en ny container.
+- Windows-deling (SMB): skriv serveren som vært og evt. delingen som
+  fjernmappe. Lad brugernavn stå tomt for at bruge dit Windows-login.
+  Roden viser serverens delinger. SMB3-kryptering bruges, hvis
+  serveren kræver det.
+- HTTP/HTTPS (kun læsning): bladr i og hent fra almindelige
+  mappeoversigter (fx download-servere og Apache/nginx-mappelister).
+- TFTP (routere, switche, IP-telefoner): TFTP har ingen mappeliste.
+  - Skriv filnavnet i adresselinjen og tryk Enter – så vises filen
+    med størrelse og kan hentes med F5.
+  - Upload sker med F5 som normalt.
+  - Faste filnavne kan skrives i feltet Fjernmappe adskilt af
+    semikolon (fx startup-config;running-config).
+
+SSH-login: adgangskode, keyboard-interactive/to-faktor, nøglefil eller
+SSH-agent (Pageant eller Windows' OpenSSH-agent).
+
+Nøglefiler:
+- ed25519, ECDSA (P-256, P-384, P-521) og RSA i OpenSSH-, PEM- og
+  PKCS#8-format.
+- Er nøglen beskyttet med en kode, skrives nøglens kode i feltet
+  Adgangskode i Site Manager.
+- Ny nøgle (anbefalet):  ssh-keygen -t ed25519
+- Nøgler på en sikkerhedsnøgle (FIDO/YubiKey, "sk-") og PuTTY-nøgler
+  (.ppk) bruges via SSH-agenten:
+  - Start tjenesten "OpenSSH Authentication Agent" (Tjenester →
+    Starttype: Automatisk), eller brug Pageant.
+  - Kør i en terminal:  ssh-add C:\Users\dig\.ssh\id_ed25519_sk
+  - Sæt flueben i "Brug SSH-agent" i Site Manager.
+
+
+KOM I GANG MED ONE.COM
+----------------------
+- Log ind i one.com-kontrolpanelet → Avanceret → SSH & SFTP, og slå
+  "Tillad SSH & SFTP-adgang" til. Sæt evt. en SFTP-adgangskode.
+- Start OneSFTP.exe og vælg Session → Forbind / Site Manager (Ctrl+N).
+- Vælg skabelonen "one.com – SFTP (anbefalet)", skriv dit domæne
+  (fx knuds.net) og tryk Udfyld.
+- Tjek at værtsnavnet passer med det, kontrolpanelet viser.
+- Skriv adgangskoden, tryk Gem og derefter Forbind.
+- Første gang spørger OneSFTP, om du stoler på serveren – vælg
+  "Acceptér og husk".
+- Hjemmesiden ligger i /www. Venstre panel er din pc, højre er serveren.
+
+
+KOM I GANG MED S3 / R2 / B2 / WASABI
+------------------------------------
+- Opret en adgangsnøgle hos udbyderen (Access key + Secret key).
+- Vælg udbyderens skabelon i Site Manager:
+  - Amazon S3 / Wasabi / DigitalOcean: skriv regionen (fx eu-north-1)
+    i domænefeltet og tryk Udfyld.
+  - Cloudflare R2: skriv dit konto-id i domænefeltet.
+  - Backblaze B2: skriv regionen fra din bucket (fx eu-central-003).
+- Skriv Access key som brugernavn og Secret key som adgangskode.
+- Skriv evt. bucketnavnet som fjernmappe (fx /mine-backups).
+
+
+DAGLIG BRUG
+-----------
+- Upload/download: marker filer (Insert) og tryk F5.
+- Rediger direkte på serveren: stil dig på filen og tryk F4. Når du
+  gemmer i editoren, uploades filen automatisk. Står VS Code installeret,
+  bruges den – ellers Notesblok (kan ændres under Indstillinger).
+- Udgiv et helt site: åbn den lokale mappe i venstre panel og /www i
+  højre, stå i venstre panel og tryk Ctrl+S. Du får vist præcis hvilke
+  filer der kopieres, før noget sker.
+- Sammenlign mapper: Shift+F2 markerer nyere/manglende filer.
+- Træk filer fra Stifinder ind på et panel for at uploade dem.
+- Kolonner: højreklik på overskriften. Attributter lokalt:
+  r = skrivebeskyttet, a = arkiv, h = skjult, s = system,
+  c = komprimeret, e = krypteret, l = link. På servere vises
+  unix-rettighederne som tal (fx 0644).
+- F1 viser alle tastaturgenveje.
+
+
+EKSPORT OG IMPORT AF INDSTILLINGER
+----------------------------------
+Eksportér (Indstillinger → Eksportér indstillinger):
+- Vælg, hvad der skal med:
+  - Indstillinger (alle tre faner, tema og kolonner – ikke vinduets
+    placering og sidst brugte mapper, som kun passer til denne pc).
+  - Forbindelser fra Site Manager (server, bruger, port, mapper, noter).
+  - Godkendte servere (fingeraftryk), så du ikke skal godkende dem igen.
+- ADGANGSKODER KOMMER KUN MED, HVIS DU SÆTTER KRYDS i "Medtag
+  adgangskoder". Så vælger du en kode til filen (mindst 10 tegn), og
+  hver adgangskode krypteres med AES-256-GCM (nøgle fra PBKDF2,
+  1 mio. runder). Uden den kode kan adgangskoderne ikke læses.
+- Resten af filen er almindelig tekst – opbevar den som andre
+  personlige filer.
+- Master-adgangskoden og selve nøglefilerne kommer aldrig med (kun
+  stien til nøglefilen).
+- Filen kan ikke gemmes i OneSFTP's egen mappe i AppData, så du ikke
+  kommer til at overskrive programmets egne filer.
+
+Importér (Indstillinger → Importér indstillinger):
+- Du ser først, hvad filen indeholder, og vælger, hvad der skal ind.
+- Slår filen sikkerhedsindstillinger fra (fx "Kun stærk kryptografi"
+  eller låsning efter inaktivitet), vises de i en liste, og du skal
+  bekræfte – "Nej" er forvalgt.
+- Et serverfingeraftryk, du allerede har godkendt, bliver aldrig
+  overskrevet af en fil. Importér kun godkendte servere fra en fil, du
+  selv har lavet.
+- Forbindelser med samme navn opdateres. Har filen ingen adgangskode til
+  dem, bevares den, du har gemt.
+- Er "Gem aldrig adgangskoder" slået til, gemmes importerede
+  adgangskoder ikke.
+- Filen kontrolleres grundigt: kun kendte indstillinger læses, tal uden
+  for gyldige grænser rettes, ugyldige forbindelser og servere springes
+  over, og filen må højst være 2 MB.
+
+
+SIKKERHED (Indstillinger → Sikkerhed)
+-------------------------------------
+- Master-adgangskode – tre niveauer:
+  - Fra: koder beskyttes af din Windows-bruger (DPAPI).
+  - Kun gemte koder: koderne kræver også master-adgangskoden. Den
+    spørges om første gang, du forbinder.
+  - Hele programmet: koden kræves ved hver start, og alt krypteres
+    (AES-256-GCM). Uden koden kan man ikke engang se, hvilke servere
+    du har gemt.
+  - Koden kan IKKE gendannes. Glemmer du den, er eneste udvej at
+    nulstille OneSFTP fra låseskærmen – så slettes alle forbindelser,
+    godkendte servere, indstillinger og loggen.
+- Beskyt kodevinduer mod skærmoptagelse og fjernsupport (standard: til).
+- Ryd udklipsholderen 30 sek. efter "Kopiér sti" (standard: til).
+- Kun stærk kryptografi (standard: til) – afviser forældet SSH (SHA1,
+  CBC, DSA). Slå fra midlertidigt, hvis en gammel server ikke vil.
+- Tillad TLS 1.3 til FTPS (standard: til).
+- Streng værtskontrol (standard: fra) – afviser servere, du ikke har
+  godkendt før. God idé på pc'er, hvor andre også bruger programmet.
+- Advar før login over ukrypteret FTP, http eller S3/Azure over http
+  (standard: til).
+- FTP: send altid data til serverens egen IP (standard: til).
+- Marker downloadede filer som "hentet fra internettet" (standard: til)
+  – så advarer Windows, hvis du senere kører en downloadet fil.
+- Overførselslog (standard: til) – hvad blev uploadet, downloadet,
+  omdøbt eller slettet hvornår, og hvor.
+- Afbryd/lås efter X minutters inaktivitet (standard: 60). Sker ikke,
+  mens du redigerer filer med F4.
+- Rettigheder ved upload: serverens standard, faste (fx 644/755)
+  eller bevar fra kilden.
+
+Altid slået til (kan ikke slås fra):
+- Gætte-bremse på master-adgangskoden (1, 2, 4 ... op til 60 sek.).
+- Programmet indlæser kun DLL-filer fra Windows' systemmappe – en
+  ondsindet DLL ved siden af OneSFTP.exe (fx i Overførsler) ignoreres.
+- Serverens nøgle/certifikat huskes og kontrolleres. Ændres det,
+  får du en tydelig advarsel.
+- Godkendte certifikater låses fast på deres fingeraftryk.
+- Filnavne fra serveren med stier (..\..\), kontroltegn eller
+  reserverede Windows-navne afvises.
+- F3 (Vis) kører aldrig programmer – .exe, .bat, .js osv. vises i
+  editoren i stedet.
+- Midlertidige kopier fra F3/F4 slettes, når OneSFTP lukkes.
+- Koder ligger krypteret i hukommelsen under sessionen.
+- WebDAV, S3 og Azure følger aldrig omdirigeringer, så dit login ikke
+  sendes videre.
+- Gemte filer skrives atomisk, så et strømsvigt ikke efterlader en
+  halv sites.ini.
+
+
+TASTATUR (udvalg – F1 viser alle)
+---------------------------------
+- Ctrl+N / Ctrl+F   Forbind (Site Manager)     Ctrl+Shift+F  Afbryd
+- Ctrl+Shift+L      Lås alt                    Tab           Skift panel
+- Enter             Åbn                        Backspace     Op i mappetræet
+- F3 Vis   F4 Rediger   F5 Kopiér   F6 Flyt   F7 Ny mappe   F8 Slet
+- F2 / Shift+F6     Omdøb                      F9            Rettigheder
+- Insert / Mellemrum Marker                    Num + / -     Marker mønster
+- Ctrl+S            Synkronisér                Ctrl+T        Kør kommando
+- Ctrl+U            Byt paneler                Ctrl+R        Genindlæs
+- Ctrl+L            Log                        Alt+F1 / F2   Drev
+- Ctrl+F3..F6       Sortér: navn / endelse / tid / størrelse
+- Højreklik på kolonneoverskrift: vis/skjul kolonner
+
+
+OPDATERINGER
+------------
+- OneSFTP spørger knuds.net højst én gang i døgnet, om der er en nyere
+  version (Hjælp → Søg efter opdateringer gør det med det samme).
+- Der hentes kun en lille tekstfil over HTTPS. OneSFTP henter eller
+  kører ALDRIG programmer selv – "Hent nu" åbner bare download-linket i
+  din browser, så du selv ser, hvad du henter.
+- Der sendes intet om dig eller dine forbindelser – kun programmets
+  versionsnummer (knuds.net kan som alle hjemmesider se din IP-adresse).
+- Slå det fra under Indstillinger → Sikkerhed → "Søg efter opdateringer
+  automatisk".
+- En sikkerhedsopdatering kan ikke springes over – du bliver mindet om
+  den, indtil du har opdateret.
+- Beskeden fra knuds.net vises kun, hvis den ikke indeholder links,
+  webadresser eller e-mailadresser.
+
+OneSFTP.exe kører på din egen pc. Den har ingen DLL'er med og henter
+ingen programdele fra nettet – alt (også SSH-biblioteket) er bygget
+ind i exe-filen. Når der kommer en rettelse, er det en ny OneSFTP.exe.
+
+
+BÆRBAR TILSTAND
+---------------
+- Slå til under Indstillinger → "Bærbar tilstand (data ved siden af
+  programmet)". Alle dine data (forbindelser, indstillinger, godkendte
+  servere og logs) flyttes til mappen OneSFTP-data ved siden af
+  OneSFTP.exe. Du vælger, om de gamle filer på pc'en skal overskrives og
+  slettes bagefter (anbefales).
+- Kopiér OneSFTP.exe og mappen OneSFTP-data sammen, når du flytter
+  programmet. Programmet starter bærbart, så længe mappen ligger ved
+  siden af exe-filen.
+- Med master-adgangskode krypteres gemte koder kun med den, så de virker
+  på alle pc'er. Brug en lang kode – det er den, der beskytter dine
+  koder, hvis stikket bliver væk. Med "Hele programmet" er også
+  forbindelserne og de godkendte servere krypteret.
+- Uden master-adgangskode virker gemte koder kun på den pc, hvor de blev
+  gemt (andre steder bliver du spurgt), og den, der finder stikket, kan
+  se, hvilke servere du bruger.
+- Slås det fra igen, flyttes alt tilbage til %APPDATA%\OneSFTP, og
+  OneSFTP-data overskrives og slettes.
+- Programmet skal ligge et sted, hvor du må skrive (ikke under
+  Programmer).
+
+
+HVOR GEMMES TING?
+-----------------
+(I bærbar tilstand ligger alt i stedet i OneSFTP-data ved siden af
+programmet. Om OneSFTP viser den præcise mappe.)
+- Forbindelser: %APPDATA%\OneSFTP\sites.ini
+- Godkendte serverfingeraftryk: %APPDATA%\OneSFTP\known_hosts.txt
+- Indstillinger: %APPDATA%\OneSFTP\settings.ini
+- Eksporterede indstillinger: der hvor du gemmer dem (standard:
+  Dokumenter\settings.ini). Det er en anden fil end den i AppData.
+- Overførselslog: %APPDATA%\OneSFTP\overførsler.log
+- Med "Hele programmet" er sites.ini, known_hosts.txt og loggen
+  krypteret (de starter med ONESFTP-ENC1). Indstillinger som tema og
+  kolonnebredder er ikke hemmelige og forbliver læsbare.
+- Programmets log: %APPDATA%\OneSFTP\onesftp.log (ved 10 MB flyttes den
+  til onesftp-gammel.log). Findes ikke med "Hele programmet".
+- Import fra andre programmer: menuen Session eller Site Manager →
+  Importér. De andre programmers filer læses kun.
+
+
+KOMMANDOLINJE
+-------------
+- OneSFTP.exe "knuds.net (one.com)"        forbinder til en gemt forbindelse
+- OneSFTP.exe sftp://bruger@vært/sti         hurtig forbindelse
+- Andre adresser: scp:// ftp:// ftpes:// ftps:// dav:// davs:// s3://
+  azure:// smb:// http:// https:// tftp://
+- Lokale testservere uden TLS: s3+http://vært:9000/bucket og
+  azure+http://vært:10000/container
+- OneSFTP.exe /test sftp://bruger@vært log.txt
+  Selvtest: spørger om koden, opretter mappen onesftp_test på serveren,
+  uploader, downloader, sammenligner, omdøber, synkroniserer og sletter
+  den igen. Resultatet skrives i log.txt. Virker med alle protokoller
+  (HTTP og TFTP testes med det, protokollen kan).
+- OneSFTP.exe /vaulttest log.txt
+  Selvtest af master-adgangskoden og "Hele programmet"-krypteringen
+  (37 kontroller, også Argon2id og opgradering fra PBKDF2 – bruger en
+  midlertidig mappe og rører ikke dine forbindelser).
+- OneSFTP.exe /cfgtest log.txt
+  Selvtest af eksport og import (40 kontroller: flytning mellem to
+  "pc'er", krypterede adgangskoder, forkert kode, ondsindede filer,
+  gamle eksportfiler fra 1.6).
+  Bruger midlertidige mapper og rører ikke dine forbindelser.
+- OneSFTP.exe /logtest log.txt
+  Selvtest af loggen (16 kontroller: æøå, styretegn, historik,
+  disklog, CSV-eksport, rens, loft på antal hændelser).
+- OneSFTP.exe /importtest log.txt
+  Selvtest af import fra andre programmer, lange stier, netværksstier
+  og drevlisten (22 kontroller). Opretter kortvarigt en PuTTY-session
+  ved navn "OneSFTP Testsession" og sletter den igen.
+- OneSFTP.exe /portabletest log.txt
+  Selvtest af bærbar tilstand (27 kontroller: frem og tilbage med og
+  uden master-adgangskode, "Hele programmet", låst boks, skrivebeskyttet
+  mappe). Bruger midlertidige mapper og rører ikke dine data.
+- OneSFTP.exe /langtest log.txt
+  Selvtest af sprogene (alle menuer og dialoger oversat, ingen forkerte
+  %-felter, sammensatte beskeder, at fil- og servernavne ikke bliver
+  "oversat", hjælp og teknik-teksten på alle tre sprog).
+
+- OneSFTP.exe /uden-haerdning
+  Nødudgang: starter uden "Ekstra hærdning" og "kun Microsoft-DLL'er"
+  (kun denne gang), hvis OneSFTP ellers ikke kan starte. Slå dem så fra
+  under Indstillinger → Sikkerhed. /no-hardening og /ohne-haertung
+  virker også.
+- Går OneSFTP ned, vises en besked med fejlkoden, og den gemmes i
+  onesftp-nedbrud.txt i datamappen. OneSFTP.exe /nedbrudstest viser,
+  hvordan beskeden ser ud.
+
+Undgå at skrive adgangskoder på kommandolinjen – de kan ses af andre
+programmer på pc'en.
+
+
+FEJLFINDING
+-----------
+- Ctrl+L viser loggen med alt, hvad programmet har gjort. Vælg "Kun
+  advarsler og fejl" for at finde problemet hurtigt, og eksportér den
+  som .txt, hvis du vil sende den til nogen.
+- "Serveren tilbyder kun forældet kryptering": slå "Kun stærk
+  kryptografi" fra under Indstillinger → Sikkerhed, hvis du stoler på
+  serveren – og bed udbyderen om at opdatere.
+- "Værtsnøglen er ÆNDRET": serveren er enten geninstalleret, eller
+  nogen lytter med. Spørg udbyderen før du fortsætter.
+- S3 "SignatureDoesNotMatch": forkert Secret key, eller pc'ens ur går
+  mere end 15 minutter forkert.
+- S3 "bucketten ligger i region X": skriv X i feltet Region.
+- SMB "flere forbindelser med forskellige brugernavne": Windows tillader
+  kun ét login pr. server. Afbryd andre drev/forbindelser til serveren
+  (fx i Stifinder) og prøv igen.
+- FTP viser serverens tid uden tidszone; OneSFTP finder selv
+  forskydningen. Synkronisering over almindelig FTP sammenligner med
+  1 minuts præcision.
+
+
+BEGRÆNSNINGER
+-------------
+- Den tyske og engelske oversættelse har ikke været gennem professionel
+  korrektur. Ret dem i kilde\sprog\de.txt og en.txt. Dialoger, der er
+  åbne, når du skifter sprog, skifter først næste gang de åbnes.
+- Telefoner og kameraer, der tilsluttes som "medieenhed" (MTP), har
+  intet drevbogstav og kan ikke bruges – kopiér via Stifinder.
+- Filer på en server kan ikke trækkes direkte ud til Stifinder – brug
+  F5 til en lokal mappe.
+- PuTTY-nøgler (.ppk) og FIDO-nøgler (sk-) kan ikke læses direkte –
+  brug Pageant eller Windows' OpenSSH-agent (de virker). Alternativt:
+  PuTTYgen → Conversions → Export OpenSSH key.
+- OpenSSL (til SSH) er bygget ind og opdateres derfor ikke af Windows
+  Update. Rammer en alvorlig OpenSSL-fejl OneSFTP, kommer der en ny
+  udgave, som ikke kan springes over.
+- ML-KEM bruges kun, når serveren kan det (OpenSSH 9.9 og nyere). Ellers
+  bruges curve25519 som før.
+- CET-skyggestakken kræver Windows 11 og en CPU med CET (Intel 11.
+  gen./AMD Zen 3 og nyere).
+- Exe-filen er ikke kodesigneret, så SmartScreen advarer første gang.
+- SCP, WebDAV, S3, Azure og TFTP kan ikke genoptage afbrudte
+  overførsler.
+- WebDAV-upload er begrænset til 4 GB pr. fil, S3 til 5 GB og
+  Azure til 5000 MB pr. fil.
+- S3 og Azure har ingen rigtige mapper – OneSFTP viser præfikser som
+  mapper og opretter tomme "mappe/"-markører, ligesom AWS-konsollen.
+- Omdøbning på S3 og Azure er kopiér + slet (tager tid for store filer).
+- Google Drive, OneDrive og Dropbox er ikke med: de kræver en
+  app-registrering hos Google/Microsoft/Dropbox (OAuth), som en
+  selvstændig .exe ikke kan have uden at dele en fælles nøgle med
+  alle brugere. Brug i stedet deres egne skrivebordsprogrammer – så
+  ligger mapperne lokalt og kan bruges i venstre panel.
+- SMB er testet mod Windows' egne funktioner, men ikke mod alle NAS-
+  modeller. Afviser serveren IPC$, forbinder OneSFTP direkte til
+  startdelingen (delingslisten kan så mangle).
+- Windows' egne beskeddialoger (fx "Filen findes allerede") er lyse,
+  også i mørkt tema.
+
+
+SELV BYGGE PROGRAMMET (MSYS2 CLANG64)
+-------------------------------------
+- Installér MSYS2 (msys2.org), og åbn "MSYS2 CLANG64" (ikke MINGW64 –
+  kun clang kan bygge Control Flow Guard og CET ind).
+- Gå til mappen kilde, og kør:  ./byg.sh
+- Første gang installeres clang, lld, cmake, ninja og perl (MSYS2's
+  egne, signerede pakker), og OpenSSL og libssh2 bygges fra mapperne
+  kilde/openssl og kilde/libssh2 (tager 5-15 minutter). Derefter tager
+  et byg under et minut.
+- Intet kildekode hentes fra GitHub eller andre steder. Alle filer
+  kontrolleres mod kilde/libssh2.sha256 og kilde/openssl.sha256 før
+  hvert byg, og byg.sh tjekker bagefter, at CFG og CET er med i
+  OneSFTP.exe.
+- libssh2-udgaven er commit 5a3462b (3. dec. 2026) fra libssh2's
+  hovedgren med alle kendte sikkerhedsrettelser. Licens:
+  kilde/libssh2/COPYING.
+- OpenSSL-udgaven er 3.5.9 (LTS, git-tag openssl-3.5.9, commit
+  45e844fa). Licens: Apache 2.0 – kilde/openssl/LICENSE.txt.
+- Den færdige OneSFTP.exe i pakken er bygget med clang 18 og mingw-w64
+  11 (msvcrt) på Linux; byg.sh i CLANG64 bruger Windows' UCRT. Begge
+  dele er kun runtime-biblioteket – sikkerhedsfunktionerne er de samme.
+
+
+Ved fair brug overvej en donation: paypal.me/knudkp

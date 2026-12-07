@@ -1,0 +1,3 @@
+"\"a\\b\n" = "x"
+"Kan ikke %ls" = "%ls"
+"%.*s %5.1f%% %I64u %llu %c %x %p" = "%.*s %5.1f%% %I28u %llu %c %x %p"

@@ -1,0 +1,57 @@
+# Bygger OneSFTP.exe fra kildekoden i repoet – helt automatisk og efterprøveligt.
+# Det er dette byg, SignPath Foundation signerer (når projektet er godkendt).
+name: Byg OneSFTP
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  byg:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - name: Hent kildekoden
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Installér MSYS2 CLANG64
+        uses: msys2/setup-msys2@3c51bf698df1e37b2261f53cb67797b97761185c # v2.34.0
+        with:
+          msystem: CLANG64
+          update: true
+          install: >-
+            mingw-w64-clang-x86_64-clang
+            mingw-w64-clang-x86_64-lld
+            mingw-w64-clang-x86_64-cmake
+            mingw-w64-clang-x86_64-ninja
+            make
+            perl
+
+      - name: Byg (kontrollerer al kildekode med SHA-256 og CFG/CET bagefter)
+        run: ./byg.sh
+
+      - name: SHA-256 af OneSFTP.exe
+        run: sha256sum OneSFTP.exe | tee OneSFTP.exe.sha256
+
+      - name: Gem OneSFTP.exe
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: OneSFTP
+          path: |
+            OneSFTP.exe
+            OneSFTP.exe.sha256
+          if-no-files-found: error
+
+      # Når SignPath Foundation har godkendt projektet, tilføjes her et trin med
+      # signpath/github-action-submit-signing-request, som sender OneSFTP.exe til
+      # signering (kræver SIGNPATH_API_TOKEN som hemmelighed i repoet).

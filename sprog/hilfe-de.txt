@@ -1,0 +1,233 @@
+OneSFTP {VERSION} – Tastatur (wie WinSCP und Total Commander)
+====================================================================
+
+VERBINDUNGEN
+  Ctrl+N / Ctrl+F      Site Manager – verbinden, Verbindungen anlegen und speichern
+  Ctrl+Shift+F         Verbindung trennen
+  Ctrl+Shift+L         Sperren: alle Verbindungen trennen und Master-Passwort vergessen
+  Alt+F1 / Alt+F2      Laufwerk, Verknüpfung, Netzwerkpfad oder Verbindung wählen (links/rechts)
+  Sitzung → Importieren  Verbindungen aus Total Commander, WinSCP, FileZilla, PuTTY,
+                       KiTTY, OpenSSH, Cyberduck und MobaXterm holen (Sie wählen aus)
+
+LAUFWERKE UND PFADE
+  Alle Laufwerke funktionieren: lokale Datenträger, USB/SD, Netzlaufwerke, CD/DVD,
+  RAM-Disks und OneDrive. Die Laufwerksliste zeigt Typ, Name und freien Speicher.
+  USB-Laufwerke, die eingesteckt oder entfernt werden, werden automatisch aktualisiert.
+  Netzwerk: \\server\freigabe eingeben – oder \\server, um die Freigaben zu sehen.
+  Pfade über 260 Zeichen funktionieren. Laufwerke ohne Papierkorb (USB, Netzwerk):
+  Sie werden gewarnt, dass das Löschen endgültig ist.
+
+NAVIGATION
+  Tab                  Aktives Panel wechseln
+  Enter                Ordner öffnen / Datei öffnen (entfernte Dateien im Editor)
+  Rücktaste, Ctrl+Bild↑ Übergeordneter Ordner
+  Ctrl+\               Stammordner       Ctrl+H  Home-Ordner
+  Ctrl+O               Pfad in die Adresszeile eingeben
+  Ctrl+R               Beide Panels aktualisieren
+  Ctrl+U               Panels tauschen   Ctrl+Shift+M  Ziel = Quelle
+  Buchstaben           Zur Datei springen, die mit ... beginnt
+
+DATEIEN
+  F3                   Ansehen (entfernte Datei wird geladen und mit dem Standardprogramm geöffnet)
+  F4                   Bearbeiten – im Editor speichern, dann wird die Datei automatisch hochgeladen
+  Shift+F4             Neue Datei und bearbeiten
+  F5                   In das andere Panel kopieren (Upload/Download)
+  Shift+F5             Kopieren als (im selben Ordner)
+  F6                   In das andere Panel verschieben
+  F2 / Shift+F6        Umbenennen
+  F7                   Neuer Ordner
+  F8 / Entf            Löschen (auch Shift+Entf)
+  F9 / Alt+Enter       Eigenschaften und Rechte (chmod)
+  Ctrl+Shift+C         Vollständigen Pfad/URL in die Zwischenablage kopieren
+
+ZIEHEN UND ABLEGEN
+  Dateien von einem Panel ins andere ziehen = kopieren (Shift halten = verschieben).
+  Markierte Dateien werden mitgenommen, wenn Sie eine davon ziehen. Sie erhalten den
+  üblichen Kopierdialog, damit nichts versehentlich passiert.
+  Dateien aus dem Explorer auf ein Panel ziehen = kopieren/hochladen.
+  Lokale Dateien in den Explorer oder ein anderes Programm ziehen.
+
+MARKIEREN (rote Dateien)
+  Einfg / Leertaste    Markieren und nach unten   Shift+Pfeil  Markieren und bewegen
+  Ctrl+Klick           Mit der Maus markieren
+  Num +  / Num -       Nach Muster markieren / Markierung aufheben (*.php;*.css)
+  Num *                Umkehren            Ctrl+A  Alle markieren
+  Ctrl+Num -           Alle Markierungen aufheben
+  Shift+F2             Ordner vergleichen (markiert neuere/fehlende Dateien)
+
+SONSTIGES
+  Ctrl+S               Aktives Panel → anderes Panel synchronisieren (mit Vorschau)
+  Ctrl+T               Befehl auf dem Server ausführen (SSH) oder roher FTP-Befehl
+  Ctrl+Alt+H           Versteckte Dateien ein-/ausblenden
+  Ctrl+F3..F6          Nach Name / Endung / Zeit / Größe sortieren
+  Ctrl+L               Protokoll – alles, was das Programm tut (siehe PROTOKOLL unten)
+  Esc                  Laufende Aktion abbrechen
+  Alt+F4               Beenden
+
+PROTOKOLL (Ansicht → Protokoll, Ctrl+L)
+  Alles wird protokolliert: Befehle, Ordner, Verbindungen, jede übertragene/gelöschte/
+  umbenannte Datei, Fehler, geänderte Einstellungen (vorher/nachher), Sperren,
+  Import/Export und Updates. Jedes Ereignis hat Zeit, Stufe und Kategorie; Fehler sind
+  rot, Warnungen orange. Filtern, suchen, live mitlaufen, kopieren, als .txt oder .csv
+  (Excel) exportieren und das Protokoll leeren. Es wird in onesftp.log gespeichert
+  (unter Sicherheit abschaltbar; mit 'Das ganze Programm' nie auf der Festplatte).
+  Passwörter werden nie protokolliert. Das Protokoll wird immer auf Dänisch
+  geschrieben, damit Protokolle verschiedener PCs vergleichbar sind.
+
+SITE MANAGER (Ctrl+N)
+  Exportieren...: eine Verbindung in einer Datei speichern – z. B. für einen Kollegen.
+    Das Passwort nur, wenn Sie es wählen, und dann verschlüsselt mit einem Passwort,
+    das Sie dem Empfänger auf anderem Weg geben.
+  Importieren...: aus anderen Programmen oder aus einer OneSFTP-Datei.
+
+DESIGN (Ansicht → Design)
+  Hell (Standard), Dunkel, Hoher Kontrast oder Eigene Farben. Ist hoher Kontrast in
+  Windows eingeschaltet, folgt OneSFTP automatisch den Farben von Windows.
+  Eigene Farben anpassen...: 15 Farben selbst wählen – z. B. einen roten Auswahlbalken,
+  Hintergrund, Text, markierte und versteckte Dateien, Pfadzeilen und Statusleiste –
+  auf Basis des hellen oder des dunklen Designs. Klicken Sie auf eine Farbe, um sie zu
+  ändern; Sie sehen die Änderung sofort. „Schnellauswahl“ bietet fertige Vorschläge
+  (Rote Auswahl, Grünes Terminal, Meeresblau ...). „Standard“ neben einer Farbe setzt
+  sie zurück. Abbrechen macht alles rückgängig. Die Farben werden gespeichert und beim
+  Export der Einstellungen mitgenommen.
+
+SPRACHE (Menü Sprache)
+  Dansk, Deutsch oder English. Der Wechsel erfolgt sofort – Menüs, Schaltflächen,
+  Spalten, Meldungen, Hilfe und „Technik und Sicherheit“. „Automatisch (wie Windows)“
+  unten im Menü folgt der Windows-Sprache (Dänisch, Deutsch – sonst Englisch); das
+  ist auch der Standard. Das Protokoll wird
+  immer auf Dänisch geschrieben. Die Übersetzungen liegen im Quellcode (Ordner sprog).
+
+PORTABLER MODUS (Einstellungen → Portabler Modus)
+  Speichert alle Daten im Ordner OneSFTP-data neben OneSFTP.exe statt im AppData Ihres
+  Windows-Benutzers – so können Sie das Programm auf einem USB-Stick mitnehmen. Ihre
+  Daten werden verschoben (Verbindungen, Einstellungen, genehmigte Server, Protokolle),
+  und die alten Dateien können danach überschrieben und gelöscht werden. Schalten Sie
+  den Modus wieder aus, wird alles zurück verschoben und OneSFTP-data gelöscht.
+  Sicherheit: Mit Master-Passwort werden gespeicherte Passwörter nur damit
+  verschlüsselt (AES-256-GCM), damit sie auf jedem PC funktionieren – verwenden Sie ein
+  langes Passwort. Ohne Master-Passwort funktionieren gespeicherte Passwörter nur auf
+  dem PC, auf dem sie gespeichert wurden (Windows DPAPI), und wer den Stick findet, kann
+  sehen, welche Server Sie verwenden. Empfehlung: Master-Passwort mit „Das ganze
+  Programm“.
+  Das Programm verwendet OneSFTP-data, solange der Ordner neben OneSFTP.exe liegt.
+
+SPALTEN
+  Rechtsklick auf eine Spaltenüberschrift, um Größe, Geändert, Rechte, Attribute,
+  Besitzer und Gruppe ein-/auszublenden. Ziehen Sie die Überschriften, um die
+  Reihenfolge zu ändern. Klick auf eine Überschrift sortiert (erneut = umgekehrt).
+  Die Auswahl wird gespeichert.
+  Lokale Attribute: r=schreibgeschützt a=Archiv h=versteckt s=System c=komprimiert
+  e=verschlüsselt l=Link. Auf Servern werden die Unix-Rechte als Zahl gezeigt (z. B. 0644).
+
+EINSTELLUNGEN (drei Registerkarten: Allgemein, Sicherheit und Verbindung)
+  Vor jeder Einstellung steht ein kleines ?-Symbol. Halten Sie die Maus über das Symbol
+  oder das Feld, um zu sehen, was die Einstellung bewirkt – klicken Sie auf das Symbol,
+  um die Erklärung in einem Fenster zu erhalten.
+  Zu lange Seiten lassen sich rollen (auch mit dem Mausrad).
+  Allgemein: Editor, Bestätigungen, versteckte Dateien, Fensterposition und Startordner.
+  Verbindung: in welchem Panel neue Verbindungen geöffnet werden (rechts, links oder
+    das aktive), Zeitlimit für den Verbindungsaufbau, Lebenszeichen (Keepalive) und
+    max. Upload-/Download-Geschwindigkeit.
+
+EXPORT UND IMPORT VON EINSTELLUNGEN (Menü Einstellungen oder Schaltflächen in den Einstellungen)
+  Exportieren speichert eine Datei – standardmäßig settings.ini unter Dokumente – z. B.
+  als Sicherung oder um OneSFTP auf einen anderen PC zu übertragen. Sie wählen aus:
+    - Einstellungen (alle drei Registerkarten, Design, Farben und Spalten – nicht die
+      Fensterposition)
+    - Verbindungen aus dem Site Manager (Server, Benutzer, Port, Ordner und Notizen)
+    - Genehmigte Server (Fingerabdrücke), damit Sie sie nicht erneut genehmigen müssen
+  PASSWÖRTER WERDEN NUR EINBEZOGEN, WENN SIE „Passwörter einschließen“ ANKREUZEN. Sie
+  werden dann mit einem Passwort Ihrer Wahl verschlüsselt (mindestens 10 Zeichen,
+  AES-256), das beim Import benötigt wird. Der Rest der Datei ist Klartext. Das
+  Master-Passwort und Schlüsseldateien werden nie einbezogen (nur der Pfad zur
+  Schlüsseldatei).
+  Importieren zeigt zuerst, was die Datei enthält. Schaltet die Datei
+  Sicherheitseinstellungen aus (z. B. „Nur starke Kryptografie“), werden diese
+  angezeigt, und Sie müssen bestätigen (Nein ist vorausgewählt). Ein bereits
+  genehmigter Fingerabdruck wird nie überschrieben. Verbindungen mit gleichem Namen
+  werden aktualisiert; ihr gespeichertes Passwort bleibt erhalten, wenn die Datei keins
+  enthält. Importieren Sie genehmigte Server nur aus einer Datei, die Sie selbst
+  erstellt haben.
+
+SICHERHEIT (Einstellungen → Sicherheit)
+  - Master-Passwort in drei Stufen: Aus / Nur gespeicherte Passwörter / Das ganze
+    Programm. 'Das ganze Programm' verlangt das Passwort beim Start und verschlüsselt
+    alle Verbindungen (auch Hostnamen), genehmigte Server und das
+    Übertragungsprotokoll (AES-256-GCM, Argon2id).
+    Passwort vergessen: 'Passwort vergessen – OneSFTP zurücksetzen' auf dem
+    Sperrbildschirm löscht ALLES.
+  - Rate-Bremse: Jeder falsche Versuch verdoppelt die Wartezeit (bis zu 60 Sek.).
+  - Ctrl+Shift+L sperrt das Programm sofort; das geschieht auch nach Inaktivität und
+    wenn Windows gesperrt wird (Win+L) oder in den Ruhezustand geht (abschaltbar).
+  - „Passwörter nie speichern“: Sie geben das Passwort bei jeder Verbindung ein.
+  - Wenn eine Wahl weniger Sicherheit bedeutet (z. B. unverschlüsselte Anmeldung,
+    Master-Passwort entfernen, Rechte 666/777 oder ein Import, der Sicherheit
+    ausschaltet), ist Nein vorausgewählt.
+  - Exportdateien: Passwörter nur, wenn Sie es wählen – und dann verschlüsselt (AES-256).
+  - Passwortfenster sind vor Bildschirmaufnahme, Teams-Freigabe und Fernwartung verborgen.
+  - Kopierte Pfade werden nach 30 Sekunden aus der Zwischenablage gelöscht.
+  - Schlüssel/Zertifikat des Servers wird gespeichert und geprüft; Sie werden gewarnt,
+    wenn es sich ändert.
+  - Nur starke Kryptografie, TLS 1.3, strenge Hostprüfung und Warnung bei
+    unverschlüsselter Anmeldung.
+  - Gefährliche Dateinamen vom Server (z. B. ..\..\) werden abgelehnt; F3 führt nie
+    Programme aus.
+  - Heruntergeladene Dateien werden als aus dem Internet stammend gekennzeichnet
+    (SmartScreen).
+  - Das Programm weigert sich, DLL-Dateien aus dem Ordner zu laden, aus dem es
+    gestartet wird (DLL-Hijacking), und lädt standardmäßig nur von Microsoft
+    signierte DLLs (unter Sicherheit abschaltbar, z. B. wenn ein Bildschirmleser
+    nicht funktioniert).
+  - „Zusätzliche Härtung“ (Standard ein): ACG, strenge Handle-Prüfung, EAF/IAF,
+    Seitenkanal-Isolation, erzwungenes ASLR, CFG strict und RedirectionGuard.
+    Control Flow Guard und der CET-Schattenstapel sind immer eingebaut. Startet
+    OneSFTP nicht, starten Sie es mit  OneSFTP.exe /ohne-haertung  und schalten
+    Sie „Zusätzliche Härtung“ aus.
+  - Widerrufene Zertifikate werden immer abgelehnt (auch WebDAV, S3 und Azure).
+  - Zwei-Faktor: Fragt der Server nach einem Einmalcode, fragt OneSFTP Sie.
+  - Die vollständige technische Beschreibung: Hilfe → Technik und Sicherheit.
+  - Update-Hinweis: höchstens einmal täglich wird knuds.net nach einer neuen Version
+    gefragt (nur die Versionsnummer wird gesendet; nichts wird automatisch geladen
+    oder ausgeführt). Hilfe → Nach Updates suchen prüft sofort.
+
+PROTOKOLLE
+  SFTP, SCP, FTP, FTP mit TLS (FTPES), FTPS (implizit), WebDAV (http/https).
+  SSH-Anmeldung: Passwort, Keyboard-Interactive, Schlüsseldatei oder SSH-Agent.
+  Schlüsseldateien: ed25519, ECDSA (P-256/384/521) und RSA im OpenSSH-, PEM- und
+  PKCS#8-Format – auch passphrasengeschützt (Passphrase im Feld Passwort eingeben).
+  FIDO-Schlüssel (sk-) und PuTTY (.ppk): SSH-Agent verwenden (Pageant /
+  Windows-OpenSSH-Agent). Quantensicherer Schlüsselaustausch (ML-KEM) wird
+  automatisch verwendet, wenn der Server es kann.
+  Amazon S3 und S3-kompatible (Cloudflare R2, Backblaze B2, Wasabi, DigitalOcean
+    Spaces, MinIO): Access Key = Benutzername, Secret Key = Passwort. Der Ordner '/'
+    zeigt Ihre Buckets; F7 im Stamm erstellt einen Bucket. Dateien bis 5 GB.
+  Azure Blob Storage: Kontoname = Benutzername, Kontoschlüssel = Passwort.
+    Der Stamm zeigt die Container. Dateien bis 5000 MB.
+  Windows-Freigabe (SMB): \\server\freigabe – mit eigener Anmeldung oder Ihrer
+    Windows-Anmeldung.
+  HTTP/HTTPS (nur lesen): normale Ordnerlisten durchsuchen und herunterladen.
+  TFTP (Router, Switches, IP-Telefone): Dateinamen in die Adresszeile eingeben und
+    Enter drücken – dann wird die Datei angezeigt und kann geladen werden. Upload wie
+    gewohnt mit F5.
+  Lokale Testserver ohne TLS: s3+http://schluessel:geheim@host:9000/bucket und
+    azure+http://konto:schluessel@host:10000/container
+
+ONE.COM
+  Wählen Sie im Site Manager die Vorlage 'one.com – SFTP', geben Sie Ihre Domain ein
+  und klicken Sie auf Ausfüllen. Schalten Sie SSH & SFTP im one.com-Kontrollpanel ein.
+  Die Website liegt in /www.
+
+DATEIEN AUF IHREM PC (der Datenordner – im portablen Modus OneSFTP-data neben dem Programm)
+  Verbindungen:   %APPDATA%\OneSFTP\sites.ini (Passwörter mit DPAPI + ggf. Master-Passwort verschlüsselt)
+  Übertragungen:  %APPDATA%\OneSFTP\overførsler.log
+  Programmlog:    %APPDATA%\OneSFTP\onesftp.log
+  Bekannte Hosts: %APPDATA%\OneSFTP\known_hosts.txt
+  Einstellungen:  %APPDATA%\OneSFTP\settings.ini
+  Export:         wo Sie ihn speichern (Standard: Dokumente\settings.ini)
+
+ÜBER ONESFTP (Hilfe → Über OneSFTP)
+  Version, Verschlüsselung, SHA-256 der exe-Datei (mit knuds.net vergleichen), der
+  Datenordner und die Schaltfläche „Nach Update suchen“.
+
+Befehlszeile:  OneSFTP.exe "Name der gespeicherten Verbindung"   oder   OneSFTP.exe sftp://benutzer@host/pfad

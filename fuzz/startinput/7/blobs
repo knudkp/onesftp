@@ -1,0 +1,2 @@
+m/
+<?xml version="1.0" encoding="utf-8"?><EnumerationResults><Blobs><Blob><Name>m/a.txt</Name><Properties><Content-Length>5</Content-Length><Last-Modified>Fri, 05 Dec 2026 14:03:12 GMT</Last-Modified></Properties></Blob><BlobPrefix><Name>m/sub/</Name></BlobPrefix></Blobs><NextMarker>x</NextMarker></EnumerationResults>

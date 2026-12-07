@@ -1,0 +1,4 @@
+LIBRARY netapi32.dll
+EXPORTS
+    NetApiBufferFree
+    NetShareEnum

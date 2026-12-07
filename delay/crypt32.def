@@ -1,0 +1,12 @@
+LIBRARY crypt32.dll
+EXPORTS
+    CertFreeCertificateChain
+    CertFreeCertificateContext
+    CertGetCertificateChain
+    CertGetNameStringW
+    CertVerifyCertificateChainPolicy
+    CryptDecodeObjectEx
+    CryptProtectData
+    CryptProtectMemory
+    CryptUnprotectData
+    CryptUnprotectMemory

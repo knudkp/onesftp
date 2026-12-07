@@ -1,0 +1,7 @@
+Host web prod
+  HostName ssh.example.dk
+  User deploy
+  Port 2223
+  IdentityFile ~/.ssh/id
+Host *
+Match x

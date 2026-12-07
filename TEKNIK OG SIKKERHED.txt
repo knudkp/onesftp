@@ -1,0 +1,515 @@
+OneSFTP 1.7.0 – teknik og sikkerhed
+===================================
+Til dig, der vil vide præcis, hvad programmet kan, hvad det gør, og
+hvordan det beskytter dig. Den samme tekst ligger i programmet under
+Hjælp → Teknik og sikkerhed.
+
+Indhold
+  1. Kort fortalt
+  2. Opbygning
+  3. Protokoller
+  4. Kryptering og nøgler
+  5. Hærdning af selve programmet
+  6. Beskyttelse mod ondsindede eller fejlende servere
+  7. Beskyttelse af dig på din egen pc
+  8. Log og overførselslog
+  9. Eksport, import og import fra andre programmer
+ 10. Drev, stier og træk og slip
+ 11. Netværkstrafik, som programmet selv laver
+ 12. Hvor data ligger
+ 13. Kvalitetssikring
+ 14. Kendte begrænsninger
+
+
+1. KORT FORTALT
+---------------
+- Én exe-fil (64-bit) skrevet i C mod Windows' egne funktioner (Win32).
+  Ingen installation, ingen DLL'er ved siden af, ingen .NET, Java eller
+  Python, ingen telemetri og ingen reklamer.
+- SSH-biblioteket (libssh2) og OpenSSL 3.5 LTS (kun kryptografien til
+  SSH og Argon2id) er bygget ind i exe-filen. TLS, Windows-beskyttelsen
+  af gemte koder og AES-GCM klares af Windows selv (Schannel, CNG,
+  DPAPI), så de bliver opdateret af Windows Update.
+- SSH bruger kvantesikker nøgleudveksling (ML-KEM), master-adgangskoden
+  beskyttes med Argon2id, og exe-filen har Control Flow Guard og
+  CET-skyggestak indbygget.
+- Alt, hvad programmet gør, kan ses i loggen (Ctrl+L) og eksporteres.
+- Adgangskoder skrives aldrig i klartekst nogen steder: ikke på disken,
+  ikke i loggen, ikke i eksportfiler.
+
+
+2. OPBYGNING
+------------
+- Programmeringssprog: C (C11) med Win32 API, oversat med clang/LLVM
+  og lld (mingw-w64) til x86-64 – med Control Flow Guard og CET.
+- Brugerflade: to paneler (Total Commander/WinSCP-stil). Lyst, mørkt og
+  høj kontrast-tema samt egne farver (15 farver oven på lyst eller mørkt
+  tema, gemt i settings.ini). Alle tekster er Unicode (UTF-16 i Windows,
+  UTF-8 i filer).
+- Brugerfladens sprog: dansk, tysk og engelsk – skiftes med det samme
+  i menuen Sprog. Kildeteksterne er danske; oversættelserne ligger i
+  kilde\sprog (de.txt, en.txt og hjælpeteksterne) og bygges ind i
+  exe-filen. Teksten oversættes, når den vises, så loggen altid skrives
+  på dansk. En oversættelse skal
+  have præcis de samme %-felter som den danske tekst – ellers bruges den
+  danske, så en fejl i en oversættelse aldrig kan få programmet til at
+  læse forkerte data. Tekstfelter med dine data (stier, navne, koder)
+  oversættes aldrig, og et fil- eller servernavn inde i en besked bliver
+  ikke "oversat".
+- Arbejdet køres i en baggrundstråd (job), så vinduet aldrig fryser.
+  Hver handling kan afbrydes med Esc.
+- Moduler (filer i mappen kilde):
+    ui.c         hovedvindue, paneler, tastatur, selvtests
+    dialogs.c    dialoger (Site Manager, Indstillinger m.fl.)
+    jobs.c       kopiering, sletning, synkronisering, overførselslog
+    local.c      lokale drev og filer
+    proto_*.c    én fil pr. protokol (ssh, ftp, dav, s3, azure, smb,
+                 tftp); tls.c er Schannel-laget
+    vault.c      master-adgangskode og kryptering af gemte data
+    sites.c      forbindelser, indstillinger, godkendte servere
+    keyconv.c    konvertering af SSH-nøglefiler
+    loadcfg.S    Windows' "load config" (CFG-tabeller, DLL-søgning)
+    export.c     eksport og import af indstillinger og forbindelser
+    importapp.c  import fra Total Commander, WinSCP, FileZilla m.fl.
+    dnd.c        træk og slip (OLE)
+    logwin.c     logvinduet
+    about.c      Om OneSFTP;   tech.c  denne tekst;   update.c  opdatering
+    lang.c       sprog: oversættelse, sprogmenu og flag
+    colors.c     egne farver
+    util.c       fælles hjælpere, logkernen, fortolkere
+    ini.c        INI-læser/skriver
+
+
+3. PROTOKOLLER
+--------------
+- SFTP og SCP (port 22): libssh2 med OpenSSL 3.5 LTS.
+  Adgangskode, nøglefil (ed25519, ECDSA og RSA i OpenSSH/PEM/PKCS#8-
+  format, også kodebeskyttede),
+  SSH-agent (Pageant eller Windows' OpenSSH-agent) og
+  keyboard-interactive.
+- FTP (21), FTP med TLS (FTPES, AUTH TLS) og implicit FTPS (990):
+  egen FTP-klient. MLSD/MLST, EPSV/PASV, PBSZ 0 + PROT P (krypteret
+  dataforbindelse kræves ved TLS), genoptagelse (REST).
+- WebDAV og WebDAV over https: WinHTTP + egen XML-fortolker.
+- Amazon S3 og S3-kompatible (Cloudflare R2, Wasabi, Backblaze B2,
+  DigitalOcean Spaces, MinIO): egen AWS Signature v4-signering.
+- Azure Blob Storage: egen SharedKey-signering.
+- Windows-deling (SMB): Windows' egen SMB-klient (WNet), SMB3-kryptering
+  bruges, når serveren tilbyder det.
+- HTTP/HTTPS (kun læsning af mappeoversigter) og TFTP (RFC 1350 med
+  blksize/tsize-udvidelser).
+- Forbindelser holdes i live med livstegn (keepalive), og en tabt
+  forbindelse genoprettes automatisk ved næste handling.
+
+
+4. KRYPTERING OG NØGLER
+-----------------------
+SSH
+- libssh2 er låst til en bestemt, kontrolleret kildekode-version
+  (commit 5a3462b), der indeholder rettelserne for CVE-2026-55200,
+  -55199, -7598, -66032..66035 og CVE-2025-15661. Kildekoden ligger i
+  pakken, og bygget afviser at køre, hvis bare én fil er ændret
+  (SHA-256 af alle 81 filer kontrolleres).
+- OpenSSL 3.5.9 (LTS – sikkerhedsrettelser til april 2030) er låst på
+  samme måde: git-tagget openssl-3.5.9 (commit 45e844fa), kontrolleret
+  med SHA-256 af alle 3.648 filer før hvert byg. OpenSSL bygges KUN
+  med kryptografien: ingen TLS, intet netværk, ingen indlæsning af
+  openssl.cnf og ingen moduler/engines (DLL'er) – så en fremmed
+  openssl.cnf eller DLL på pc'en kan ikke påvirke OneSFTP.
+- Kvantesikker nøgleudveksling: mlkem768x25519-sha256 (OpenSSH's
+  standard fra version 10) og mlkem768nistp256 / mlkem1024nistp384
+  forsøges først. Det er "hybrider": ML-KEM (NIST FIPS 203) kombineret
+  med klassisk X25519/ECDH, så forbindelsen er mindst lige så stærk
+  som før, også hvis ML-KEM en dag skulle vise sig svag. Det beskytter
+  mod "gem nu, dekryptér senere", hvor nogen optager trafikken i dag
+  for at knække den med en kvantecomputer om nogle år. Kan serveren
+  ikke ML-KEM, bruges curve25519 som hidtil. Den valgte metode står i
+  loggen ("Forbundet: ... mlkem768x25519-sha256").
+- "Kun stærk kryptografi" (standard: til) tillader kun:
+    nøgleudveksling: mlkem768x25519-sha256, mlkem768nistp256-sha256,
+      mlkem1024nistp384-sha384, curve25519-sha256,
+      ecdh-sha2-nistp256/384/521,
+      diffie-hellman group-exchange-sha256, group14-sha256,
+      group16-sha512, group18-sha512
+    kryptering: chacha20-poly1305, aes256-gcm, aes128-gcm, aes-ctr
+    integritet: hmac-sha2-256/512 (helst "etm"-varianterne)
+    værtsnøgler: ssh-ed25519, ecdsa-sha2-nistp256/384/521,
+      rsa-sha2-512/256
+  Altså ingen SHA1, ingen CBC og ingen DSA.
+- Serverens nøgle huskes første gang (du ser fingeraftrykket og
+  godkender det). Ændres den senere, får du en tydelig advarsel og skal
+  tage stilling. Med "Streng værtskontrol" afvises ukendte servere helt.
+
+TLS (FTPS, WebDAV over https, S3, Azure)
+- Windows Schannel med TLS 1.2 og 1.3. SSL 2/3, TLS 1.0 og 1.1 er slået
+  fra. Kun stærke krypteringer (SCH_USE_STRONG_CRYPTO).
+- Certifikatet kontrolleres af OneSFTP selv (kæde og navn med Windows'
+  SSL-politik). Et certifikat, du har godkendt (fx selvsigneret), låses
+  fast på sit SHA-256-fingeraftryk – et andet certifikat giver advarsel.
+- Tilbagekaldte certifikater: OneSFTP spørger udstederen (OCSP/CRL, højst
+  5 sek.), om certifikatet er tilbagekaldt – også for WebDAV, S3 og Azure,
+  hvor Windows' WinHTTP ellers ikke tjekker det. Et tilbagekaldt
+  certifikat afvises altid og kan ikke godkendes manuelt. Kan status ikke
+  afgøres (offline, intern CA), bruges certifikatet som i browsere.
+
+Gemte adgangskoder
+- Uden master-adgangskode: Windows DPAPI (CryptProtectData), bundet til
+  din Windows-bruger. En kopi af filen kan ikke læses af andre brugere
+  eller på en anden pc.
+- Med master-adgangskode: nøglen afledes med Argon2id (RFC 9106):
+  256 MiB hukommelse, 3 runder, 4 spor og 16 bytes tilfældigt salt;
+  data krypteres med AES-256-GCM. Argon2id er "hukommelsestung": hvert
+  gæt koster 256 MiB RAM, så grafikkort og specialchips ikke kan prøve
+  milliarder af koder i sekundet, som de kan mod PBKDF2. Oplåsning tager
+  under et sekund. Argon2id afprøves mod RFC 9106's testvektor ved hver
+  start (står i loggen).
+- Master-adgangskoder fra OneSFTP 1.6 og ældre (PBKDF2-HMAC-SHA256,
+  1.000.000 runder) virker stadig og opgraderes automatisk til Argon2id
+  første gang, koden indtastes (nyt salt, alt krypteres om). Er
+  Argon2-tallene i settings.ini ændret til noget urimeligt (over 1 GiB
+  eller under 19 MiB), afvises de, uden at det tæller som et forkert
+  forsøg.
+- Tre niveauer: fra / kun gemte koder / hele programmet. Gætte-bremse:
+  1, 2, 4 ... op til 60 sek. ventetid efter forkerte forsøg. Koden kan
+  ikke gendannes – heller ikke af udvikleren.
+- I hukommelsen ligger koder krypteret med CryptProtectMemory og
+  overskrives (SecureZeroMemory), når de ikke længere bruges.
+- Bærbar tilstand (data på fx et USB-stik): med master-adgangskode
+  krypteres gemte koder og (med "Hele programmet") filerne KUN med
+  AES-256-GCM-nøglen fra master-adgangskoden – uden DPAPI, så de kan
+  bruges på alle pc'er. Beskyttelsen er så præcis så stærk som master-
+  adgangskoden; brug en lang kode. Uden master-adgangskode bruges DPAPI
+  stadig: koderne virker kun på den pc, hvor de blev gemt (andre steder
+  spørges der efter koden), men servernavnene kan læses af den, der har
+  stikket. Når du skifter tilstand, læses alt med den gamle beskyttelse
+  og skrives igen med den nye; de gamle filer overskrives med nuller og
+  slettes (valgfrit ved skift til bærbar, altid ved skift tilbage).
+
+Eksportfiler
+- Adgangskoder kommer kun med, hvis du vælger det. Så krypteres hver
+  kode for sig med AES-256-GCM med en nøgle fra Argon2id (256 MiB,
+  3 runder, 4 spor, 16 bytes tilfældigt salt) af en kode, du vælger
+  (mindst 10 tegn). Forbindelsens navn indgår i det krypterede, så en
+  kode ikke kan flyttes over på en anden forbindelse i filen.
+- Filer med adgangskoder har format 2 (OneSFTP 1.7+). Filer uden
+  adgangskoder har stadig format 1, så ældre udgaver kan læse dem.
+  Filer fra 1.6 og ældre (format 1, PBKDF2) kan stadig importeres.
+
+
+5. HÆRDNING AF SELVE PROGRAMMET
+-------------------------------
+- DLL-indlæsning kun fra System32 (SetDefaultDllDirectories) og
+  "PreferSystem32Images" – en falsk DLL i Overførsler eller ved siden af
+  exe-filen bliver aldrig indlæst ("DLL-kapring").
+- Exe-filens "load config" (loadcfg.S) beder Windows om at hente ALLE
+  programmets faste DLL'er kun fra System32 (DependentLoadFlags) –
+  allerede før programmets første linje kører.
+- DLL'er, der ikke er en del af Windows' faste "KnownDLLs", indlæses
+  desuden forsinket og kun fra System32 (winhttp, crypt32, mpr,
+  netapi32, secur32, uxtheme, bcrypt, dwmapi, wtsapi32).
+- Control Flow Guard (CFG): hele programmet – også OpenSSL og libssh2 –
+  er oversat med -mguard=cf. Windows kontrollerer ved hvert indirekte
+  kald, at målet er en rigtig funktion, så en angriber ikke kan hoppe
+  midt ind i koden (fx efter en hukommelsesfejl).
+- CET-skyggestak (Intel CET / AMD Shadow Stack): exe-filen er mærket
+  CETCOMPAT. På en pc med Windows 11 og en CPU, der kan det (Intel 11.
+  gen./AMD Zen 3 og nyere), holder CPU'en en skjult kopi af alle
+  returadresser, så ROP-angreb stoppes. Loggen viser ved start, om CFG
+  og skyggestakken er aktive på din pc.
+- Ingen programkode fra netværksdrev eller med lav integritet
+  (NoRemoteImages, NoLowMandatoryLabelImages).
+- Processen beder Windows om ekstra beskyttelse ved start:
+    - heap-stop: ødelagt hukommelse stopper programmet i stedet for at
+      køre videre (HeapEnableTerminationOnCorruption)
+    - ingen indsprøjtning via gamle udvidelsespunkter (AppInit-DLL'er,
+      Winsock-LSP'er, globale hooks)
+    - kun Windows' egne skrifttyper (skrifttyper har været en angrebsvej)
+    - kun DLL'er signeret af Microsoft (standard: til – kan slås fra
+      under Sikkerhed, fx hvis en skærmlæser ikke virker)
+- "Ekstra hærdning" (Indstillinger → Sikkerhed, standard: til):
+    - ACG: ingen ny kørbar kode i hukommelsen – indsprøjtet kode kan
+      ikke gøres kørbar
+    - streng håndtagskontrol: et ugyldigt håndtag stopper programmet
+    - EAF/IAF: skadelig kode kan ikke slå Windows-funktioner op i
+      DLL'ernes tabeller (plus ROP-stakkontrol, hvor Windows kan)
+    - sidekanal-isolation (Spectre m.fl.): ingen sidedeling, ingen
+      fælles grenforudsigelse, "speculative store bypass" slået fra
+    - tvungen ASLR for alle DLL'er
+    - CFG strict: DLL'er uden Control Flow Guard indlæses ikke
+    - RedirectionGuard (Windows 11 22H2+): følger ikke "junctions",
+      som almindelige brugere har lavet
+  Hver beskyttelse slås til for sig, og loggen viser ved hver start,
+  hvilke der er aktive ("til" eller "ikke mulig" på din Windows).
+- Nødudgang: kan OneSFTP ikke starte (fx pga. et hjælpeprogram, der
+  ikke tåler hærdningen), så start den med
+      OneSFTP.exe /uden-haerdning
+  (også /no-hardening og /ohne-haertung). Så springes "Ekstra
+  hærdning" og "kun Microsoft-DLL'er" over i den kørsel, og du kan slå
+  dem fra under Indstillinger → Sikkerhed. Den faste beskyttelse (CFG,
+  CET, DLL kun fra System32 m.m.) er altid med.
+- ASLR med høj entropi, DEP/NX, stak-beskyttelse
+  (-fstack-protector-strong) og _FORTIFY_SOURCE=2 (kontrol af memcpy,
+  strcat m.fl. under kørsel). Alt er linket statisk ind.
+- Alle fortolkere af data udefra kontrollerer længder og tegn og har
+  faste lofter (se afsnit 6 og 13).
+- Filer skrives atomisk (midlertidig fil + omdøbning), så et strømsvigt
+  ikke efterlader en halv fil.
+
+
+6. BESKYTTELSE MOD ONDSINDEDE ELLER FEJLENDE SERVERE
+----------------------------------------------------
+- Filnavne fra serveren afvises, hvis de indeholder stier (../..\),
+  styretegn eller reserverede Windows-navne (CON, NUL, COM1 ...). En
+  server kan altså ikke skrive uden for den mappe, du har valgt.
+- Lofter: højst 64 MB svar fra en server, begrænset størrelse på
+  mappeoversigter og kommandoudskrift (16 MB), højst 10.000 links i en
+  HTTP-oversigt. En server kan ikke få programmet til at æde al
+  hukommelsen.
+- WebDAV, S3 og Azure følger aldrig omdirigeringer, så dit login ikke
+  sendes videre til en anden server.
+- FTP: data sendes kun til serverens egen IP, ikke til en IP, serveren
+  foreslår (beskytter mod "FTP bounce").
+- Advarsel før login over ukrypteret FTP eller http.
+- Downloadede filer markeres som "hentet fra internettet" (Mark of the
+  Web), så Windows advarer, hvis du senere kører dem.
+- F3 (Vis) kører aldrig programmer: .exe, .bat, .ps1, .js osv. vises
+  som tekst i stedet.
+- Loggen fjerner styretegn fra serverens tekster, så en server ikke kan
+  forfalske ekstra loglinjer.
+
+
+7. BESKYTTELSE AF DIG PÅ DIN EGEN PC
+------------------------------------
+- Kodevinduer kan ikke fanges af skærmoptagelse eller fjernsupport
+  (SetWindowDisplayAffinity – WDA_EXCLUDEFROMCAPTURE).
+- Udklipsholderen ryddes 30 sek. efter "Kopiér sti".
+- Lås ved inaktivitet (standard 60 min.) og når Windows låses eller går
+  i dvale: forbindelserne afbrydes, og master-adgangskoden glemmes.
+  Under en overførsel ventes, til den er færdig.
+- "Gem aldrig adgangskoder" kan slås til – så spørges der hver gang.
+- Når et valg giver mindre sikkerhed (ukrypteret login, fjerne master-
+  adgangskoden, rettigheder 666/777, en import, der slår sikkerhed
+  fra), er "Nej" forvalgt.
+- Sletning på et drev uden papirkurv (USB, netværk, meget lange stier)
+  kræver altid bekræftelse, og det står tydeligt, at den er permanent.
+- Programmet beder aldrig om administratorrettigheder.
+
+
+8. LOG OG OVERFØRSELSLOG
+------------------------
+Programmets log (Vis → Log, Ctrl+L)
+- Alt, hvad programmet gør, logges: start og stop, alle kommandoer fra
+  menuer og taster, navigation i mapper, forbindelser og afbrydelser,
+  hver eneste overførte, slettede, omdøbte og oprettede fil (med
+  størrelse og hastighed), fejl og fejlbeskeder, ændrede indstillinger
+  (gammel og ny værdi), godkendte servere, låsning og oplåsning, import,
+  eksport, opdateringstjek, drev, der sættes i eller tages ud, træk og
+  slip, skift af sprog og tema samt bærbar tilstand.
+- Loggen skrives altid på dansk, uanset hvilket sprog programmet vises
+  på, så logfiler fra flere pc'er kan sammenlignes.
+- Hver hændelse har tid, niveau (Info, Advarsel, Fejl) og kategori
+  (Program, Forbindelse, Overførsel, Filer, Navigation, Indstillinger,
+  Sikkerhed, Opdatering). Fejl vises med rødt, advarsler med orange.
+- Logvinduet kan filtrere, søge, følge med live, kopiere, eksportere
+  til .txt og .csv og rense loggen (med bekræftelse; at loggen er
+  renset, logges også).
+- CSV-filen er UTF-8 med BOM og semikolon (dansk Excel). Felter, der
+  starter med = + - @, får et ' foran, så Excel aldrig udfører dem som
+  formler ("CSV-injektion").
+- Loggen gemmes i onesftp.log (UTF-8, tabulatorsepareret), så du kan se
+  tilbage efter en genstart. Ved 10 MB flyttes den til
+  onesftp-gammel.log. Højst 60.000 hændelser vises.
+- Med "Hele programmet" (master-adgangskode) gemmes loggen aldrig på
+  disken – kun i hukommelsen. Kan slås fra under Indstillinger →
+  Sikkerhed; så slettes filen.
+- Adgangskoder logges aldrig.
+
+Overførselslog (Vis → Overførselslog)
+- En særskilt revisionslog over upload, download, omdøbning og
+  sletning med tidspunkt, server, sti og størrelse. Krypteres linje for
+  linje med "Hele programmet".
+
+
+9. EKSPORT, IMPORT OG IMPORT FRA ANDRE PROGRAMMER
+-------------------------------------------------
+Indstillinger og forbindelser (Indstillinger → Eksportér/Importér)
+- Filen er en almindelig UTF-8-ini (standard: Dokumenter\settings.ini).
+  Den kan ikke gemmes i OneSFTP's egen datamappe.
+- Vinduets placering, sidst brugte mapper og master-adgangskodens data
+  kommer aldrig med.
+- Import behandler filen som fremmed data: højst 2 MB, højst 2.000
+  sektioner og 300 nøgler pr. sektion, kun kendte indstillinger læses,
+  alle tal rettes til gyldige værdier, og forbindelser med ugyldige
+  navne eller protokoller springes over.
+- Slår filen sikkerhedsindstillinger fra, vises de, og du skal bekræfte.
+- Et serverfingeraftryk, du allerede har godkendt, overskrives aldrig.
+
+Én forbindelse (Site Manager → Eksportér / Importér)
+- Til at give en kollega adgang til ét webhotel. Serverens
+  fingeraftryk kan komme med, så modtageren kan se, at det er den
+  rigtige server. Koden kun krypteret og kun, hvis du vælger det –
+  giv filens kode ad en anden vej end filen (fx SMS).
+
+Fra andre programmer (Session → Importér forbindelser fra andre
+programmer, eller Site Manager → Importér)
+- Total Commander: wcx_ftp.ini (indbygget FTP) og sftpplug.ini (SFTP-
+  pluginnet). Placering findes via registreringsdatabasen (FtpIniName,
+  InstallDir), %APPDATA%\GHISLER og Windows-mappen.
+- WinSCP: registreringsdatabasen og WinSCP.ini (også bærbar).
+- FileZilla: sitemanager.xml og FileZilla's eksportfiler.
+- PuTTY og KiTTY: SSH-sessioner i registreringsdatabasen (som SFTP).
+- OpenSSH: %USERPROFILE%\.ssh\config (Host, HostName, User, Port,
+  IdentityFile).
+- Cyberduck og Mountain Duck: bogmærker (.duck).
+- MobaXterm: MobaXterm.ini og .mxtsessions (SSH og SFTP).
+- Du ser alle fundne forbindelser i en liste og vælger selv, hvilke der
+  importeres. De andre programmers filer læses kun – de ændres aldrig.
+- Total Commander, WinSCP og FileZilla gemmer koder, der kun er
+  "forklædt" (ikke krypteret) – alle med adgang til filen kan læse dem.
+  OneSFTP gemmer dem med DPAPI eller master-adgangskoden, altså bedre
+  beskyttet end i kilden. Overvej at slette dem i det gamle program.
+- Koder bag de andre programmers egne master-adgangskoder kan ikke
+  læses og springes over. Cyberduck og MobaXterm gemmer ikke koder i de
+  filer, der importeres fra.
+
+
+10. DREV, STIER OG TRÆK OG SLIP
+-------------------------------
+- Alle Windows-drev: lokale diske, USB-drev og SD-kort, netværksdrev,
+  CD/DVD/Blu-ray, RAM-diske, SUBST-drev, monterede VHD'er og
+  OneDrive-mapper. Drevlisten viser type, navn og ledig plads.
+- Netværksstier: \\server\deling direkte, og \\server alene viser
+  serverens delinger. Et netværksdrev, der ikke svarer, får højst 1,5
+  sek. – så fryser drevlisten ikke.
+- Lange stier: over 260 tegn virker (\\?\-præfiks bruges automatisk),
+  også når Windows' indstilling for lange stier ikke er slået til.
+- Tomme CD-drev, låste BitLocker-drev, skrivebeskyttede drev, fyldte
+  drev og netværk, der er væk, giver en forståelig besked i stedet for
+  et Windows-fejlvindue.
+- Sætter du et USB-drev i eller tager det ud, opdateres drevlisten. Et
+  panel, der viser et drev, som fjernes, går til drevlisten.
+- Papirkurv bruges kun på faste lokale drev. Ellers advares om, at
+  sletningen er permanent.
+- Træk og slip (OLE): mellem de to paneler (Shift = flyt), fra
+  Stifinder ind på et panel (kopiér/upload) og lokale filer ud til
+  Stifinder. Selve kopieringen sker altid via OneSFTP's normale
+  kopiér/flyt med bekræftelse. Kun egne træk fra samme proces
+  genkendes; dataobjektet sletter aldrig noget.
+
+
+11. NETVÆRKSTRAFIK, SOM PROGRAMMET SELV LAVER
+---------------------------------------------
+- Kun til de servere, du selv forbinder til (og deres certifikat-
+  udstedere, se nedenfor).
+- Opdateringstjek (kan slås fra): højst én gang i døgnet hentes en lille
+  tekstfil over HTTPS (TLS 1.2+) fra
+  https://knuds.net/knudepunktet/programmer/onesftp-version.txt.
+  Ingen omdirigeringer, højst 4 KB. Der sendes intet om dig. OneSFTP
+  henter eller kører aldrig programmer selv – "Hent nu" åbner bare
+  linket i din browser. Beskeder med links eller e-mailadresser vises
+  ikke (beskyttelse mod phishing, hvis hjemmesiden skulle blive
+  hacket). En sikkerhedsopdatering kan ikke springes over.
+- Tjek af tilbagekaldte certifikater: Windows spørger certifikatets
+  udsteder (OCSP/CRL) – det samme, som browsere gør. Svarene gemmes af
+  Windows, så det sker sjældent.
+- Ingen statistik, ingen telemetri, ingen "ring hjem".
+
+
+12. HVOR DATA LIGGER
+--------------------
+Programmet er én fil. Data ligger pr. Windows-bruger i
+%APPDATA%\OneSFTP – eller i bærbar tilstand i mappen OneSFTP-data ved
+siden af OneSFTP.exe (Om OneSFTP viser den præcise mappe). Bærbar
+tilstand bruges, når mappen OneSFTP-data findes ved siden af programmet
+(en fil eller genvej med det navn tæller ikke):
+  settings.ini        indstillinger (ingen hemmeligheder)
+  sites.ini           forbindelser (koder krypteret)
+  known_hosts.txt     godkendte serverfingeraftryk
+  onesftp.log         programmets log
+  overførsler.log     overførselslog
+Med "Hele programmet" er sites.ini, known_hosts.txt og overførselsloggen
+krypteret (de starter med ONESFTP-ENC1), og onesftp.log findes ikke.
+Midlertidige kopier fra F3/F4 ligger i %TEMP% og slettes, når OneSFTP
+lukkes.
+
+
+13. KVALITETSSIKRING
+--------------------
+Indbyggede selvtests (kan køres af alle, se LÆS MIG.txt)
+- /test <adresse> log.txt – fuld rundtur mod en rigtig server: upload,
+  download, sammenligning, omdøbning, synkronisering og sletning.
+  Resultater i 1.7.0: SFTP, SCP, FTP, FTPES og FTPS 20 kontroller hver,
+  WebDAV 16, S3 16, Azure 18, HTTP 7, TFTP 8. SFTP er også kørt mod
+  OpenSSH 10.6 (forbundet med mlkem768x25519-sha256) og med ed25519-,
+  ECDSA- og RSA-nøglefiler, med og uden kode.
+- /vaulttest – master-adgangskode og kryptering, Argon2id (RFC 9106-
+  testvektor, grænser) og opgradering fra PBKDF2: 37 kontroller.
+- /cfgtest – eksport og import (to "pc'er", krypterede koder, forkert
+  kode, ondsindede filer, Argon2id-format og gamle PBKDF2-filer):
+  40 kontroller.
+- /logtest – loggen (æøå, styretegn, historik, disklog, CSV-injektion,
+  rens, loft): 16 kontroller.
+- /importtest – import fra andre programmer, lange stier,
+  netværksstier og drevlisten: 22 kontroller.
+- /portabletest – bærbar tilstand frem og tilbage med og uden master-
+  adgangskode, "Hele programmet", låst boks og skrivebeskyttet mappe:
+  27 kontroller.
+- /langtest – sprogfilerne (ingen forkerte %-felter, alle menuer og
+  dialoger oversat), sammensatte beskeder, at fil- og servernavne ikke
+  oversættes, at tekstfelter aldrig oversættes, hjælp og denne tekst på
+  alle tre sprog.
+
+Fuzz-test
+- Alle fortolkere af data udefra er testet med libFuzzer, AddressSanitizer
+  og UndefinedBehaviorSanitizer. Testen kører den ORDRETTE kode fra
+  programmet (den kopieres automatisk ud af kildefilerne).
+- 15 testprogrammer: FTP-svar (PASV, EPSV, MLSD, LIST), WebDAV-XML,
+  HTTP-oversigter, S3- og Azure-XML, TFTP, SSH-nøglefiler, base64,
+  opdateringsfilen, INI-læseren (importfiler), alle importører fra
+  andre programmer (1.5.0) og i 1.6.0 oversættelsen (sprogfilerne og
+  genkendelsen af færdige beskeder, som også kan indeholde tekst fra en
+  server). I 1.7.0 er SSH-nøglefil-testen kørt igen med ed25519. I alt
+  over 200 mio. testinput.
+- Fundne og rettede fejl gennem tiden er beskrevet i LÆS MIG.txt
+  (fx MLSD, WebDAV og TFTP i 1.2.1; et navn med [ ] ved import i 1.5.0,
+  fundet af fuzz-testen før udgivelsen).
+
+Bygning
+- Programmet kan bygges uden at hente kildekode fra nettet (kilde\byg.sh
+  i MSYS2 CLANG64). libssh2- og OpenSSL-kildekoden kontrolleres mod
+  SHA-256 før hvert byg, og byg.sh kontrollerer bagefter, at CFG og CET
+  er med i exe-filen. Om OneSFTP viser exe-filens SHA-256, så du kan
+  sammenligne med den, der er offentliggjort.
+- Exe-filen er ikke kodesigneret, derfor advarer Windows SmartScreen
+  første gang. Gratis signering findes kun via SignPath Foundation
+  (kræver et offentligt open source-projekt, fx på GitHub) eller ved at
+  udgive gennem Microsoft Store (Microsoft signerer).
+
+
+14. KENDTE BEGRÆNSNINGER
+------------------------
+- OpenSSL er bygget ind og opdateres derfor IKKE af Windows Update.
+  Kommer der en alvorlig OpenSSL-rettelse, der rammer de dele, OneSFTP
+  bruger, kommer der en ny OneSFTP (med sikkerhed=ja, så den ikke kan
+  springes over). TLS (FTPS, https) bruger stadig Windows' Schannel.
+- ML-KEM bruges kun, hvis serveren kan det (OpenSSH 9.9 og nyere).
+- PuTTY-nøgler (.ppk) og FIDO-nøgler (sk-) kan ikke læses direkte –
+  brug Pageant/OpenSSH-agenten, eller konvertér med PuTTYgen.
+- Telefoner og kameraer, der tilsluttes som "medieenhed" (MTP), har
+  intet drevbogstav og kan ikke bruges – kopiér via Stifinder.
+- Serverfiler kan ikke trækkes direkte ud til Stifinder; brug F5 til en
+  lokal mappe.
+- SCP, WebDAV, S3, Azure og TFTP kan ikke genoptage afbrudte
+  overførsler.
+- Google Drive, OneDrive og Dropbox som protokol kræver en app-nøgle
+  (OAuth), som en selvstændig exe ikke kan have sikkert. Brug deres egne
+  programmer – så ligger mapperne lokalt og kan bruges i et panel.
+- Exe-filen er ikke kodesigneret.
+- CET-skyggestakken kræver Windows 11 og en CPU med CET. På ældre pc'er
+  kører OneSFTP som før, bare uden den ekstra beskyttelse.
+- Oplåsning med master-adgangskoden bruger kortvarigt 256 MiB RAM.
+- Den tyske og engelske oversættelse er lavet sammen med programmet og
+  har ikke været gennem professionel korrektur. Fejl kan rettes direkte
+  i kilde\sprog\de.txt og en.txt.
+- Dialoger, der allerede er åbne, når du skifter sprog, skifter først,
+  næste gang de åbnes.

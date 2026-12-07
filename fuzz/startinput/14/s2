@@ -1,0 +1,1 @@
+<plist version="1.0"><dict><key>Protocol</key><string>sftp</string><key>Hostname</key><string>duck.example.dk</string><key>Port</key><string>2224</string><key>X</key><dict><key>Path</key><string>/x</string></dict><key>Path</key><string>/srv</string></dict></plist>

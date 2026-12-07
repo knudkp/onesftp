@@ -1,0 +1,216 @@
+OneSFTP {VERSION} – keyboard (like WinSCP and Total Commander)
+====================================================================
+
+CONNECTIONS
+  Ctrl+N / Ctrl+F      Site Manager – connect, create and save connections
+  Ctrl+Shift+F         Disconnect
+  Ctrl+Shift+L         Lock: close all connections and forget the master password
+  Alt+F1 / Alt+F2      Choose drive, shortcut, network path or connection (left/right)
+  Session → Import     Fetch connections from Total Commander, WinSCP, FileZilla, PuTTY,
+                       KiTTY, OpenSSH, Cyberduck and MobaXterm (you choose which)
+
+DRIVES AND PATHS
+  All drives work: local disks, USB/SD, network drives, CD/DVD, RAM disks and OneDrive.
+  The drive list shows type, name and free space. USB drives that are plugged in or
+  removed are updated automatically. Network: type \\server\share – or \\server to see
+  the shares. Paths over 260 characters work. Drives without a Recycle Bin (USB,
+  network): you are warned that deleting is permanent.
+
+NAVIGATION
+  Tab                  Switch active panel
+  Enter                Open folder / open file (remote files open in the editor)
+  Backspace, Ctrl+PgUp Parent folder
+  Ctrl+\               Root folder       Ctrl+H  Home folder
+  Ctrl+O               Type a path in the address bar
+  Ctrl+R               Refresh both panels
+  Ctrl+U               Swap panels       Ctrl+Shift+M  Target = source
+  Letters              Jump to the file starting with ...
+
+FILES
+  F3                   View (a remote file is fetched and opened with the default program)
+  F4                   Edit – save in the editor and the file is uploaded automatically
+  Shift+F4             New file and edit
+  F5                   Copy to the other panel (upload/download)
+  Shift+F5             Copy as (in the same folder)
+  F6                   Move to the other panel
+  F2 / Shift+F6        Rename
+  F7                   New folder
+  F8 / Del             Delete (Shift+Del too)
+  F9 / Alt+Enter       Properties and permissions (chmod)
+  Ctrl+Shift+C         Copy the full path/URL to the clipboard
+
+DRAG AND DROP
+  Drag files from one panel to the other = copy (hold Shift = move).
+  Marked files come along when you drag one of them. You get the usual copy
+  dialog, so nothing happens by accident.
+  Drag files from File Explorer onto a panel = copy/upload.
+  Drag local files out to File Explorer or another program.
+
+MARKING (red files)
+  Insert / Space       Mark and move down   Shift+Arrow  Mark and move
+  Ctrl+click           Mark with the mouse
+  Num +  / Num -       Mark / unmark by pattern (*.php;*.css)
+  Num *                Invert              Ctrl+A  Mark all
+  Ctrl+Num -           Unmark all
+  Shift+F2             Compare folders (marks newer/missing files)
+
+OTHER
+  Ctrl+S               Synchronize active panel → other panel (with preview)
+  Ctrl+T               Run a command on the server (SSH) or a raw FTP command
+  Ctrl+Alt+H           Show/hide hidden files
+  Ctrl+F3..F6          Sort by name / extension / time / size
+  Ctrl+L               Log – everything the program does (see LOG below)
+  Esc                  Cancel the current action
+  Alt+F4               Exit
+
+LOG (View → Log, Ctrl+L)
+  Everything is logged: commands, folders, connections, every transferred/deleted/
+  renamed file, errors, changed settings (before/after), locking, import/export and
+  updates. Each event has a time, level and category; errors are red, warnings orange.
+  Filter, search, follow live, copy, export to .txt or .csv (Excel) and clear the log.
+  The log is saved in onesftp.log (can be turned off under Security; never on disk
+  with 'The whole program'). Passwords are never logged. The log is always written
+  in Danish, so logs from several PCs can be compared.
+
+SITE MANAGER (Ctrl+N)
+  Export...: save one connection in a file – e.g. for a colleague. The password is only
+    included if you choose so, and then encrypted with a password you give the
+    recipient another way.
+  Import...: from other programs or from a OneSFTP file.
+
+THEME (View → Theme)
+  Light (default), Dark, High contrast or Custom colours. If high contrast is turned on
+  in Windows, OneSFTP follows Windows' colours automatically.
+  Customize colours...: choose 15 colours yourself – e.g. a red selection bar,
+  background, text, marked and hidden files, path lines and status bar – on top of the
+  light or the dark theme. Click a colour to change it; you see the change at once.
+  "Quick choice" has ready-made suggestions (Red selection, Green terminal, Ocean blue ...).
+  "Default" next to a colour resets it. Cancel undoes everything. The colours are saved
+  and included when you export the settings.
+
+LANGUAGE (the Language menu)
+  Dansk, Deutsch or English. The switch happens at once – menus, buttons, columns,
+  messages, help and "Technology and security". "Automatic (follow Windows)" at the
+  bottom of the menu follows the Windows language (Danish, German – otherwise
+  English); it is also the default. The log is always written in
+  Danish. The translations are in the source code (the folder sprog).
+
+PORTABLE MODE (Settings → Portable mode)
+  Saves all data in the folder OneSFTP-data next to OneSFTP.exe instead of in your
+  Windows user's AppData – so you can carry the program on a USB stick. Your data is
+  moved (connections, settings, approved servers, logs), and the old files can be
+  overwritten and deleted afterwards. If you turn it off again, everything is moved
+  back and OneSFTP-data is deleted.
+  Security: with a master password, saved passwords are encrypted with it only
+  (AES-256-GCM), so they work on every PC – use a long password. Without a master
+  password, saved passwords only work on the PC where they were saved (Windows DPAPI),
+  and whoever finds the stick can see which servers you use. Recommendation: a master
+  password with "The whole program".
+  The program uses OneSFTP-data as long as the folder is next to OneSFTP.exe.
+
+COLUMNS
+  Right-click a column header to show/hide Size, Modified, Permissions, Attributes,
+  Owner and Group. Drag the headers to change the order.
+  Click a header to sort (click again = reverse). The choice is remembered.
+  Local attributes: r=read-only a=archive h=hidden s=system c=compressed
+  e=encrypted l=link. On servers the unix permissions are shown as numbers (e.g. 0644).
+
+SETTINGS (three tabs: General, Security and Connection)
+  In front of each setting is a small ? icon. Hold the mouse over the icon or the field
+  to see what the setting does – click the icon to get the explanation in a window.
+  Pages that are too long can be scrolled (also with the mouse wheel).
+  General: editor, confirmations, hidden files, window position and start folders.
+  Connection: which panel new connections open in (right, left or the active one),
+    time limit for connecting, keep-alive and max. upload/download speed.
+
+EXPORT AND IMPORT OF SETTINGS (the Settings menu, or the buttons in Settings)
+  Export saves a file – by default settings.ini in Documents – e.g. as a backup or to
+  move OneSFTP to another PC. You choose what is included:
+    - Settings (all three tabs, theme, colours and columns – not the window position)
+    - Connections from the Site Manager (server, user, port, folders and notes)
+    - Approved servers (fingerprints), so you do not have to approve them again
+  PASSWORDS ARE ONLY INCLUDED IF YOU TICK "Include passwords". They are then
+  encrypted with a password you choose (at least 10 characters, AES-256), and that
+  password is needed for import. The rest of the file is plain text. The master
+  password and key files are never included (only the path to the key file).
+  Import first shows what the file contains. If the file turns security settings off
+  (e.g. "Strong cryptography only"), they are listed and you must confirm (No is the
+  default). A fingerprint you have already approved is never overwritten. Connections
+  with the same name are updated, and their saved password is kept if the file has none.
+  Only import approved servers from a file you made yourself.
+
+SECURITY (Settings → Security)
+  - Master password in three levels: Off / Saved passwords only / The whole program.
+    'The whole program' requires the password at start and encrypts all connections
+    (including host names), approved servers and the transfer log (AES-256-GCM,
+    Argon2id).
+    Forgot the password: 'Forgot the password – reset OneSFTP' on the lock screen
+    deletes EVERYTHING.
+  - Guessing brake: every wrong attempt doubles the waiting time (up to 60 sec.).
+  - Ctrl+Shift+L locks the program at once; this also happens after inactivity,
+    and when Windows is locked (Win+L) or goes to sleep (can be turned off).
+  - "Never save passwords": you type the password on every connection.
+  - When a choice gives less security (e.g. unencrypted login, removing the master
+    password, permissions 666/777 or an import that turns security off), No is the
+    default.
+  - Export files: passwords only if you choose so – and then encrypted (AES-256).
+  - Password windows are hidden from screen recording, Teams sharing and remote support.
+  - Copied paths are cleared from the clipboard after 30 seconds.
+  - The server's key/certificate is remembered and checked; you are warned if it changes.
+  - Strong cryptography only, TLS 1.3, strict host checking and a warning on
+    unencrypted login.
+  - Dangerous file names from the server (e.g. ..\..\) are rejected; F3 never runs
+    programs.
+  - Downloaded files are marked as downloaded from the internet (SmartScreen).
+  - The program refuses to load DLL files from the folder it is started from (DLL
+    hijacking), and by default only loads DLLs signed by Microsoft (can be turned off
+    under Security, e.g. if a screen reader does not work).
+  - "Extra hardening" (default on): ACG, strict handle checks, EAF/IAF, side-channel
+    isolation, forced ASLR, CFG strict and RedirectionGuard. Control Flow Guard and
+    the CET shadow stack are always built in. If OneSFTP cannot start, start it with
+    OneSFTP.exe /no-hardening  and turn "Extra hardening" off.
+  - Revoked certificates are always rejected (also WebDAV, S3 and Azure).
+  - Two-factor: if the server asks for a one-time code, OneSFTP asks you.
+  - The complete technical description: Help → Technology and security.
+  - Update notice: at most once a day knuds.net is asked about a new version
+    (only the version number is sent; nothing is downloaded or run automatically).
+    Help → Check for updates checks at once.
+
+PROTOCOLS
+  SFTP, SCP, FTP, FTP with TLS (FTPES), FTPS (implicit), WebDAV (http/https).
+  SSH login: password, keyboard-interactive, key file or SSH agent.
+  Key files: ed25519, ECDSA (P-256/384/521) and RSA in OpenSSH, PEM and PKCS#8
+  format – also passphrase-protected (type the key's passphrase in the Password
+  field). FIDO keys (sk-) and PuTTY (.ppk): use the SSH agent (Pageant / Windows
+  OpenSSH agent). Quantum-safe key exchange (ML-KEM) is used automatically when
+  the server supports it.
+  Amazon S3 and S3-compatible (Cloudflare R2, Backblaze B2, Wasabi, DigitalOcean
+    Spaces, MinIO): Access key = username, Secret key = password. The folder '/'
+    shows your buckets; F7 in the root creates a bucket. Files up to 5 GB.
+  Azure Blob Storage: account name = username, account key = password.
+    The root shows containers. Files up to 5000 MB.
+  Windows share (SMB): \\server\share – with your own login or your Windows login.
+  HTTP/HTTPS (read-only): browse and download from ordinary folder listings.
+  TFTP (routers, switches, IP phones): type the file name in the address bar and press
+    Enter – then the file is shown and can be fetched. Upload with F5 as usual.
+  Local test servers without TLS: s3+http://key:secret@host:9000/bucket and
+    azure+http://account:key@host:10000/container
+
+ONE.COM
+  Choose the template 'one.com – SFTP' in the Site Manager, type your domain and press
+  Fill in. Remember to turn on SSH & SFTP in the one.com control panel. The website is
+  in /www.
+
+FILES ON YOUR PC (the data folder – in portable mode OneSFTP-data next to the program)
+  Connections:    %APPDATA%\OneSFTP\sites.ini (passwords encrypted with DPAPI + optional master password)
+  Transfer log:   %APPDATA%\OneSFTP\overførsler.log
+  Program log:    %APPDATA%\OneSFTP\onesftp.log
+  Known hosts:    %APPDATA%\OneSFTP\known_hosts.txt
+  Settings:       %APPDATA%\OneSFTP\settings.ini
+  Export:         where you save it (default: Documents\settings.ini)
+
+ABOUT ONESFTP (Help → About OneSFTP)
+  Version, encryption, the exe file's SHA-256 (compare with knuds.net), the data folder
+  and the button "Check for update".
+
+Command line:  OneSFTP.exe "Name of saved connection"   or   OneSFTP.exe sftp://user@host/path

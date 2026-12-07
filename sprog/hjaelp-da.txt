@@ -1,0 +1,205 @@
+OneSFTP {VERSION} – tastatur (som WinSCP og Total Commander)
+====================================================================
+
+FORBINDELSER
+  Ctrl+N / Ctrl+F      Site Manager – forbind, opret og gem forbindelser
+  Ctrl+Shift+F         Afbryd forbindelsen
+  Ctrl+Shift+L         Lås: afbryd alle forbindelser og glem master-adgangskoden
+  Alt+F1 / Alt+F2      Vælg drev, genvej, netværkssti eller forbindelse (venstre/højre)
+  Session → Importér   Hent forbindelser fra Total Commander, WinSCP, FileZilla, PuTTY,
+                       KiTTY, OpenSSH, Cyberduck og MobaXterm (du vælger selv hvilke)
+
+DREV OG STIER
+  Alle drev virker: lokale diske, USB/SD, netværksdrev, CD/DVD, RAM-diske og OneDrive.
+  Drevlisten viser type, navn og ledig plads. USB-drev, der sættes i eller tages ud,
+  opdateres automatisk. Netværk: skriv \\server\deling – eller \\server for at se
+  delingerne. Stier over 260 tegn virker. Drev uden papirkurv (USB, netværk): du
+  advares om, at sletning er permanent.
+
+NAVIGATION
+  Tab                  Skift aktivt panel
+  Enter                Åbn mappe / åbn fil (fjernfiler åbnes i editoren)
+  Backspace, Ctrl+PgUp Overordnet mappe
+  Ctrl+\               Rodmappe          Ctrl+H  Hjemmemappe
+  Ctrl+O               Skriv en sti i adresselinjen
+  Ctrl+R               Genindlæs begge paneler
+  Ctrl+U               Byt paneler       Ctrl+Shift+M  Mål = kilde
+  Bogstaver            Hop til fil der begynder med ...
+
+FILER
+  F3                   Vis (fjernfil hentes og åbnes med standardprogram)
+  F4                   Rediger – gem i editoren, så uploades filen automatisk
+  Shift+F4             Ny fil og rediger
+  F5                   Kopiér til det andet panel (upload/download)
+  Shift+F5             Kopiér som (i samme mappe)
+  F6                   Flyt til det andet panel
+  F2 / Shift+F6        Omdøb
+  F7                   Ny mappe
+  F8 / Del             Slet (Shift+Del også)
+  F9 / Alt+Enter       Egenskaber og rettigheder (chmod)
+  Ctrl+Shift+C         Kopiér fuld sti/URL til udklipsholderen
+
+TRÆK OG SLIP
+  Træk filer fra det ene panel til det andet = kopiér (hold Shift = flyt).
+  Markerede filer følger med, når du trækker en af dem. Du får den sædvanlige
+  kopiér-dialog, så intet sker ved et uheld.
+  Træk filer fra Stifinder ind på et panel = kopiér/upload.
+  Træk lokale filer ud til Stifinder eller et andet program.
+
+MARKERING (røde filer)
+  Insert / Mellemrum   Marker og gå ned     Shift+Pil  Marker og flyt
+  Ctrl+klik            Marker med musen
+  Num +  / Num -       Marker / fjern markering efter mønster (*.php;*.css)
+  Num *                Invertér            Ctrl+A  Marker alle
+  Ctrl+Num -           Fjern alle markeringer
+  Shift+F2             Sammenlign mapper (marker nyere/manglende filer)
+
+ANDET
+  Ctrl+S               Synkronisér aktivt panel → andet panel (med forhåndsvisning)
+  Ctrl+T               Kør kommando på serveren (SSH) eller rå FTP-kommando
+  Ctrl+Alt+H           Vis/skjul skjulte filer
+  Ctrl+F3..F6          Sortér efter navn / endelse / tid / størrelse
+  Ctrl+L               Log – alt, hvad programmet gør (se LOG nedenfor)
+  Esc                  Afbryd igangværende handling
+  Alt+F4               Afslut
+
+LOG (Vis → Log, Ctrl+L)
+  Alt logges: kommandoer, mapper, forbindelser, hver overført/slettet/omdøbt fil,
+  fejl, ændrede indstillinger (før/efter), låsning, import/eksport og opdateringer.
+  Hver hændelse har tid, niveau og kategori; fejl er røde, advarsler orange.
+  Filtrér, søg, følg med live, kopiér, eksportér til .txt eller .csv (Excel) og
+  Rens loggen. Loggen gemmes i onesftp.log (kan slås fra under Sikkerhed; aldrig
+  på disken med 'Hele programmet'). Adgangskoder logges aldrig.
+
+SITE MANAGER (Ctrl+N)
+  Eksportér...: gem én forbindelse i en fil – fx til en kollega. Adgangskoden kun med,
+    hvis du vælger det, og så krypteret med en kode, du giver modtageren ad en anden vej.
+  Importér...: fra andre programmer eller fra en OneSFTP-fil.
+
+TEMA (menuen Vis → Tema)
+  Lyst (standard), Mørkt, Høj kontrast eller Egne farver. Er høj kontrast slået til i
+  Windows, følger OneSFTP automatisk Windows' farver.
+  Tilpas egne farver...: vælg selv 15 farver – fx en rød markeringsbjælke, baggrund,
+  tekst, markerede og skjulte filer, stilinjer og statuslinje – oven på det lyse eller
+  det mørke tema. Klik på en farve for at ændre den; du ser ændringen med det samme.
+  "Hurtigt valg" har færdige forslag (Rød markering, Grøn terminal, Havblå ...).
+  "Standard" ved en farve stiller den tilbage. Annullér fortryder alt. Farverne gemmes
+  og kommer med, når du eksporterer indstillingerne.
+
+SPROG (menuen Sprog)
+  Dansk, Deutsch eller English. Skiftet sker med det samme – menuer, knapper, kolonner,
+  beskeder, hjælp og "Teknik og sikkerhed". "Automatisk (følg Windows)" nederst i
+  menuen følger Windows' sprog (dansk, tysk – ellers engelsk); det er også standard. Loggen skrives altid på dansk, så logfiler fra flere
+  pc'er kan sammenlignes. Oversættelserne ligger i kildekoden (mappen sprog).
+
+BÆRBAR TILSTAND (menuen Indstillinger → Bærbar tilstand)
+  Gemmer alle data i mappen OneSFTP-data ved siden af OneSFTP.exe i stedet for i din
+  Windows-brugers AppData – så kan du have programmet med på et USB-stik. Dine data
+  flyttes (forbindelser, indstillinger, godkendte servere, logs), og de gamle filer kan
+  overskrives og slettes bagefter. Slås det fra igen, flyttes alt tilbage, og
+  OneSFTP-data slettes.
+  Sikkerhed: med master-adgangskode krypteres gemte koder kun med den (AES-256-GCM), så
+  de virker på alle pc'er – brug en lang kode. Uden master-adgangskode virker gemte koder
+  kun på den pc, hvor de blev gemt (Windows DPAPI), og den, der finder stikket, kan se,
+  hvilke servere du bruger. Anbefaling: master-adgangskode med "Hele programmet".
+  Programmet bruger OneSFTP-data, så længe mappen ligger ved siden af OneSFTP.exe.
+
+KOLONNER
+  Højreklik på en kolonneoverskrift for at vise/skjule Størrelse, Ændret, Rettigheder,
+  Attributter, Ejer og Gruppe. Træk overskrifterne for at ændre rækkefølgen.
+  Klik på en overskrift for at sortere (klik igen = omvendt). Valget huskes.
+  Attributter lokalt: r=skrivebeskyttet a=arkiv h=skjult s=system c=komprimeret
+  e=krypteret l=link. På servere vises unix-rettighederne som tal (fx 0644).
+
+INDSTILLINGER (tre faner: Generelt, Sikkerhed og Forbindelse)
+  Foran hver indstilling står et lille ?-ikon. Hold musen over ikonet eller feltet for
+  at se, hvad indstillingen gør – klik på ikonet for at få forklaringen i et vindue.
+  Sider, der er for lange, kan rulles (også med musehjulet).
+  Generelt: editor, bekræftelser, skjulte filer, vinduets placering og startmapper.
+  Forbindelse: hvilket panel nye forbindelser åbner i (højre, venstre eller det aktive),
+    tidsgrænse for at forbinde, livstegn (keepalive) og maks. upload-/downloadhastighed.
+
+EKSPORT OG IMPORT AF INDSTILLINGER (menuen Indstillinger, eller knapperne i Indstillinger)
+  Eksportér gemmer en fil – som standard settings.ini i Dokumenter – fx som backup eller
+  for at flytte OneSFTP til en anden pc. Du vælger, hvad der kommer med:
+    - Indstillinger (alle tre faner, tema og kolonner – ikke vinduets placering)
+    - Forbindelser fra Site Manager (server, bruger, port, mapper og noter)
+    - Godkendte servere (fingeraftryk), så du ikke skal godkende dem igen
+  ADGANGSKODER KOMMER KUN MED, HVIS DU SÆTTER KRYDS i "Medtag adgangskoder". De krypteres
+  så med en kode, du selv vælger (mindst 10 tegn, AES-256), og koden skal bruges ved
+  import. Resten af filen er almindelig tekst. Master-adgangskoden og nøglefiler kommer
+  aldrig med (kun stien til nøglefilen).
+  Importér viser først, hvad filen indeholder. Slår filen sikkerhedsindstillinger fra
+  (fx "Kun stærk kryptografi"), vises de, og du skal bekræfte (Nej er forvalgt).
+  Et fingeraftryk, du allerede har godkendt, bliver aldrig overskrevet. Forbindelser med
+  samme navn opdateres, og deres gemte adgangskode bevares, hvis filen ikke har en.
+  Importér kun godkendte servere fra en fil, du selv har lavet.
+
+SIKKERHED (Indstillinger → Sikkerhed)
+  - Master-adgangskode i tre niveauer: Fra / Kun gemte koder / Hele programmet.
+    'Hele programmet' kræver koden ved start og krypterer alle forbindelser (også
+    værtsnavne), godkendte servere og overførselsloggen (AES-256-GCM, Argon2id).
+    Glemt kode: 'Glemt koden – nulstil OneSFTP' på låseskærmen sletter ALT.
+  - Gætte-bremse: hvert forkert forsøg fordobler ventetiden (op til 60 sek.).
+  - Ctrl+Shift+L låser programmet straks; det sker også efter inaktivitet,
+    og når Windows låses (Win+L) eller går i dvale (kan slås fra).
+  - "Gem aldrig adgangskoder": du skriver koden ved hver forbindelse.
+  - Når et valg giver mindre sikkerhed (fx ukrypteret login, fjerne master-adgangskoden,
+    rettigheder 666/777 eller import, der slår sikkerhed fra), er Nej forvalgt.
+  - Eksportfiler: adgangskoder kun med, hvis du vælger det – og så krypteret (AES-256).
+  - Kodevinduer skjules for skærmoptagelse, Teams-deling og fjernsupport.
+  - Kopierede stier ryddes fra udklipsholderen efter 30 sekunder.
+  - Serverens nøgle/certifikat huskes og kontrolleres; du advares, hvis det ændres.
+  - Kun stærk kryptografi, TLS 1.3, streng værtskontrol og advarsel ved ukrypteret login.
+  - Farlige filnavne fra serveren (fx ..\..\) afvises; F3 kører aldrig programmer.
+  - Downloadede filer markeres som hentet fra internettet (SmartScreen).
+  - Programmet nægter at indlæse DLL-filer fra mappen, det startes fra (DLL-kapring),
+    og indlæser som standard kun DLL'er signeret af Microsoft (kan slås fra under
+    Sikkerhed, fx hvis en skærmlæser ikke virker).
+  - "Ekstra hærdning" (standard til): ACG, streng håndtagskontrol, EAF/IAF,
+    sidekanal-isolation, tvungen ASLR, CFG strict og RedirectionGuard. Control Flow
+    Guard og CET-skyggestak er altid bygget ind. Kan OneSFTP ikke starte, så start
+    den med  OneSFTP.exe /uden-haerdning  og slå "Ekstra hærdning" fra.
+  - Tilbagekaldte certifikater afvises altid (også WebDAV, S3 og Azure).
+  - To-faktor: beder serveren om en engangskode, spørger OneSFTP dig.
+  - Hele den tekniske beskrivelse: Hjælp → Teknik og sikkerhed.
+  - Opdateringsbesked: højst én gang i døgnet spørges knuds.net om en ny version
+    (kun versionsnummeret sendes; intet hentes eller køres automatisk).
+    Hjælp → Søg efter opdateringer tjekker med det samme.
+
+PROTOKOLLER
+  SFTP, SCP, FTP, FTP med TLS (FTPES), FTPS (implicit), WebDAV (http/https).
+  SSH-login: adgangskode, keyboard-interactive, nøglefil eller SSH-agent.
+  Nøglefiler: ed25519, ECDSA (P-256/384/521) og RSA i OpenSSH-, PEM- og PKCS#8-
+  format – også kodebeskyttede (skriv nøglens kode i feltet Adgangskode). FIDO-
+  nøgler (sk-) og PuTTY (.ppk): brug SSH-agenten (Pageant / Windows OpenSSH-agent).
+  Kvantesikker nøgleudveksling (ML-KEM) bruges automatisk, når serveren kan det.
+  Amazon S3 og S3-kompatible (Cloudflare R2, Backblaze B2, Wasabi, DigitalOcean
+    Spaces, MinIO): Access key = brugernavn, Secret key = adgangskode. Mappen '/'
+    viser dine buckets; F7 i roden opretter en bucket. Filer op til 5 GB.
+  Azure Blob Storage: kontonavn = brugernavn, kontonøgle = adgangskode.
+    Roden viser containere. Filer op til 5000 MB.
+  Windows-deling (SMB): \\server\deling – med eget login eller dit Windows-login.
+  HTTP/HTTPS (kun læsning): bladr i og hent fra almindelige mappeoversigter.
+  TFTP (routere, switche, IP-telefoner): skriv filnavnet i adresselinjen og tryk
+    Enter – så vises filen og kan hentes. Upload med F5 som normalt.
+  Lokale testservere uden TLS: s3+http://nøgle:hemmelig@vært:9000/bucket og
+    azure+http://konto:nøgle@vært:10000/container
+
+ONE.COM
+  Vælg skabelonen 'one.com – SFTP' i Site Manager, skriv dit domæne og tryk Udfyld.
+  Husk at slå SSH & SFTP til i one.com kontrolpanelet. Hjemmesiden ligger i /www.
+
+FILER PÅ DIN PC (datamappen – i bærbar tilstand OneSFTP-data ved siden af programmet)
+  Forbindelser:   %APPDATA%\OneSFTP\sites.ini (koder krypteret med DPAPI + evt. master-adgangskode)
+  Overførselslog: %APPDATA%\OneSFTP\overførsler.log
+  Programmets log: %APPDATA%\OneSFTP\onesftp.log
+  Kendte værter:  %APPDATA%\OneSFTP\known_hosts.txt
+  Indstillinger:  %APPDATA%\OneSFTP\settings.ini
+  Eksport:        der hvor du gemmer den (standard: Dokumenter\settings.ini)
+
+OM ONESFTP (Hjælp → Om OneSFTP)
+  Version, kryptering, exe-filens SHA-256 (sammenlign med knuds.net), datamappen og
+  knappen "Søg efter opdatering".
+
+Kommandolinje:  OneSFTP.exe "Navn på gemt forbindelse"   eller   OneSFTP.exe sftp://bruger@vært/sti

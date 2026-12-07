@@ -1,0 +1,532 @@
+OneSFTP 1.7.0 – technology and security
+=======================================
+For you who want to know exactly what the program can do, what it
+does, and how it protects you. The same text is in the program under
+Help → Technology and security.
+
+Contents
+  1. In short
+  2. Structure
+  3. Protocols
+  4. Encryption and keys
+  5. Hardening of the program itself
+  6. Protection against malicious or faulty servers
+  7. Protection of you on your own PC
+  8. Log and transfer log
+  9. Export, import and import from other programs
+ 10. Drives, paths and drag and drop
+ 11. Network traffic the program makes itself
+ 12. Where data is kept
+ 13. Quality assurance
+ 14. Known limitations
+
+
+1. IN SHORT
+-----------
+- One exe file (64-bit) written in C against Windows' own functions
+  (Win32). No installation, no DLLs next to it, no .NET, Java or
+  Python, no telemetry and no ads.
+- The SSH library (libssh2) and OpenSSL 3.5 LTS (only the cryptography
+  for SSH and Argon2id) are built into the exe file. TLS, the Windows
+  protection of saved passwords and AES-GCM are handled by Windows
+  itself (Schannel, CNG, DPAPI), so they are kept up to date by
+  Windows Update.
+- SSH uses quantum-safe key exchange (ML-KEM), the master password is
+  protected with Argon2id, and the exe file has Control Flow Guard and
+  the CET shadow stack built in.
+- Everything the program does can be seen in the log (Ctrl+L) and
+  exported.
+- Passwords are never written in plain text anywhere: not on disk, not
+  in the log, not in export files.
+
+
+2. STRUCTURE
+------------
+- Programming language: C (C11) with the Win32 API, compiled with
+  clang/LLVM and lld (mingw-w64) for x86-64 – with Control Flow Guard
+  and CET.
+- User interface: two panels (Total Commander/WinSCP style). Light,
+  dark and high contrast themes plus custom colours (15 colours on top
+  of the light or dark theme, saved in settings.ini). All texts are
+  Unicode (UTF-16 in Windows, UTF-8 in files).
+- Interface languages: Danish, German and English – switched at once in
+  the Language menu. The source texts are Danish; the translations are
+  in kilde\sprog (de.txt, en.txt and the help texts) and are built into
+  the exe file. Text is translated when it is shown, so the log is
+  always written in Danish. A translation must have exactly the same
+  %-fields as the Danish text – otherwise the Danish text is used, so
+  an error in a translation can never make the program read the wrong
+  data. Text fields with your data (paths, names, passwords) are never
+  translated, and a file or server name inside a message is not
+  "translated".
+- The work runs in a background thread (job), so the window never
+  freezes. Every action can be cancelled with Esc.
+- Modules (files in the folder kilde):
+    ui.c         main window, panels, keyboard, self-tests
+    dialogs.c    dialogs (Site Manager, Settings and more)
+    jobs.c       copying, deleting, synchronization, transfer log
+    local.c      local drives and files
+    proto_*.c    one file per protocol (ssh, ftp, dav, s3, azure, smb,
+                 tftp); tls.c is the Schannel layer
+    vault.c      master password and encryption of saved data
+    sites.c      connections, settings, approved servers
+    keyconv.c    conversion of SSH key files
+    loadcfg.S    Windows' "load config" (CFG tables, DLL search)
+    export.c     export and import of settings and connections
+    importapp.c  import from Total Commander, WinSCP, FileZilla and more
+    dnd.c        drag and drop (OLE)
+    logwin.c     the log window
+    about.c      About OneSFTP;   tech.c  this text;   update.c  updates
+    lang.c       languages: translation, language menu and flags
+    colors.c     custom colours
+    util.c       shared helpers, the log core, parsers
+    ini.c        INI reader/writer
+
+
+3. PROTOCOLS
+------------
+- SFTP and SCP (port 22): libssh2 with OpenSSL 3.5 LTS. Password, key
+  file (ed25519, ECDSA and RSA in OpenSSH/PEM/PKCS#8 format, also
+  passphrase-protected), SSH agent (Pageant or Windows' OpenSSH agent) and
+  keyboard-interactive.
+- FTP (21), FTP with TLS (FTPES, AUTH TLS) and implicit FTPS (990):
+  own FTP client. MLSD/MLST, EPSV/PASV, PBSZ 0 + PROT P (an encrypted
+  data connection is required with TLS), resume (REST).
+- WebDAV and WebDAV over https: WinHTTP + own XML parser.
+- Amazon S3 and S3-compatible (Cloudflare R2, Wasabi, Backblaze B2,
+  DigitalOcean Spaces, MinIO): own AWS Signature v4 signing.
+- Azure Blob Storage: own SharedKey signing.
+- Windows share (SMB): Windows' own SMB client (WNet); SMB3 encryption
+  is used when the server offers it.
+- HTTP/HTTPS (reading folder listings only) and TFTP (RFC 1350 with
+  the blksize/tsize extensions).
+- Connections are kept alive with keep-alives, and a lost connection is
+  restored automatically on the next action.
+
+
+4. ENCRYPTION AND KEYS
+----------------------
+SSH
+- libssh2 is pinned to a specific, verified source code version
+  (commit 5a3462b), which contains the fixes for CVE-2026-55200,
+  -55199, -7598, -66032..66035 and CVE-2025-15661. The source code is
+  in the package, and the build refuses to run if even one file has
+  been changed (the SHA-256 of all 81 files is checked).
+- OpenSSL 3.5.9 (LTS – security fixes until April 2030) is pinned the
+  same way: the git tag openssl-3.5.9 (commit 45e844fa), checked with
+  the SHA-256 of all 3,648 files before every build. OpenSSL is built
+  with the cryptography ONLY: no TLS, no networking, no loading of
+  openssl.cnf and no modules/engines (DLLs) – so a foreign openssl.cnf
+  or DLL on the PC cannot affect OneSFTP.
+- Quantum-safe key exchange: mlkem768x25519-sha256 (OpenSSH's default
+  since version 10) and mlkem768nistp256 / mlkem1024nistp384 are tried
+  first. They are "hybrids": ML-KEM (NIST FIPS 203) combined with
+  classic X25519/ECDH, so the connection is at least as strong as
+  before, even if ML-KEM should one day turn out to be weak. This
+  protects against "store now, decrypt later", where someone records
+  the traffic today to break it with a quantum computer in some years.
+  If the server cannot do ML-KEM, curve25519 is used as before. The
+  chosen method is shown in the log ("Forbundet: ... mlkem768x25519").
+- "Strong cryptography only" (default: on) only allows:
+    key exchange: mlkem768x25519-sha256, mlkem768nistp256-sha256,
+      mlkem1024nistp384-sha384, curve25519-sha256,
+      ecdh-sha2-nistp256/384/521,
+      diffie-hellman group-exchange-sha256, group14-sha256,
+      group16-sha512, group18-sha512
+    encryption: chacha20-poly1305, aes256-gcm, aes128-gcm, aes-ctr
+    integrity: hmac-sha2-256/512 (preferably the "etm" variants)
+    host keys: ssh-ed25519, ecdsa-sha2-nistp256/384/521,
+      rsa-sha2-512/256
+  So no SHA1, no CBC and no DSA.
+- The server's key is remembered the first time (you see the
+  fingerprint and approve it). If it changes later, you get a clear
+  warning and must decide. With "Strict host checking", unknown
+  servers are rejected outright.
+
+TLS (FTPS, WebDAV over https, S3, Azure)
+- Windows Schannel with TLS 1.2 and 1.3. SSL 2/3, TLS 1.0 and 1.1 are
+  turned off. Strong ciphers only (SCH_USE_STRONG_CRYPTO).
+- The certificate is checked by OneSFTP itself (chain and name with
+  Windows' SSL policy). A certificate you have approved (e.g.
+  self-signed) is pinned to its SHA-256 fingerprint – a different
+  certificate gives a warning.
+- Revoked certificates: OneSFTP asks the issuer (OCSP/CRL, at most
+  5 sec.) whether the certificate has been revoked – also for WebDAV, S3
+  and Azure, where Windows' WinHTTP does not check it otherwise. A
+  revoked certificate is always rejected and cannot be approved
+  manually. If the status cannot be determined (offline, internal CA),
+  the certificate is used as in browsers.
+
+Saved passwords
+- Without a master password: Windows DPAPI (CryptProtectData), bound to
+  your Windows user. A copy of the file cannot be read by other users
+  or on another PC.
+- With a master password: the key is derived with Argon2id (RFC 9106):
+  256 MiB of memory, 3 passes, 4 lanes and 16 bytes of random salt;
+  data is encrypted with AES-256-GCM. Argon2id is "memory-hard": every
+  guess costs 256 MiB of RAM, so graphics cards and special chips
+  cannot try billions of passwords per second as they can against
+  PBKDF2. Unlocking takes less than a second. Argon2id is checked
+  against the RFC 9106 test vector at every start (shown in the log).
+- Master passwords from OneSFTP 1.6 and older (PBKDF2-HMAC-SHA256,
+  1,000,000 rounds) still work and are upgraded to Argon2id
+  automatically the first time the password is entered (new salt,
+  everything re-encrypted). If the Argon2 numbers in settings.ini have
+  been changed to something unreasonable (over 1 GiB or under 19 MiB),
+  they are rejected without counting as a wrong attempt.
+- Three levels: off / saved passwords only / the whole
+  program. Guessing brake: 1, 2, 4 ... up to 60 sec. waiting time after
+  wrong attempts. The password cannot be recovered – not even by the
+  developer.
+- In memory, passwords are kept encrypted with CryptProtectMemory and
+  overwritten (SecureZeroMemory) when no longer used.
+- Portable mode (data on e.g. a USB stick): with a master password,
+  saved passwords and (with "The whole program") the files are
+  encrypted ONLY with the AES-256-GCM key from the master password –
+  without DPAPI, so they can be used on every PC. The protection is
+  then exactly as strong as the master password; use a long password.
+  Without a master password, DPAPI is still used: the passwords only
+  work on the PC where they were saved (elsewhere you are asked for the
+  password), but the server names can be read by whoever has the stick.
+  When you switch mode, everything is read with the old protection and
+  written again with the new one; the old files are overwritten with
+  zeros and deleted (optional when switching to portable, always when
+  switching back).
+
+Export files
+- Passwords are only included if you choose so. Then each password is
+  encrypted separately with AES-256-GCM using a key from Argon2id
+  (256 MiB, 3 passes, 4 lanes, 16 bytes of random salt) of a password
+  you choose (at least 10 characters). The connection's name is part
+  of the encrypted data, so a password cannot be moved to another
+  connection in the file.
+- Files with passwords use format 2 (OneSFTP 1.7+). Files without
+  passwords still use format 1, so older versions can read them. Files
+  from 1.6 and older (format 1, PBKDF2) can still be imported.
+
+
+5. HARDENING OF THE PROGRAM ITSELF
+----------------------------------
+- DLLs are only loaded from System32 (SetDefaultDllDirectories) and
+  "PreferSystem32Images" – a fake DLL in Downloads or next to the exe
+  file is never loaded ("DLL hijacking").
+- The exe file's "load config" (loadcfg.S) tells Windows to load ALL of
+  the program's static DLLs from System32 only (DependentLoadFlags) –
+  even before the program's first line runs.
+- DLLs that are not among Windows' fixed "KnownDLLs" are also
+  delay-loaded and only from System32 (winhttp, crypt32, mpr,
+  netapi32, secur32, uxtheme, bcrypt, dwmapi, wtsapi32).
+- Control Flow Guard (CFG): the whole program – including OpenSSL and
+  libssh2 – is compiled with -mguard=cf. On every indirect call,
+  Windows checks that the target is a real function, so an attacker
+  cannot jump into the middle of the code (e.g. after a memory bug).
+- CET shadow stack (Intel CET / AMD shadow stack): the exe file is
+  marked CETCOMPAT. On a PC with Windows 11 and a CPU that supports it
+  (Intel 11th gen/AMD Zen 3 and newer), the CPU keeps a hidden copy of
+  all return addresses, so ROP attacks are stopped. The log shows at
+  start whether CFG and the shadow stack are active on your PC.
+- No program code from network drives or with low integrity
+  (NoRemoteImages, NoLowMandatoryLabelImages).
+- At start, the process asks Windows for extra protection:
+    - heap stop: corrupted memory stops the program instead of running
+      on (HeapEnableTerminationOnCorruption)
+    - no injection via old extension points (AppInit DLLs, Winsock
+      LSPs, global hooks)
+    - only Windows' own fonts (fonts have been an attack route)
+    - only DLLs signed by Microsoft (default: on – can be turned off
+      under Security, e.g. if a screen reader does not work)
+- "Extra hardening" (Settings → Security, default: on):
+    - ACG: no new executable code in memory – injected code cannot be
+      made executable
+    - strict handle checks: an invalid handle stops the program
+    - EAF/IAF: malicious code cannot look up Windows functions in the
+      DLLs' tables (plus ROP stack check where Windows supports it)
+    - side-channel isolation (Spectre etc.): no page sharing, no shared
+      branch prediction, speculative store bypass disabled
+    - forced ASLR for all DLLs
+    - CFG strict: DLLs without Control Flow Guard are not loaded
+    - RedirectionGuard (Windows 11 22H2+): does not follow junctions
+      created by ordinary users
+  Each protection is turned on separately, and the log shows at every
+  start which are active ("til" or "ikke mulig" on your Windows).
+- Emergency exit: if OneSFTP cannot start (e.g. because of an
+  assistive program that does not tolerate the hardening), start it
+  with
+      OneSFTP.exe /no-hardening
+  (/uden-haerdning and /ohne-haertung also work). Then "Extra
+  hardening" and "only Microsoft DLLs" are skipped for that run, and
+  you can turn them off under Settings → Security. The built-in
+  protection (CFG, CET, DLLs only from System32 etc.) is always on.
+- High-entropy ASLR, DEP/NX, stack protection
+  (-fstack-protector-strong) and _FORTIFY_SOURCE=2 (run-time checks of
+  memcpy, strcat and more). Everything is linked statically.
+- All parsers of external data check lengths and characters and have
+  fixed limits (see sections 6 and 13).
+- Files are written atomically (temporary file + rename), so a power
+  failure does not leave half a file.
+
+
+6. PROTECTION AGAINST MALICIOUS OR FAULTY SERVERS
+-------------------------------------------------
+- File names from the server are rejected if they contain paths
+  (../..\), control characters or reserved Windows names (CON, NUL,
+  COM1 ...). So a server cannot write outside the folder you chose.
+- Limits: at most 64 MB of response from a server, limited size of
+  folder listings and command output (16 MB), at most 10,000 links in
+  an HTTP listing. A server cannot make the program eat all memory.
+- WebDAV, S3 and Azure never follow redirects, so your login is not
+  passed on to another server.
+- FTP: data is only sent to the server's own IP, not to an IP the
+  server suggests (protects against "FTP bounce").
+- Warning before logging in over unencrypted FTP or http.
+- Downloaded files are marked as "downloaded from the internet" (Mark
+  of the Web), so Windows warns you if you run them later.
+- F3 (View) never runs programs: .exe, .bat, .ps1, .js etc. are shown
+  as text instead.
+- The log removes control characters from the server's texts, so a
+  server cannot forge extra log lines.
+
+
+7. PROTECTION OF YOU ON YOUR OWN PC
+-----------------------------------
+- Password windows cannot be captured by screen recording or remote
+  support (SetWindowDisplayAffinity – WDA_EXCLUDEFROMCAPTURE).
+- The clipboard is cleared 30 sec. after "Copy path".
+- Lock on inactivity (default 60 min.) and when Windows is locked or
+  goes to sleep: connections are closed and the master password is
+  forgotten. During a transfer, it waits until the transfer is done.
+- "Never save passwords" can be turned on – then you are asked every
+  time.
+- When a choice gives less security (unencrypted login, removing the
+  master password, permissions 666/777, an import that turns security
+  off), "No" is the default.
+- Deleting on a drive without a Recycle Bin (USB, network, very long
+  paths) always requires confirmation, and it is stated clearly that
+  it is permanent.
+- The program never asks for administrator rights.
+
+
+8. LOG AND TRANSFER LOG
+-----------------------
+The program's log (View → Log, Ctrl+L)
+- Everything the program does is logged: start and stop, all commands
+  from menus and keys, navigation in folders, connections and
+  disconnections, every single transferred, deleted, renamed and
+  created file (with size and speed), errors and error messages,
+  changed settings (old and new value), approved servers, locking and
+  unlocking, import, export, update checks, drives that are plugged in
+  or removed, drag and drop, language and theme changes and portable
+  mode.
+- Each event has a time, level (Info, Warning, Error) and category
+  (Program, Connection, Transfer, Files, Navigation, Settings,
+  Security, Update). Errors are shown in red, warnings in orange.
+- The log is always written in Danish, whatever language the program
+  shows, so logs from several PCs can be compared.
+- The log window can filter, search, follow live, copy, export to .txt
+  and .csv and clear the log (with confirmation; clearing the log is
+  logged too).
+- The CSV file is UTF-8 with BOM and semicolons (Danish Excel). Fields
+  starting with = + - @ get a ' in front, so Excel never runs them as
+  formulas ("CSV injection").
+- The log is saved in onesftp.log (UTF-8, tab-separated), so you can
+  look back after a restart. At 10 MB it is moved to
+  onesftp-gammel.log. At most 60,000 events are shown.
+- With "The whole program" (master password) the log is never saved on
+  disk – only in memory. Can be turned off under Settings → Security;
+  then the file is deleted.
+- Passwords are never logged.
+
+Transfer log (View → Transfer log)
+- A separate audit log of uploads, downloads, renames and deletions
+  with time, server, path and size. Encrypted line by line with "The
+  whole program".
+
+
+9. EXPORT, IMPORT AND IMPORT FROM OTHER PROGRAMS
+------------------------------------------------
+Settings and connections (Settings → Export/Import)
+- The file is an ordinary UTF-8 ini (default: Documents\settings.ini).
+  It cannot be saved in OneSFTP's own data folder.
+- The window position, the last used folders and the master password's
+  data are never included.
+- Import treats the file as foreign data: at most 2 MB, at most 2,000
+  sections and 300 keys per section, only known settings are read, all
+  numbers are corrected to valid values, and connections with invalid
+  names or protocols are skipped.
+- If the file turns security settings off, they are shown and you must
+  confirm.
+- A server fingerprint you have already approved is never overwritten.
+
+One connection (Site Manager → Export / Import)
+- For giving a colleague access to one web host. The server's
+  fingerprint can be included, so the recipient can see it is the
+  right server. The password only encrypted and only if you choose so
+  – give the file's password another way than the file (e.g. a text
+  message).
+
+From other programs (Session → Import connections from other
+programs, or Site Manager → Import)
+- Total Commander: wcx_ftp.ini (built-in FTP) and sftpplug.ini (the
+  SFTP plugin). The location is found via the registry (FtpIniName,
+  InstallDir), %APPDATA%\GHISLER and the Windows folder.
+- WinSCP: the registry and WinSCP.ini (also portable).
+- FileZilla: sitemanager.xml and FileZilla's export files.
+- PuTTY and KiTTY: SSH sessions in the registry (as SFTP).
+- OpenSSH: %USERPROFILE%\.ssh\config (Host, HostName, User, Port,
+  IdentityFile).
+- Cyberduck and Mountain Duck: bookmarks (.duck).
+- MobaXterm: MobaXterm.ini and .mxtsessions (SSH and SFTP).
+- You see all connections found in a list and choose which ones are
+  imported. The other programs' files are only read – never changed.
+- Total Commander, WinSCP and FileZilla save passwords that are only
+  "disguised" (not encrypted) – anyone with access to the file can
+  read them. OneSFTP saves them with DPAPI or the master password, so
+  better protected than in the source. Consider deleting them in the
+  old program.
+- Passwords behind the other programs' own master passwords cannot be
+  read and are skipped. Cyberduck and MobaXterm do not save passwords
+  in the files that are imported from.
+
+
+10. DRIVES, PATHS AND DRAG AND DROP
+-----------------------------------
+- All Windows drives: local disks, USB drives and SD cards, network
+  drives, CD/DVD/Blu-ray, RAM disks, SUBST drives, mounted VHDs and
+  OneDrive folders. The drive list shows type, name and free space.
+- Network paths: \\server\share directly, and \\server alone shows the
+  server's shares. A network drive that does not answer gets at most
+  1.5 sec. – so the drive list does not freeze.
+- Long paths: over 260 characters work (the \\?\ prefix is used
+  automatically), also when Windows' long path setting is not turned
+  on.
+- Empty CD drives, locked BitLocker drives, write-protected drives,
+  full drives and networks that are gone give an understandable message
+  instead of a Windows error window.
+- If you plug in or remove a USB drive, the drive list is updated. A
+  panel showing a drive that is removed goes to the drive list.
+- The Recycle Bin is only used on fixed local drives. Otherwise you
+  are warned that the deletion is permanent.
+- Drag and drop (OLE): between the two panels (Shift = move), from
+  File Explorer onto a panel (copy/upload) and local files out to File
+  Explorer. The copying itself always happens via OneSFTP's normal
+  copy/move with confirmation. Only drags from the same process are
+  recognized as its own; the data object never deletes anything.
+
+
+11. NETWORK TRAFFIC THE PROGRAM MAKES ITSELF
+--------------------------------------------
+- Only to the servers you connect to yourself (and their certificate
+  issuers, see below).
+- Update check (can be turned off): at most once a day a small text
+  file is fetched over HTTPS (TLS 1.2+) from
+  https://knuds.net/knudepunktet/programmer/onesftp-version.txt.
+  No redirects, at most 4 KB. Nothing about you is sent. OneSFTP never
+  downloads or runs programs itself – "Download now" just opens the
+  link in your browser. Messages with links or email addresses are not
+  shown (protection against phishing if the website were hacked). A
+  security update cannot be skipped.
+- Revocation checks: Windows asks the certificate's issuer (OCSP/CRL)
+  – the same as browsers do. Windows caches the answers, so it happens
+  rarely.
+- No statistics, no telemetry, no "phoning home".
+
+
+12. WHERE DATA IS KEPT
+----------------------
+The program is one file. Data is kept per Windows user in
+%APPDATA%\OneSFTP – or, in portable mode, in the folder OneSFTP-data
+next to OneSFTP.exe (About OneSFTP shows the exact folder). Portable
+mode is used when the folder OneSFTP-data exists next to the program
+(a file or shortcut with that name does not count):
+  settings.ini        settings (no secrets)
+  sites.ini           connections (passwords encrypted)
+  known_hosts.txt     approved server fingerprints
+  onesftp.log         the program's log
+  overførsler.log     transfer log
+With "The whole program", sites.ini, known_hosts.txt and the transfer
+log are encrypted (they start with ONESFTP-ENC1), and onesftp.log does
+not exist. Temporary copies from F3/F4 are kept in %TEMP% and deleted
+when OneSFTP closes.
+
+
+13. QUALITY ASSURANCE
+---------------------
+Built-in self-tests (can be run by anyone, see LÆS MIG.txt)
+- /test <address> log.txt – a full round trip against a real server:
+  upload, download, comparison, rename, synchronization and deletion.
+  Results in 1.7.0: SFTP, SCP, FTP, FTPES and FTPS 20 checks each,
+  WebDAV 16, S3 16, Azure 18, HTTP 7, TFTP 8. SFTP was also run
+  against OpenSSH 10.6 (connected with mlkem768x25519-sha256) and with
+  ed25519, ECDSA and RSA key files, with and without a passphrase.
+- /vaulttest – master password and encryption, Argon2id (RFC 9106
+  test vector, limits) and upgrade from PBKDF2: 37 checks.
+- /cfgtest – export and import (two "PCs", encrypted passwords, wrong
+  password, malicious files, Argon2id format and old PBKDF2 files):
+  40 checks.
+- /logtest – the log (æøå, control characters, history, disk log, CSV
+  injection, clearing, limit): 16 checks.
+- /importtest – import from other programs, long paths, network paths
+  and the drive list: 22 checks.
+- /portabletest – portable mode back and forth with and without a
+  master password, "The whole program", a locked vault and a
+  write-protected folder: 27 checks.
+- /langtest – the language files (no wrong %-fields, all menus and
+  dialogs translated), composite messages, that file and server names
+  are not translated, that text fields are never translated, help and
+  this text in all three languages.
+
+Fuzz testing
+- All parsers of external data have been tested with libFuzzer,
+  AddressSanitizer and UndefinedBehaviorSanitizer. The test runs the
+  VERBATIM code from the program (it is copied out of the source files
+  automatically).
+- 15 test programs: FTP replies (PASV, EPSV, MLSD, LIST), WebDAV XML,
+  HTTP listings, S3 and Azure XML, TFTP, SSH key files, base64, the
+  update file, the INI reader (import files), all importers from other
+  programs (1.5.0) and in 1.6.0 the translation (the language files and
+  the recognition of finished messages, which can also contain text
+  from a server). In 1.7.0 the SSH key file test was run again with
+  ed25519. In total over 200 million test inputs.
+- Bugs found and fixed over time are described in LÆS MIG.txt (e.g.
+  MLSD, WebDAV and TFTP in 1.2.1; a name with [ ] on import in 1.5.0,
+  found by the fuzz test before release).
+
+Building
+- The program can be built without downloading source code
+  (kilde\byg.sh in MSYS2 CLANG64). The libssh2 and OpenSSL source code
+  is checked against SHA-256 before every build, and byg.sh checks
+  afterwards that CFG and CET are in the exe file. About OneSFTP shows
+  the exe file's SHA-256, so you can compare it with the published one.
+- The exe file is not code-signed, so Windows SmartScreen warns the
+  first time. Free signing only exists via the SignPath Foundation
+  (requires a public open-source project, e.g. on GitHub) or by
+  publishing through the Microsoft Store (Microsoft signs).
+
+
+14. KNOWN LIMITATIONS
+---------------------
+- OpenSSL is built in and is therefore NOT updated by Windows Update.
+  If a serious OpenSSL fix affects the parts OneSFTP uses, a new
+  OneSFTP is released (marked as a security update, so it cannot be
+  skipped). TLS (FTPS, https) still uses Windows' Schannel.
+- ML-KEM is only used if the server supports it (OpenSSH 9.9 and newer).
+- PuTTY keys (.ppk) and FIDO keys (sk-) cannot be read directly –
+  use Pageant/the OpenSSH agent, or convert with PuTTYgen.
+- Phones and cameras connected as a "media device" (MTP) have no drive
+  letter and cannot be used – copy via File Explorer.
+- Server files cannot be dragged directly out to File Explorer; use F5
+  to a local folder.
+- SCP, WebDAV, S3, Azure and TFTP cannot resume interrupted
+  transfers.
+- Google Drive, OneDrive and Dropbox as a protocol require an app key
+  (OAuth), which a standalone exe cannot keep safely. Use their own
+  programs – then the folders are local and can be used in a panel.
+- The exe file is not code-signed.
+- The CET shadow stack requires Windows 11 and a CPU with CET. On older
+  PCs OneSFTP runs as before, just without that extra protection.
+- Unlocking with the master password briefly uses 256 MiB of RAM.
+- The German and English translations were made together with the
+  program and have not been professionally proofread. Mistakes can be
+  corrected directly in kilde\sprog\de.txt and en.txt.
+- Dialogs that are already open when you switch language only switch
+  the next time they are opened.

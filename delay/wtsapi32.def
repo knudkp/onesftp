@@ -1,0 +1,4 @@
+LIBRARY wtsapi32.dll
+EXPORTS
+    WTSRegisterSessionNotification
+    WTSUnRegisterSessionNotification
