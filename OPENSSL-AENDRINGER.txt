@@ -1,0 +1,16 @@
+Ændringer i den medfølgende OpenSSL 3.5.9-kildekode
+===================================================
+Mappen openssl/ er OpenSSL 3.5.9 uændret, bortset fra at disse 11
+demo-nøgler er fjernet:
+
+  apps/client.pem   apps/ca-key.pem   apps/dsa-ca.pem   apps/s512-key.pem
+  apps/s1024key.pem apps/dsa-pca.pem  apps/privkey.pem  apps/rsa8192.pem
+  apps/pca-key.pem  apps/server2.pem  apps/server.pem
+
+Hvorfor: De er offentligt kendte eksempelnøgler til OpenSSL's
+kommandolinjeprogram. OneSFTP bygger OpenSSL uden det (no-apps), så de
+bruges aldrig – og private nøgler, selv offentligt kendte, hører ikke
+hjemme i et repo (GitHubs hemmeligheds-scanning afviser dem med rette).
+
+openssl.sha256 er rettet tilsvarende (3637 filer). Ved opdatering til en
+ny OpenSSL-version: fjern de samme filer igen, før manifestet laves.
