@@ -68,14 +68,14 @@ static int derive(const wchar_t *pw, const BYTE *salt, int sl, ULONGLONG iter, B
 /* ---------------- Argon2id (RFC 9106) via OpenSSL ----------------
    Hukommelsestung: hvert gæt koster 256 MiB RAM, så grafikkort og specialchips
    ikke kan prøve milliarder af koder i sekundet, som de kan med PBKDF2. */
-static int argon2id(const BYTE *pw, size_t pl, const BYTE *salt, size_t sl, const BYTE *secret, size_t secl,
-                    const BYTE *ad, size_t adl, uint32_t t, uint32_t m, uint32_t lanes, BYTE *out, size_t outl)
+static int argon2x(const char *alg, const BYTE *pw, size_t pl, const BYTE *salt, size_t sl, const BYTE *secret, size_t secl,
+                   const BYTE *ad, size_t adl, uint32_t t, uint32_t m, uint32_t lanes, BYTE *out, size_t outl)
 {
     static int maxthr = -1;
     if (maxthr < 0) maxthr = OSSL_set_max_threads(NULL, 4) == 1 ? 4 : 1;
     uint32_t thr = (uint32_t)maxthr < lanes ? (uint32_t)maxthr : lanes;
     for (;;) {
-        EVP_KDF *k = EVP_KDF_fetch(NULL, "ARGON2ID", NULL);
+        EVP_KDF *k = EVP_KDF_fetch(NULL, alg, NULL);
         if (!k) return -1;
         EVP_KDF_CTX *c = EVP_KDF_CTX_new(k);
         EVP_KDF_free(k);
@@ -96,6 +96,21 @@ static int argon2id(const BYTE *pw, size_t pl, const BYTE *salt, size_t sl, cons
         if (thr <= 1) { OPENSSL_cleanse(out, outl); return -1; }
         thr = 1;                                              /* ingen tråde til rådighed: regn i én tråd */
     }
+}
+
+static int argon2id(const BYTE *pw, size_t pl, const BYTE *salt, size_t sl, const BYTE *secret, size_t secl,
+                    const BYTE *ad, size_t adl, uint32_t t, uint32_t m, uint32_t lanes, BYTE *out, size_t outl)
+{
+    return argon2x("ARGON2ID", pw, pl, salt, sl, secret, secl, ad, adl, t, m, lanes, out, outl);
+}
+
+/* til PuTTY-nøgler (ppk.c): variant 0 = Argon2d, 1 = Argon2i, 2 = Argon2id */
+int ppk_argon2(int variant, const unsigned char *pw, size_t pl, const unsigned char *salt, size_t sl,
+               unsigned t, unsigned m, unsigned p, unsigned char *out, size_t outl)
+{
+    static const char *const names[] = {"ARGON2D", "ARGON2I", "ARGON2ID"};
+    if (variant < 0 || variant > 2) return -1;
+    return argon2x(names[variant], pw, pl, salt, sl, NULL, 0, NULL, 0, t, m, p, out, outl);
 }
 
 void kdf_default(Kdf *k)

@@ -14,7 +14,8 @@
  *    EC PRIVATE KEY (SEC1)        -> OpenSSH-format
  *    RSA PRIVATE KEY              -> uændret
  *
- *  FIDO-nøgler (sk-), PuTTY (.ppk) og krypteret PKCS#8 giver en klar
+ *    PuTTY (.ppk, version 2 og 3)  -> via ppk.c til OpenSSH-format
+ *  FIDO-nøgler (sk-) og krypteret PKCS#8 giver en klar
  *  besked om, hvad man kan gøre i stedet.
  *
  *  Filen er data udefra: alle længder kontrolleres mod bufferen.
@@ -609,9 +610,15 @@ int key_prepare_mem(const char *txt, size_t n, const char *pass, char **priv, si
                             "(giver OpenSSH-format, som OneSFTP kan læse – også med kode)");
     else if (strstr(txt, "-----BEGIN PRIVATE KEY-----"))
         rc = from_pkcs8(txt, priv, pl, pub, ul, err, errn);
-    else if (!strncmp(txt, "PuTTY-User-Key-File", 19))
-        snprintf(err, errn, "PuTTY-nøgle (.ppk): åbn den i PuTTYgen og vælg Conversions → Export OpenSSH key, "
-                            "eller indlæs den i Pageant og sæt flueben i 'Brug SSH-agent'");
+    else if (!strncmp(txt, "PuTTY-User-Key-File", 19)) {                /* PuTTY/WinSCP (.ppk) – se ppk.c */
+        char *os = NULL;
+        size_t osl = 0;
+        if (ppk_to_openssh(txt, pass, &os, &osl, err, errn) == 0) {
+            rc = from_openssh(os, "", priv, pl, pub, ul, err, errn);
+            SecureZeroMemory(os, osl);
+            free(os);
+        }
+    }
     else if (strstr(txt, "-----BEGIN DSA PRIVATE KEY-----"))
         snprintf(err, errn, "DSA-nøgler er forældede og usikre og understøttes ikke. Lav en ny:  ssh-keygen -t ecdsa");
     else if (!strncmp(txt, "ssh-", 4) || !strncmp(txt, "ecdsa-", 6))

@@ -40,8 +40,8 @@
 #include "resource.h"
 
 #define APP_NAME   L"OneSFTP"
-#define APP_VER    L"1.7.1"
-#define APP_VER_A  "1.7.1"
+#define APP_VER    L"1.7.2"
+#define APP_VER_A  "1.7.2"
 #define SSH2_COMMIT "5a3462b"            /* libssh2-commit (master 2026-12-03) – skal passe med byg.sh */
 
 typedef unsigned long long u64;
@@ -358,6 +358,7 @@ void update_result(LPARAM lp);
 void msg_info(HWND owner, const wchar_t *title, const wchar_t *text);   /* util.c: sikker vækst med loft */
 #define NET_BODY_MAX ((size_t)64 << 20)                              /* højst 64 MB svar fra en server */
 /* keyconv.c: gør en SSH-nøglefil klar til libssh2 (privat PEM + evt. offentlig linje) */
+int  ppk_to_openssh(const char *txt, const char *pass, char **out, size_t *outlen, char *err, int errn);   /* ppk.c */
 int  key_prepare(const wchar_t *path, const char *pass, char **priv, size_t *pl, char **pub, size_t *ul,
                  char *err, int errn);               /* antal forkerte forsøg i træk */
 void vault_reset_all(void);                /* nulstil OneSFTP fuldstændigt */

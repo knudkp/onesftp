@@ -172,7 +172,8 @@ PROTOKOLLER
   SSH-login: adgangskode, keyboard-interactive, nøglefil eller SSH-agent.
   Nøglefiler: ed25519, ECDSA (P-256/384/521) og RSA i OpenSSH-, PEM- og PKCS#8-
   format – også kodebeskyttede (skriv nøglens kode i feltet Adgangskode). FIDO-
-  nøgler (sk-) og PuTTY (.ppk): brug SSH-agenten (Pageant / Windows OpenSSH-agent).
+  nøgler (sk-): brug SSH-agenten (Pageant / Windows OpenSSH-agent). PuTTY-nøgler
+  (.ppk, version 2 og 3) virker direkte – også med kode.
   Kvantesikker nøgleudveksling (ML-KEM) bruges automatisk, når serveren kan det.
   Amazon S3 og S3-kompatible (Cloudflare R2, Backblaze B2, Wasabi, DigitalOcean
     Spaces, MinIO): Access key = brugernavn, Secret key = adgangskode. Mappen '/'

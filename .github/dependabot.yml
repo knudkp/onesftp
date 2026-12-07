@@ -1,0 +1,7 @@
+# Holder de fastlåste GitHub Actions opdateret (foreslår nye versioner som pull requests).
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly

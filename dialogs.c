@@ -517,7 +517,7 @@ static INT_PTR CALLBACK sites_proc(HWND h, UINT m, WPARAM w, LPARAM l)
             memset(&of, 0, sizeof of);
             of.lStructSize = sizeof of;
             of.hwndOwner = h;
-            of.lpstrFilter = L"Private nøgler (OpenSSH/PEM)\0*.*\0";
+            of.lpstrFilter = L"Private nøgler (OpenSSH, PEM, PuTTY .ppk)\0*.*\0";
             of.lpstrFile = f;
             of.nMaxFile = MAX_PATH;
             of.lpstrTitle = L"Vælg privat SSH-nøgle";
@@ -648,7 +648,7 @@ static INT_PTR CALLBACK props_proc(HWND h, UINT m, WPARAM w, LPARAM l)
             p->busy = 1;
             props_show(h, *p->mode, 0);
             p->busy = 0;
-        } else if (id == IDOK) {
+        } else if (id == IDOK && p) {
             *p->rec = IsDlgButtonChecked(h, IDC_P_RECURSE) == BST_CHECKED;
             EndDialog(h, 1);
         } else if (id == IDCANCEL) EndDialog(h, 0);

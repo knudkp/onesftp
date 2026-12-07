@@ -40,3 +40,8 @@ int ssh2_bcrypt_pbkdf(const char *pass, size_t passlen, const unsigned char *sal
 #include "../b64.inc"
 int key_prepare_mem(const char *txt, size_t n, const char *pass, char **priv, size_t *pl, char **pub, size_t *ul,
                     char *err, int errn);
+/* PuTTY-nøgler (ppk.c, linkes med: ../../ppk.c -lcrypto). Argon2 er en hurtig stub her. */
+int ppk_to_openssh(const char *txt, const char *pass, char **out, size_t *outlen, char *err, int errn);
+int ppk_argon2(int variant, const unsigned char *pw, size_t pl, const unsigned char *salt, size_t sl,
+               unsigned t, unsigned m, unsigned p, unsigned char *out, size_t outl)
+{ (void)variant; (void)t; (void)m; (void)p; for (size_t i = 0; i < outl; i++) out[i] = (unsigned char)(i * 31 + (pl ? pw[i % pl] : 0) + (sl ? salt[i % sl] : 0)); return 0; }

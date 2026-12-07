@@ -7,7 +7,8 @@ UndefinedBehaviorSanitizer. Kræver Linux eller WSL med clang.
 - Generér:  python3 gen.py
 - Byg (F = -g -O1 -fsanitize=fuzzer,address,undefined):
     clang $F -DT=1 fuzz.c -o fz1      (T=1..9, se nedenfor)
-    clang $F kc/drv.c -o fz10         (nøglefiler)
+    clang $F kc/drv.c ../ppk.c -lcrypto -o fz10
+                                      (nøglefiler, også PuTTY .ppk)
     clang $F fzupd.c -o fz12          (opdateringens versionsfil)
     python3 gen13.py && clang $F fz13.c -o fz13
                                       (importfiler: INI-læser, navne og
@@ -22,6 +23,9 @@ UndefinedBehaviorSanitizer. Kræver Linux eller WSL med clang.
                                        færdige beskeder – kør fra mappen fuzz,
                                        så ../sprog/de.txt findes; brug
                                        -dict=lang.dict)
+    clang $F fz16.c ../ppk.c -lcrypto -o fz16
+                                      (PuTTY-nøglefiler .ppk v2/v3; startinput/16.
+                                       1.7.2: 17,6 mio. kørsler uden fund)
 - Mål 1-9: 1 FTP LIST, 2 MLSD, 3 PASV/EPSV/FEAT, 4 WebDAV, 5 HTTP-
   oversigt, 6 S3, 7 Azure, 8 TFTP, 9 base64/URL/XML/datoer
 - Kør fx:  mkdir k1 && ./fz1 k1 startinput/1 -max_total_time=600

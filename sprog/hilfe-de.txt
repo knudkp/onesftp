@@ -196,7 +196,8 @@ PROTOKOLLE
   SSH-Anmeldung: Passwort, Keyboard-Interactive, Schlüsseldatei oder SSH-Agent.
   Schlüsseldateien: ed25519, ECDSA (P-256/384/521) und RSA im OpenSSH-, PEM- und
   PKCS#8-Format – auch passphrasengeschützt (Passphrase im Feld Passwort eingeben).
-  FIDO-Schlüssel (sk-) und PuTTY (.ppk): SSH-Agent verwenden (Pageant /
+  PuTTY-Schlüssel (.ppk, Version 2 und 3) funktionieren direkt – auch mit
+  Passphrase. FIDO-Schlüssel (sk-): SSH-Agent verwenden (Pageant /
   Windows-OpenSSH-Agent). Quantensicherer Schlüsselaustausch (ML-KEM) wird
   automatisch verwendet, wenn der Server es kann.
   Amazon S3 und S3-kompatible (Cloudflare R2, Backblaze B2, Wasabi, DigitalOcean

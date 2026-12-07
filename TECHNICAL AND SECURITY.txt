@@ -1,4 +1,4 @@
-OneSFTP 1.7.1 – technology and security
+OneSFTP 1.7.2 – technology and security
 =======================================
 For you who want to know exactly what the program can do, what it
 does, and how it protects you. The same text is in the program under
@@ -71,6 +71,7 @@ Contents
     vault.c      master password and encryption of saved data
     sites.c      connections, settings, approved servers
     keyconv.c    conversion of SSH key files
+    ppk.c        PuTTY key files (.ppk version 2 and 3)
     loadcfg.S    Windows' "load config" (CFG tables, DLL search)
     cfgtjek.c    check of the finished exe file (CFG, CET, TLS)
     export.c     export and import of settings and connections
@@ -87,7 +88,8 @@ Contents
 3. PROTOCOLS
 ------------
 - SFTP and SCP (port 22): libssh2 with OpenSSL 3.5 LTS. Password, key
-  file (ed25519, ECDSA and RSA in OpenSSH/PEM/PKCS#8 format, also
+  file (ed25519, ECDSA and RSA in OpenSSH/PEM/PKCS#8 format and PuTTY
+  .ppk version 2 and 3, also
   passphrase-protected), SSH agent (Pageant or Windows' OpenSSH agent) and
   keyboard-interactive.
 - FTP (21), FTP with TLS (FTPES, AUTH TLS) and implicit FTPS (990):
@@ -488,13 +490,25 @@ Fuzz testing
   AddressSanitizer and UndefinedBehaviorSanitizer. The test runs the
   VERBATIM code from the program (it is copied out of the source files
   automatically).
-- 15 test programs: FTP replies (PASV, EPSV, MLSD, LIST), WebDAV XML,
+- 16 test programs: FTP replies (PASV, EPSV, MLSD, LIST), WebDAV XML,
   HTTP listings, S3 and Azure XML, TFTP, SSH key files, base64, the
   update file, the INI reader (import files), all importers from other
   programs (1.5.0) and in 1.6.0 the translation (the language files and
   the recognition of finished messages, which can also contain text
   from a server). In 1.7.0 the SSH key file test was run again with
-  ed25519. In total over 200 million test inputs.
+  ed25519, and 1.7.2 added PuTTY key files (.ppk) (17.6 million runs,
+  no findings). In total over 220 million test inputs.
+- Static code analysis: in 1.7.2 the whole code base was checked with
+  clang's static analyzer (core, unix, security, deadcode). Findings
+  that could cause errors (possible NULL pointers, a small memory leak)
+  have been fixed.
+- PuTTY keys (.ppk): the file's MAC (HMAC-SHA-256 in version 3,
+  HMAC-SHA-1 in version 2) is always checked in constant time before
+  the key is used. Version 3 uses Argon2 (id, i or d) with limits (at
+  most 1 GiB and 1,000 passes), so a malicious file cannot bring the PC
+  down. The key is converted in memory only and wiped afterwards.
+  Tested with 30 keys made by PuTTYgen (5 types × 6 variants) and by
+  logging in.
 - Bugs found and fixed over time are described in LÆS MIG.txt (e.g.
   MLSD, WebDAV and TFTP in 1.2.1; a name with [ ] on import in 1.5.0,
   found by the fuzz test before release).
@@ -519,7 +533,7 @@ Building
   OneSFTP is released (marked as a security update, so it cannot be
   skipped). TLS (FTPS, https) still uses Windows' Schannel.
 - ML-KEM is only used if the server supports it (OpenSSH 9.9 and newer).
-- PuTTY keys (.ppk) and FIDO keys (sk-) cannot be read directly –
+- FIDO keys (sk-) and version 1 PuTTY keys cannot be read directly –
   use Pageant/the OpenSSH agent, or convert with PuTTYgen.
 - Phones and cameras connected as a "media device" (MTP) have no drive
   letter and cannot be used – copy via File Explorer.

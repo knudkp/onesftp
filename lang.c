@@ -214,9 +214,11 @@ static int frg_cmp(const void *a, const void *b)
 static void build_index(int l)
 {
     Table *t = &g_tab[l];
+    if (!t->e && t->n) return;
     t->hcap = 1;
     while (t->hcap < t->n * 2 + 16) t->hcap <<= 1;
     t->hash = malloc((size_t)t->hcap * sizeof(int));
+    if (!t->hash) { t->hcap = 0; return; }              /* uden opslagstabel: teksterne vises på dansk */
     for (int i = 0; i < t->hcap; i++) t->hash[i] = -1;
     for (int i = 0; i < t->n; i++) {
         unsigned h = hashw(t->e[i].k) & (unsigned)(t->hcap - 1);

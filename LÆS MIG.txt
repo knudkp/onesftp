@@ -1,4 +1,4 @@
-OneSFTP 1.7.1 – filoverførselsklient til Windows 11
+OneSFTP 1.7.2 – filoverførselsklient til Windows 11
 ====================================================
 SFTP · SCP · FTP · FTPES · FTPS · WebDAV · Amazon S3 (+ R2, B2, Wasabi,
 DigitalOcean Spaces, MinIO) · Azure Blob · Windows-deling (SMB) ·
@@ -9,6 +9,17 @@ OneSFTP er en filoverførselsklient med to paneler i stil med WinSCP og
 Total Commander – samme tastatur, samme arbejdsgang. Skrevet i ren C
 (Win32) og leveret som én selvstændig OneSFTP.exe uden installation og
 uden DLL'er.
+
+
+NYT I 1.7.2
+-----------
+- PuTTY-nøgler (.ppk) virker nu direkte – version 2 og 3, også med
+  kode (Argon2). Typerne ed25519, ECDSA og RSA. Filens kontrolsum
+  tjekkes altid, så en ændret eller ødelagt nøglefil afvises.
+- Loggen kan sorteres: klik på en kolonneoverskrift (Tid, Niveau,
+  Kategori, Hændelse) – klik igen for omvendt rækkefølge.
+- Hele koden er gennemgået med en statisk kodeanalyse (clang), og de
+  fund, der kunne give fejl, er rettet.
 
 
 NYT I 1.7.1
@@ -283,8 +294,9 @@ Nøglefiler:
 - Er nøglen beskyttet med en kode, skrives nøglens kode i feltet
   Adgangskode i Site Manager.
 - Ny nøgle (anbefalet):  ssh-keygen -t ed25519
-- Nøgler på en sikkerhedsnøgle (FIDO/YubiKey, "sk-") og PuTTY-nøgler
-  (.ppk) bruges via SSH-agenten:
+- PuTTY-nøgler (.ppk, version 2 og 3) virker direkte – også med kode.
+- Nøgler på en sikkerhedsnøgle (FIDO/YubiKey, "sk-") bruges via
+  SSH-agenten:
   - Start tjenesten "OpenSSH Authentication Agent" (Tjenester →
     Starttype: Automatisk), eller brug Pageant.
   - Kør i en terminal:  ssh-add C:\Users\dig\.ssh\id_ed25519_sk
@@ -580,9 +592,8 @@ BEGRÆNSNINGER
   intet drevbogstav og kan ikke bruges – kopiér via Stifinder.
 - Filer på en server kan ikke trækkes direkte ud til Stifinder – brug
   F5 til en lokal mappe.
-- PuTTY-nøgler (.ppk) og FIDO-nøgler (sk-) kan ikke læses direkte –
-  brug Pageant eller Windows' OpenSSH-agent (de virker). Alternativt:
-  PuTTYgen → Conversions → Export OpenSSH key.
+- FIDO-nøgler (sk-) og meget gamle PuTTY-nøgler (version 1) kan ikke
+  læses direkte – brug Pageant eller Windows' OpenSSH-agent.
 - OpenSSL (til SSH) er bygget ind og opdateres derfor ikke af Windows
   Update. Rammer en alvorlig OpenSSL-fejl OneSFTP, kommer der en ny
   udgave, som ikke kan springes over.

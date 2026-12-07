@@ -1,4 +1,4 @@
-OneSFTP 1.7.1 – Technik und Sicherheit
+OneSFTP 1.7.2 – Technik und Sicherheit
 ======================================
 Für alle, die genau wissen möchten, was das Programm kann, was es tut
 und wie es Sie schützt. Derselbe Text steht im Programm unter
@@ -72,6 +72,7 @@ Inhalt
     vault.c      Master-Passwort und Verschlüsselung gespeicherter Daten
     sites.c      Verbindungen, Einstellungen, genehmigte Server
     keyconv.c    Umwandlung von SSH-Schlüsseldateien
+    ppk.c        PuTTY-Schlüsseldateien (.ppk Version 2 und 3)
     loadcfg.S    „Load Config“ für Windows (CFG-Tabellen, DLL-Suche)
     cfgtjek.c    Prüfung der fertigen exe-Datei (CFG, CET, TLS)
     export.c     Export und Import von Einstellungen und Verbindungen
@@ -88,8 +89,8 @@ Inhalt
 3. PROTOKOLLE
 -------------
 - SFTP und SCP (Port 22): libssh2 mit OpenSSL 3.5 LTS. Passwort,
-  Schlüsseldatei (ed25519, ECDSA und RSA im OpenSSH/PEM/PKCS#8-Format,
-  auch passwortgeschützt), SSH-Agent (Pageant oder der
+  Schlüsseldatei (ed25519, ECDSA und RSA im OpenSSH/PEM/PKCS#8-Format
+  und PuTTY .ppk Version 2 und 3, auch passwortgeschützt), SSH-Agent (Pageant oder der
   OpenSSH-Agent von Windows) und Keyboard-Interactive.
 - FTP (21), FTP mit TLS (FTPES, AUTH TLS) und implizites FTPS (990):
   eigener FTP-Client. MLSD/MLST, EPSV/PASV, PBSZ 0 + PROT P (bei TLS
@@ -520,14 +521,27 @@ Fuzz-Tests
   AddressSanitizer und UndefinedBehaviorSanitizer getestet. Der Test
   führt den WÖRTLICHEN Code aus dem Programm aus (er wird automatisch
   aus den Quelldateien kopiert).
-- 15 Testprogramme: FTP-Antworten (PASV, EPSV, MLSD, LIST), WebDAV-XML,
+- 16 Testprogramme: FTP-Antworten (PASV, EPSV, MLSD, LIST), WebDAV-XML,
   HTTP-Listen, S3- und Azure-XML, TFTP, SSH-Schlüsseldateien, Base64,
   die Update-Datei, der INI-Leser (Importdateien), alle Importer aus
   anderen Programmen (1.5.0) und in 1.6.0 die Übersetzung (die
   Sprachdateien und das Erkennen fertiger Meldungen, die auch Text von
   einem Server enthalten können). In 1.7.0 lief der Test der
-  SSH-Schlüsseldateien erneut mit ed25519. Insgesamt über 200 Mio.
-  Testeingaben.
+  SSH-Schlüsseldateien erneut mit ed25519, und in 1.7.2 kamen
+  PuTTY-Schlüsseldateien (.ppk) hinzu (17,6 Mio. Durchläufe ohne
+  Befund). Insgesamt über 220 Mio. Testeingaben.
+- Statische Codeanalyse: In 1.7.2 wurde der gesamte Code mit der
+  statischen Analyse von clang geprüft (core, unix, security,
+  deadcode). Befunde, die zu Fehlern führen könnten (mögliche
+  NULL-Zeiger, ein kleines Speicherleck), sind behoben.
+- PuTTY-Schlüssel (.ppk): Der MAC der Datei (HMAC-SHA-256 in Version 3,
+  HMAC-SHA-1 in Version 2) wird immer in konstanter Zeit geprüft, bevor
+  der Schlüssel verwendet wird. Version 3 verwendet Argon2 (id, i oder
+  d) mit Grenzen (höchstens 1 GiB und 1.000 Durchläufe), sodass eine
+  bösartige Datei den PC nicht lahmlegen kann. Der Schlüssel wird nur
+  im Speicher umgewandelt und danach überschrieben. Getestet mit 30
+  von PuTTYgen erstellten Schlüsseln (5 Typen × 6 Varianten) und beim
+  Anmelden.
 - Im Laufe der Zeit gefundene und behobene Fehler sind in LÆS MIG.txt
   beschrieben (z. B. MLSD, WebDAV und TFTP in 1.2.1; ein Name mit [ ]
   beim Import in 1.5.0, vom Fuzz-Test vor der Veröffentlichung
@@ -557,7 +571,7 @@ Erstellen
   https) verwendet weiterhin Schannel von Windows.
 - ML-KEM wird nur verwendet, wenn der Server es kann (OpenSSH 9.9 und
   neuer).
-- PuTTY-Schlüssel (.ppk) und FIDO-Schlüssel (sk-) können nicht
+- FIDO-Schlüssel (sk-) und PuTTY-Schlüssel der Version 1 können nicht
   direkt gelesen werden – verwenden Sie Pageant/den OpenSSH-Agenten
   oder konvertieren Sie mit PuTTYgen.
 - Telefone und Kameras, die als „Mediengerät“ (MTP) angeschlossen

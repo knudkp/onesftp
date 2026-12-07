@@ -2,7 +2,8 @@
  * OneSFTP - logwin.c : logvinduet (Vis → Log, Ctrl+L)
  * (c) 2026 Knud Kjølhede Petersen
  *
- * Viser alle hændelser med tid, niveau og kategori. Filter, søgning, "følg med",
+ * Viser alle hændelser med tid, niveau og kategori. Filter, søgning, sortering (klik på
+ * en kolonneoverskrift – klik igen for omvendt rækkefølge), "følg med",
  * kopiér, eksport til .txt og .csv og "Rens loggen". Vinduet er ikke-modalt, så man kan
  * se loggen, mens man arbejder.
  */
@@ -20,6 +21,8 @@ static struct {
     unsigned gen;
     int filter;                          /* 0 alle, 1 advarsler og fejl, 2.. kategori */
     wchar_t search[200];
+    int sortCol;                         /* 0 tid, 1 niveau, 2 kategori, 3 hændelse */
+    int sortDesc;                        /* 1 = omvendt rækkefølge */
 } W;
 
 #define TIMER_LOG 1
@@ -41,12 +44,43 @@ static int w_match(const WEnt *e)
     return 1;
 }
 
+/* sammenligning til sortering; lige poster holdes i tidsrækkefølge (stabil sortering) */
+static int w_cmp(const void *pa, const void *pb)
+{
+    int a = *(const int *)pa, b = *(const int *)pb;
+    const WEnt *x = &W.v[a], *y = &W.v[b];
+    int r = 0;
+    switch (W.sortCol) {
+    case 1: r = (int)x->lvl - (int)y->lvl; break;
+    case 2: r = CompareStringEx(LOCALE_NAME_USER_DEFAULT, LINGUISTIC_IGNORECASE, g_logCat[x->cat], -1, g_logCat[y->cat], -1, NULL, NULL, 0) - 2; break;
+    case 3: r = CompareStringEx(LOCALE_NAME_USER_DEFAULT, LINGUISTIC_IGNORECASE, x->msg, -1, y->msg, -1, NULL, NULL, 0) - 2; break;
+    default: r = CompareFileTime(&x->ft, &y->ft); break;
+    }
+    if (W.sortDesc) r = -r;
+    if (!r) r = a < b ? -1 : a > b;                       /* samme værdi: ældste først */
+    return r;
+}
+
 static void w_rebuild(void)
 {
     free(W.idx);
     W.idx = malloc(((size_t)W.n + 1) * sizeof(int));
     W.nidx = 0;
     for (int i = 0; i < W.n && W.idx; i++) if (w_match(&W.v[i])) W.idx[W.nidx++] = i;
+    if (W.idx && W.nidx > 1 && (W.sortCol != 0 || W.sortDesc)) qsort(W.idx, (size_t)W.nidx, sizeof(int), w_cmp);
+}
+
+/* pil i kolonneoverskriften, der viser sorteringen */
+static void w_sort_arrows(void)
+{
+    HWND hd = ListView_GetHeader(W.list);
+    for (int i = 0; i < 4; i++) {
+        HDITEMW it = {HDI_FORMAT};
+        if (!Header_GetItem(hd, i, &it)) continue;
+        it.fmt &= ~(HDF_SORTUP | HDF_SORTDOWN);
+        if (i == W.sortCol) it.fmt |= W.sortDesc ? HDF_SORTDOWN : HDF_SORTUP;
+        Header_SetItem(hd, i, &it);
+    }
 }
 
 static void w_status(void)
@@ -96,7 +130,8 @@ static void w_refresh(int all)
     w_rebuild();
     ListView_SetItemCountEx(W.list, W.nidx, LVSICF_NOSCROLL | LVSICF_NOINVALIDATEALL);
     InvalidateRect(W.list, NULL, FALSE);
-    if (follow && W.nidx) ListView_EnsureVisible(W.list, W.nidx - 1, FALSE);
+    if (follow && W.nidx && W.sortCol == 0)              /* "følg med": de nyeste er nederst – eller øverst ved omvendt */
+        ListView_EnsureVisible(W.list, W.sortDesc ? 0 : W.nidx - 1, FALSE);
     w_status();
 }
 
@@ -295,6 +330,9 @@ static INT_PTR CALLBACK log_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
             ListView_InsertColumn(W.list, i, &c);
         }
         theme_control(W.list, TC_LIST);
+        W.sortCol = 0;
+        W.sortDesc = 0;
+        w_sort_arrows();
         W.gen = log_generation();
         w_clear();
         w_refresh(1);
@@ -331,6 +369,17 @@ static INT_PTR CALLBACK log_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
             case 2: wcpy(di->item.pszText, g_logCat[e->cat], di->item.cchTextMax); break;
             default: wcpy(di->item.pszText, e->msg, di->item.cchTextMax); break;
             }
+            return TRUE;
+        }
+        if (nh->code == LVN_COLUMNCLICK) {              /* sortér efter kolonnen; klik igen = omvendt */
+            int col = ((NMLISTVIEW *)lp)->iSubItem;
+            if (col < 0 || col > 3) return TRUE;
+            if (col == W.sortCol) W.sortDesc = !W.sortDesc;
+            else { W.sortCol = col; W.sortDesc = 0; }
+            ListView_SetItemState(W.list, -1, 0, LVIS_SELECTED | LVIS_FOCUSED);
+            w_sort_arrows();
+            w_refresh(1);
+            if (W.nidx) ListView_EnsureVisible(W.list, 0, FALSE);
             return TRUE;
         }
         if (nh->code == NM_CUSTOMDRAW) {                 /* fejl røde, advarsler orange */

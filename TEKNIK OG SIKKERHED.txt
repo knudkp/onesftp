@@ -1,4 +1,4 @@
-OneSFTP 1.7.1 – teknik og sikkerhed
+OneSFTP 1.7.2 – teknik og sikkerhed
 ===================================
 Til dig, der vil vide præcis, hvad programmet kan, hvad det gør, og
 hvordan det beskytter dig. Den samme tekst ligger i programmet under
@@ -68,6 +68,7 @@ Indhold
     vault.c      master-adgangskode og kryptering af gemte data
     sites.c      forbindelser, indstillinger, godkendte servere
     keyconv.c    konvertering af SSH-nøglefiler
+    ppk.c        PuTTY-nøglefiler (.ppk version 2 og 3)
     loadcfg.S    Windows' "load config" (CFG-tabeller, DLL-søgning)
     cfgtjek.c    kontrol af den færdige exe-fil (CFG, CET, TLS)
     export.c     eksport og import af indstillinger og forbindelser
@@ -85,7 +86,7 @@ Indhold
 --------------
 - SFTP og SCP (port 22): libssh2 med OpenSSL 3.5 LTS.
   Adgangskode, nøglefil (ed25519, ECDSA og RSA i OpenSSH/PEM/PKCS#8-
-  format, også kodebeskyttede),
+  format og PuTTY .ppk version 2 og 3, også kodebeskyttede),
   SSH-agent (Pageant eller Windows' OpenSSH-agent) og
   keyboard-interactive.
 - FTP (21), FTP med TLS (FTPES, AUTH TLS) og implicit FTPS (990):
@@ -470,13 +471,23 @@ Fuzz-test
 - Alle fortolkere af data udefra er testet med libFuzzer, AddressSanitizer
   og UndefinedBehaviorSanitizer. Testen kører den ORDRETTE kode fra
   programmet (den kopieres automatisk ud af kildefilerne).
-- 15 testprogrammer: FTP-svar (PASV, EPSV, MLSD, LIST), WebDAV-XML,
+- 16 testprogrammer: FTP-svar (PASV, EPSV, MLSD, LIST), WebDAV-XML,
   HTTP-oversigter, S3- og Azure-XML, TFTP, SSH-nøglefiler, base64,
   opdateringsfilen, INI-læseren (importfiler), alle importører fra
   andre programmer (1.5.0) og i 1.6.0 oversættelsen (sprogfilerne og
   genkendelsen af færdige beskeder, som også kan indeholde tekst fra en
-  server). I 1.7.0 er SSH-nøglefil-testen kørt igen med ed25519. I alt
-  over 200 mio. testinput.
+  server). I 1.7.0 er SSH-nøglefil-testen kørt igen med ed25519, og i
+  1.7.2 kom PuTTY-nøglefiler (.ppk) til (17,6 mio. kørsler uden fund).
+  I alt over 220 mio. testinput.
+- Statisk kodeanalyse: hele koden er i 1.7.2 gennemgået med clang's
+  statiske analyse (core, unix, security, deadcode). Fund, der kunne
+  give fejl (mulige NULL-pointere, en lille hukommelseslæk), er rettet.
+- PuTTY-nøgler (.ppk): filens MAC (HMAC-SHA-256 i version 3, HMAC-SHA-1
+  i version 2) kontrolleres altid i konstant tid, før nøglen bruges.
+  Version 3 bruger Argon2 (id, i eller d) med grænser (højst 1 GiB og
+  1.000 runder), så en ondsindet fil ikke kan lægge pc'en ned. Nøglen
+  omdannes kun i hukommelsen og overskrives bagefter. Afprøvet med 30
+  nøgler lavet af PuTTYgen (5 typer × 6 varianter) og ved login.
 - Fundne og rettede fejl gennem tiden er beskrevet i LÆS MIG.txt
   (fx MLSD, WebDAV og TFTP i 1.2.1; et navn med [ ] ved import i 1.5.0,
   fundet af fuzz-testen før udgivelsen).
@@ -500,8 +511,8 @@ Bygning
   bruger, kommer der en ny OneSFTP (med sikkerhed=ja, så den ikke kan
   springes over). TLS (FTPS, https) bruger stadig Windows' Schannel.
 - ML-KEM bruges kun, hvis serveren kan det (OpenSSH 9.9 og nyere).
-- PuTTY-nøgler (.ppk) og FIDO-nøgler (sk-) kan ikke læses direkte –
-  brug Pageant/OpenSSH-agenten, eller konvertér med PuTTYgen.
+- FIDO-nøgler (sk-) og PuTTY-nøgler i version 1 kan ikke læses direkte –
+  brug Pageant/OpenSSH-agenten.
 - Telefoner og kameraer, der tilsluttes som "medieenhed" (MTP), har
   intet drevbogstav og kan ikke bruges – kopiér via Stifinder.
 - Serverfiler kan ikke trækkes direkte ud til Stifinder; brug F5 til en

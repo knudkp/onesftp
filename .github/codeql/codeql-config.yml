@@ -1,0 +1,5 @@
+name: OneSFTP CodeQL
+paths-ignore:
+  - openssl
+  - libssh2
+  - delay

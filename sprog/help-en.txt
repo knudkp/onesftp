@@ -181,7 +181,8 @@ PROTOCOLS
   SSH login: password, keyboard-interactive, key file or SSH agent.
   Key files: ed25519, ECDSA (P-256/384/521) and RSA in OpenSSH, PEM and PKCS#8
   format – also passphrase-protected (type the key's passphrase in the Password
-  field). FIDO keys (sk-) and PuTTY (.ppk): use the SSH agent (Pageant / Windows
+  field). PuTTY keys (.ppk, version 2 and 3) work directly, also with a
+  passphrase. FIDO keys (sk-): use the SSH agent (Pageant / Windows
   OpenSSH agent). Quantum-safe key exchange (ML-KEM) is used automatically when
   the server supports it.
   Amazon S3 and S3-compatible (Cloudflare R2, Backblaze B2, Wasabi, DigitalOcean

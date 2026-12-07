@@ -260,8 +260,12 @@ static HRESULT STDMETHODCALLTYPE dt_drop(IDropTarget *it, IDataObject *d, DWORD 
             DragQueryFileW(hd, i, s, l + 1);
             df->v[df->n++] = s;
         }
-        PostMessageW(g_cb.hwnd, WM_APP_DNDFILES, 0, (LPARAM)df);
-        *eff = DROPEFFECT_COPY;
+        if (PostMessageW(g_cb.hwnd, WM_APP_DNDFILES, 0, (LPARAM)df)) *eff = DROPEFFECT_COPY;
+        else {                                       /* kunne ikke sendes: ryd op */
+            for (int i = 0; i < df->n; i++) free(df->v[i]);
+            free(df->v);
+            free(df);
+        }
     }
     if (hd) GlobalUnlock(m.hGlobal);
     ReleaseStgMedium(&m);

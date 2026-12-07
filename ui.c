@@ -259,11 +259,11 @@ static void panel_resort(Panel *p)
     RFile *cf = panel_file(p, row);
     char *keep = cf ? xstrdup(cf->name) : NULL;
     /* marks følger filerne: brug hidden-feltet midlertidigt som bærer */
-    for (int i = 0; i < p->files.n; i++) p->files.v[i].hasperm = (unsigned char)((p->files.v[i].hasperm & 1) | (p->marks[i] ? 2 : 0));
+    for (int i = 0; i < p->files.n; i++) p->files.v[i].hasperm = (unsigned char)((p->files.v[i].hasperm & 1) | (p->marks && p->marks[i] ? 2 : 0));
     g_sp = p;
     qsort(p->files.v, p->files.n, sizeof(RFile), cmp_files);
     for (int i = 0; i < p->files.n; i++) {
-        p->marks[i] = (p->files.v[i].hasperm & 2) ? 1 : 0;
+        if (p->marks) p->marks[i] = (p->files.v[i].hasperm & 2) ? 1 : 0;
         p->files.v[i].hasperm &= 1;
         p->icons[i] = icon_for(p, &p->files.v[i]);
     }

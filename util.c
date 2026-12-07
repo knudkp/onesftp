@@ -838,8 +838,8 @@ void log_disk(int on)
         if (keep < 0) keep = 0;
         LogEnt *nv = keep ? malloc((size_t)(keep + g_len + 16) * sizeof(LogEnt)) : NULL;
         if (nv) {
-            for (int i = 0; i < n - keep; i++) free(hist[i].msg);
-            memcpy(nv, hist + (n - keep), (size_t)keep * sizeof(LogEnt));
+            for (int i = 0; hist && i < n - keep; i++) free(hist[i].msg);
+            if (hist && keep) memcpy(nv, hist + (n - keep), (size_t)keep * sizeof(LogEnt));
             if (g_len) memcpy(nv + keep, g_le, (size_t)g_len * sizeof(LogEnt));
             free(g_le);
             g_le = nv;
