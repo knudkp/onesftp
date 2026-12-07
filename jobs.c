@@ -349,6 +349,12 @@ retry:
 static int copy_tree(Job *j, Conn *sc, const char *sp, Conn *dc, const char *dp, const RFile *f, const RList *dl)
 {
     if (CANCELLED()) return -2;
+    if (!f->isdir && g_set.exeDownload == 2 && !sc->islocal && dc->islocal && is_risky_ext(f->name)) {
+        applogx(LC_SECURITY, LOG_WARN, "Download af programfil blokeret: %s", sp);   /* Indstillinger → Sikkerhed → Beskyttelse */
+        j->failcount++;
+        scpy(j->err, "Download af programfiler er blokeret (Indstillinger → Sikkerhed → Beskyttelse)", sizeof j->err);
+        return -1;
+    }
     if (!f->isdir) return copy_file(j, sc, sp, dc, dp, f, dl, 0);
     const RFile *ex = dl ? find_in(dl, f->name, dc->islocal) : NULL;
     if (check_name(dc, dp)) {

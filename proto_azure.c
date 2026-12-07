@@ -201,7 +201,7 @@ static int az_simple(Conn *c, const char *verb, const char *cont, const char *bl
     if (!az->revdone) {
         az->revdone = 1;
         if (winhttp_cert_revoked(r)) {
-            conn_err(c, "Serverens certifikat er tilbagekaldt af udstederen – forbindelsen afvises.");
+            conn_err(c, "Serverens certifikat er tilbagekaldt – eller det kunne ikke kontrolleres, og streng kontrol er slået til. Forbindelsen afvises.");
             WinHttpCloseHandle(r);
             return -1;
         }
@@ -258,6 +258,7 @@ static int az_connect(Conn *c)
     a->ses = WinHttpOpen(L"OneSFTP/" APP_VER, WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
     if (!a->ses) a->ses = WinHttpOpen(L"OneSFTP/" APP_VER, WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
     if (!a->ses) { net_err(c, "WinHTTP"); goto fail; }
+    if (winhttp_tls_setup(a->ses)) { conn_err(c, "Kun TLS 1.3 er valgt, men Windows kan ikke bruge TLS 1.3 her"); goto fail; }
     WinHttpSetTimeouts(a->ses, CONN_TIMEOUT_MS, CONN_TIMEOUT_MS, 60000, 120000);
     a->con = WinHttpConnect(a->ses, a->host, (INTERNET_PORT)a->port, 0);
     if (!a->con) { net_err(c, "Kan ikke forbinde"); goto fail; }

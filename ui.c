@@ -18,7 +18,7 @@ int g_testmode = 0;
 
 typedef struct Panel {
     int id;
-    HWND hList, hPath, hInfo;
+    HWND hList, hPath, hInfo, hDrive;
     Conn *conn;
     char path[1024];
     RList files;
@@ -75,6 +75,7 @@ static void ui_relang(void);
 static void cmd_portable(void);
 static void save_columns(Panel *p);
 static void layout(void);
+static void panel_drivebtn(struct Panel *p);
 static void submit(Job *j);
 
 static const wchar_t *const FBAR[8] = {L"F3 Vis", L"F4 Rediger", L"F5 Kopiér", L"F6 Flyt", L"F7 Ny mappe", L"F8 Slet",
@@ -234,6 +235,7 @@ static void panel_pathbar(Panel *p)
     wchar_t t[1200];
     panel_label(p, t, 1200);
     SetWindowTextW(p->hPath, t);
+    panel_drivebtn(p);
 }
 
 static void panel_focus_name(Panel *p, const char *focus)
@@ -786,6 +788,16 @@ static void do_connect(Site *s)
         if (!dlg_input(g_hwndMain, L"Log ind", prompt, s->pass, 256, IN_PASSWORD)) return;
     }
     int plainhttp = (s->proto == P_S3 || s->proto == P_AZURE) && !_wcsnicmp(s->host, L"http://", 7);
+    if (g_set.blockPlain && (s->proto == P_FTP || s->proto == P_DAV || s->proto == P_HTTP || s->proto == P_TFTP || plainhttp)) {
+        applogx(LC_SECURITY, LOG_WARN, "Ukrypteret forbindelse til %ls blokeret (%ls)", s->host, g_protoSchemes[s->proto]);
+        msg_info(g_hwndMain, L"Ukrypteret forbindelse blokeret",
+                 policy_locked(L"BlockPlain")
+                     ? L"Din organisation har slået ukrypterede forbindelser fra (FTP uden TLS, http og TFTP).\n\nBrug SFTP, FTP med TLS eller https."
+                     : L"Ukrypterede forbindelser (FTP uden TLS, http og TFTP) er slået fra under Indstillinger → Sikkerhed → Kryptering og servere.\n\n"
+                       L"Brug SFTP, FTP med TLS eller https – eller slå blokeringen fra, hvis du er sikker.");
+        SecureZeroMemory(s->pass, sizeof s->pass);
+        return;
+    }
     if (g_set.warnPlain && (s->proto == P_FTP || s->proto == P_DAV || s->proto == P_HTTP || plainhttp) && (s->user[0] || s->pass[0])) {
         wchar_t t[600];
         _snwprintf(t, 600, L"Forbindelsen til %s er UKRYPTERET (%s). Brugernavn, adgangskode og alle filer sendes i "
@@ -1100,6 +1112,35 @@ static void cmd_copy_items(int move, int as, RFile *items, int n)
     if (d->conn->islocal && !d->path[0]) { msg_info(g_hwndMain, L"Intet mål", L"Åbn et drev eller en mappe i det andet panel først."); job_free(j); return; }
     if (d->conn->islocal) u2wb(d->path, target, 1200);
     else u2wb(d->path, target, 1200);
+    if (!s->conn->islocal && d->conn->islocal && g_set.exeDownload) {   /* hentede programfiler (.exe, .ps1 …) */
+        wchar_t risky[400] = L"";
+        int nr = 0;
+        for (int i = 0; i < n; i++)
+            if (!items[i].isdir && is_risky_ext(items[i].name)) {
+                if (nr < 5) {
+                    wchar_t nm[120];
+                    u2wb(items[i].name, nm, 120);
+                    size_t l = wcslen(risky);
+                    _snwprintf(risky + l, 400 - l, L"%s• %s", nr ? L"\n" : L"", nm);
+                    risky[399] = 0;
+                }
+                nr++;
+            }
+        if (nr && g_set.exeDownload == 2) {
+            wchar_t t[900];
+            _snwprintf(t, 900, TR(L"Download af programfiler er blokeret%s:\n\n%s\n\nDe springes over – resten hentes."),
+                       policy_locked(L"ExeDownload") ? TR(L" af din organisation") : L"", risky);
+            t[899] = 0;
+            msg_info(g_hwndMain, L"Programfiler blokeret", t);
+        } else if (nr) {
+            wchar_t t[900];
+            _snwprintf(t, 900, TR(L"Du er ved at hente %d programfil(er), som kan køre kode på din pc:\n\n%s\n\n"
+                                  L"Hent kun programmer fra kilder, du stoler på. Hent alligevel?"), nr, risky);
+            t[899] = 0;
+            if (!confirm_no(g_hwndMain, L"Hent programfiler?", t)) { job_free(j); return; }
+            applogx(LC_SECURITY, LOG_WARN, "Download af %d programfil(er) godkendt af brugeren efter advarsel", nr);
+        }
+    }
     const wchar_t *verb = move ? L"Flyt" : (s->conn->islocal && !d->conn->islocal) ? L"Upload" :
                           (!s->conn->islocal && d->conn->islocal) ? L"Download" : L"Kopiér";
     _snwprintf(prompt, 500, TR(L"%s %s til %s:"), TR(verb), desc,
@@ -1522,33 +1563,171 @@ static void cmd_goto_path(Panel *p, const wchar_t *text)
 }
 
 /* drev- og genvejsmenu (Alt+F1 / Alt+F2 eller klik på adresselinjen) */
+/* ================= Drevvælger ================= */
+/* Windows' egne små ikoner (som i Stifinder). Hentes ét ad gangen og gemmes. */
+static HICON stock_icon(int siid)
+{
+    static HICON cache[100];
+    if (siid < 0 || siid >= 100) return NULL;
+    if (!cache[siid]) {
+        SHSTOCKICONINFO si = {sizeof si};
+        if (SHGetStockIconInfo((SHSTOCKICONID)siid, SHGSI_ICON | SHGSI_SMALLICON, &si) == S_OK) cache[siid] = si.hIcon;
+    }
+    return cache[siid];
+}
+
+/* ikon -> 32-bit bitmap med alfakanal, som menuer kan vise (samme slags som flagene) */
+static HBITMAP stock_bmp(int siid)
+{
+    static HBITMAP cache[100];
+    if (siid < 0 || siid >= 100) return NULL;
+    if (cache[siid]) return cache[siid];
+    HICON ic = stock_icon(siid);
+    if (!ic) return NULL;
+    int sz = GetSystemMetrics(SM_CXSMICON);
+    if (sz < 16) sz = 16;
+    BITMAPINFO bi;
+    memset(&bi, 0, sizeof bi);
+    bi.bmiHeader.biSize = sizeof bi.bmiHeader;
+    bi.bmiHeader.biWidth = sz;
+    bi.bmiHeader.biHeight = -sz;
+    bi.bmiHeader.biPlanes = 1;
+    bi.bmiHeader.biBitCount = 32;
+    void *bits = NULL;
+    HDC sc = GetDC(NULL);
+    HBITMAP bm = CreateDIBSection(sc, &bi, DIB_RGB_COLORS, &bits, NULL, 0);
+    HDC dc = CreateCompatibleDC(sc);
+    ReleaseDC(NULL, sc);
+    if (!bm || !dc || !bits) {
+        if (bm) DeleteObject(bm);
+        if (dc) DeleteDC(dc);
+        return NULL;
+    }
+    memset(bits, 0, (size_t)sz * (size_t)sz * 4);
+    HGDIOBJ o = SelectObject(dc, bm);
+    DrawIconEx(dc, 0, 0, ic, sz, sz, 0, NULL, DI_NORMAL);
+    GdiFlush();
+    BYTE *px = bits;
+    int alpha = 0;
+    for (int i = 0; i < sz * sz; i++) alpha |= px[i * 4 + 3];
+    if (!alpha)                                    /* gammeldags ikon uden alfa: tegnede punkter bliver synlige */
+        for (int i = 0; i < sz * sz; i++)
+            if (px[i * 4] | px[i * 4 + 1] | px[i * 4 + 2]) px[i * 4 + 3] = 255;
+    SelectObject(dc, o);
+    DeleteDC(dc);
+    cache[siid] = bm;
+    return bm;
+}
+
+static int drive_siid(UINT type, int offline)
+{
+    switch (type) {
+    case DRIVE_REMOVABLE: return SIID_DRIVEREMOVE;
+    case DRIVE_REMOTE: return offline ? SIID_DRIVENETDISABLED : SIID_DRIVENET;
+    case DRIVE_CDROM: return SIID_DRIVECD;
+    case DRIVE_RAMDISK: return SIID_DRIVERAM;
+    }
+    return SIID_DRIVEFIXED;
+}
+
+/* Gemte netværksdrev (også dem, Windows/AD/gruppepolitik har tilknyttet), selv om de ikke er
+   forbundet lige nu. Læses fra Windows' egen liste – der spørges ikke på netværket. */
+static DWORD remembered_drives(wchar_t remote[26][MAX_PATH])
+{
+    DWORD mask = 0;
+    HANDLE e;
+    if (WNetOpenEnumW(RESOURCE_REMEMBERED, RESOURCETYPE_DISK, 0, NULL, &e) != NO_ERROR) return 0;
+    for (int round = 0; round < 64; round++) {
+        ULONGLONG buf[2048];                       /* 16 KB, justeret til NETRESOURCEW */
+        DWORD cnt = (DWORD)-1, sz = sizeof buf;
+        if (WNetEnumResourceW(e, &cnt, buf, &sz) != NO_ERROR) break;
+        NETRESOURCEW *nr = (NETRESOURCEW *)buf;
+        for (DWORD i = 0; i < cnt; i++) {
+            const wchar_t *l = nr[i].lpLocalName;
+            if (!l || !iswalpha(l[0]) || l[1] != L':' || l[2]) continue;
+            int b = towupper(l[0]) - L'A';
+            if (b < 0 || b >= 26) continue;
+            mask |= 1u << b;
+            wcpy(remote[b], nr[i].lpRemoteName ? nr[i].lpRemoteName : L"", MAX_PATH);
+        }
+    }
+    WNetCloseEnum(e);
+    return mask;
+}
+
+/* knappen til venstre for stien: ikon + "C:" (eller "Pc", "Net", "SFTP" …) */
+static void panel_drivebtn(Panel *p)
+{
+    if (!p->hDrive) return;
+    wchar_t t[40];
+    int siid;
+    if (!p->conn->islocal) {
+        _snwprintf(t, 40, L"%s ", g_protoSchemes[p->conn->site.proto]);
+        t[39] = 0;
+        for (wchar_t *q = t; *q; q++) *q = towupper(*q);
+        siid = SIID_WORLD;
+    } else if (!p->path[0]) {
+        _snwprintf(t, 40, L"%s ", TR(L"Pc"));
+        siid = SIID_DESKTOPPC;
+    } else if (p->path[0] == '\\' && p->path[1] == '\\') {
+        _snwprintf(t, 40, L"%s ", TR(L"Net"));
+        siid = SIID_SERVERSHARE;
+    } else {
+        wchar_t root[4] = {(wchar_t)towupper((unsigned char)p->path[0]), L':', L'\\', 0};
+        _snwprintf(t, 40, L"%c: ", root[0]);
+        siid = drive_siid(GetDriveTypeW(root), 0);
+    }
+    t[39] = 0;
+    SetWindowTextW(p->hDrive, t);
+    SendMessageW(p->hDrive, BM_SETIMAGE, IMAGE_ICON, (LPARAM)stock_icon(siid));
+}
+
 static void drive_menu(int side)
 {
     Panel *p = &P[side];
     HMENU m = CreatePopupMenu();
-    wchar_t drives[256];
-    DWORD n = GetLogicalDriveStringsW(255, drives);
-    for (wchar_t *d = drives; d < drives + n && *d; d += wcslen(d) + 1) {
-        UINT type = GetDriveTypeW(d);
-        if (type == DRIVE_NO_ROOT_DIR) continue;
-        wchar_t label[64] = L"", item[220], sz[40] = L"";
-        if (type == DRIVE_REMOTE) {
-            wchar_t dl[3] = {d[0], L':', 0}, remote[MAX_PATH];
+    static wchar_t remote[26][MAX_PATH];
+    int restore[26] = {0};
+    DWORD have = GetLogicalDrives(), rem = remembered_drives(remote);
+    for (int b = 0; b < 26; b++) {
+        int present = (have >> b) & 1;
+        if (!present && !((rem >> b) & 1)) continue;
+        wchar_t d[4] = {(wchar_t)(L'A' + b), L':', L'\\', 0};
+        UINT type = present ? GetDriveTypeW(d) : DRIVE_REMOTE;
+        if (type == DRIVE_NO_ROOT_DIR) {
+            if (!((rem >> b) & 1)) continue;
+            type = DRIVE_REMOTE;
+            present = 0;
+        }
+        wchar_t label[MAX_PATH] = L"", item[400], sz[48] = L"";
+        int offline = !present;
+        if (type == DRIVE_REMOTE) {                 /* \\server\deling – uden at vente på serveren */
+            wchar_t dl[3] = {d[0], L':', 0};
             DWORD rl = MAX_PATH;
-            if (WNetGetConnectionW(dl, remote, &rl) == NO_ERROR) wcpy(label, remote, 64);
+            DWORD r = present ? WNetGetConnectionW(dl, label, &rl) : ERROR_CONNECTION_UNAVAIL;
+            if (r == ERROR_CONNECTION_UNAVAIL) offline = 1;
+            if (r != NO_ERROR && !label[0]) wcpy(label, remote[b], MAX_PATH);
+            if (offline) wcpy(sz, TR(L"\tikke forbundet"), 48);
         } else GetVolumeInformationW(d, label, 64, NULL, NULL, NULL, NULL, 0);
+        restore[b] = offline;
         u64 total, freeb;
-        int has = type != DRIVE_REMOTE && drive_space(d, type, &total, &freeb) == 0;   /* netværk: vent ikke på serveren */
-        if (has) {
+        int hasfree = type != DRIVE_REMOTE && drive_space(d, type, &total, &freeb) == 0;   /* netværk: vent ikke på serveren */
+        if (hasfree) {
             wchar_t f[32];
             fmt_size_short(freeb, f, 32);
-            _snwprintf(sz, 40, L"\t%s fri", f);
-        } else if (type == DRIVE_CDROM) wcpy(sz, L"\tingen disk", 40);
+            _snwprintf(sz, 48, TR(L"\t%s fri"), f);
+            sz[47] = 0;
+        } else if (type == DRIVE_CDROM) wcpy(sz, TR(L"\tingen disk"), 48);
         wchar_t *kind = u2w(drive_kind(type));
-        _snwprintf(item, 220, L"&%c:   %s%s%s%s", d[0], label, label[0] ? L"  (" : L"", kind, label[0] ? L")" : L"");
-        wcscat(item, sz);
+        _snwprintf(item, 400, L"&%c:   %s%s%s%s%s", d[0], label, label[0] ? L"  (" : L"", TR(kind), label[0] ? L")" : L"", sz);
+        item[399] = 0;
         free(kind);
-        AppendMenuW(m, MF_STRING, IDM_DRIVE_BASE + (towupper(d[0]) - L'A'), item);
+        MENUITEMINFOW mi = {sizeof mi};
+        mi.fMask = MIIM_ID | MIIM_STRING | MIIM_BITMAP;
+        mi.wID = IDM_DRIVE_BASE + (UINT)b;
+        mi.dwTypeData = item;
+        mi.hbmpItem = stock_bmp(drive_siid(type, offline));
+        InsertMenuItemW(m, (UINT)GetMenuItemCount(m), TRUE, &mi);
     }
     AppendMenuW(m, MF_SEPARATOR, 0, NULL);
     static const struct { int csidl; const wchar_t *name; } Q[] = {
@@ -1567,12 +1746,23 @@ static void drive_menu(int side)
         }
         if (qpath[i][0]) AppendMenuW(m, MF_STRING, 9000 + i, Q[i].name);
     }
+    AppendMenuW(m, MF_STRING, 9011, L"Denne &pc (alle drev)");
     AppendMenuW(m, MF_STRING, 9010, L"&Netværkssti (\\\\server\\deling)...");
     AppendMenuW(m, MF_SEPARATOR, 0, NULL);
     AppendMenuW(m, MF_STRING, IDM_CONNECT, L"Fjernforbindelse...\tCtrl+N");
     if (!p->conn->islocal) AppendMenuW(m, MF_STRING, IDM_DISCONNECT, L"Afbryd forbindelse");
+    {                                              /* ikoner ved genvejene */
+        static const struct { UINT id; int siid; } MI[] = {{9000, SIID_DESKTOPPC}, {9001, SIID_FOLDER}, {9002, SIID_FOLDER},
+            {9003, SIID_FOLDER}, {9011, SIID_DESKTOPPC}, {9010, SIID_SERVERSHARE}, {IDM_CONNECT, SIID_WORLD}};
+        for (size_t i = 0; i < sizeof MI / sizeof MI[0]; i++) {
+            MENUITEMINFOW mi = {sizeof mi};
+            mi.fMask = MIIM_BITMAP;
+            mi.hbmpItem = stock_bmp(MI[i].siid);
+            SetMenuItemInfoW(m, MI[i].id, FALSE, &mi);
+        }
+    }
     RECT r;
-    GetWindowRect(p->hPath, &r);
+    GetWindowRect(p->hDrive ? p->hDrive : p->hPath, &r);
     int c = TrackPopupMenu(m, TPM_RETURNCMD | TPM_LEFTALIGN, r.left, r.bottom, 0, g_hwndMain, NULL);
     DestroyMenu(m);
     if (!c) return;
@@ -1583,6 +1773,7 @@ static void drive_menu(int side)
     if (c == IDM_DISCONNECT) { panel_disconnect(p); return; }
     char target[2048];
     if (c >= 9000 && c < 9004) w2ub(qpath[c - 9000], target, sizeof target);
+    else if (c == 9011) target[0] = 0;
     else if (c == 9010) {
         wchar_t unc[600] = L"\\\\";
         if (!dlg_input(g_hwndMain, L"Netværkssti", L"Skriv stien til en netværksdeling, fx \\\\nas\\fotos – eller kun \\\\nas for at se delingerne:",
@@ -1594,7 +1785,29 @@ static void drive_menu(int side)
         w2ub(unc, target, sizeof target);
         applogx(LC_NAV, LOG_INFO, "Netværkssti åbnet: %ls", unc);
     } else {
-        target[0] = (char)('A' + c - IDM_DRIVE_BASE);
+        int b = c - IDM_DRIVE_BASE;
+        if (b < 0 || b >= 26) return;
+        if (restore[b]) {                          /* gemt netværksdrev, der ikke er forbundet: lad Windows forbinde */
+            wchar_t dev[3] = {(wchar_t)(L'A' + b), L':', 0};
+            set_status(L"Forbinder netværksdrev %c: ...", 'A' + b);
+            HCURSOR oc = SetCursor(LoadCursorW(NULL, IDC_WAIT));
+            DWORD rr = WNetRestoreSingleConnectionW(g_hwndMain, dev, TRUE);   /* Windows spørger selv om kode */
+            SetCursor(oc);
+            if (rr != NO_ERROR) {
+                applogx(LC_NAV, LOG_WARN, "Netværksdrev %c: kunne ikke forbindes (fejl %lu)", 'A' + b, (unsigned long)rr);
+                if (rr != ERROR_CANCELLED) {
+                    wchar_t t[400];
+                    _snwprintf(t, 400, TR(L"Netværksdrevet %c: (%s) kunne ikke forbindes.\n\nEr du på netværket (evt. VPN), og findes serveren stadig?"),
+                               'A' + b, remote[b][0] ? remote[b] : L"?");
+                    t[399] = 0;
+                    msg_info(g_hwndMain, L"Netværksdrev", t);
+                }
+                set_status(L"");
+                return;
+            }
+            applogx(LC_NAV, LOG_INFO, "Netværksdrev %c: forbundet (%ls)", 'A' + b, remote[b]);
+        }
+        target[0] = (char)('A' + b);
         target[1] = ':';
         target[2] = '\\';
         target[3] = 0;
@@ -1668,6 +1881,7 @@ static void apply_theme(void)
     for (int i = 0; i < 2; i++) {
         theme_control(P[i].hList, TC_LIST);
         theme_control(P[i].hPath, TC_EDIT);
+        theme_control(P[i].hDrive, TC_BUTTON);
         InvalidateRect(P[i].hInfo, NULL, TRUE);
     }
     for (int i = 0; i < 8; i++) theme_control(g_hFbar[i], TC_BUTTON);
@@ -1687,6 +1901,7 @@ static void rebuild_columns(Panel *p);
 static void settings_changed(int oldTheme, int imported)
 {
     tls_set13(g_set.allowTls13);
+    tls_set_policy(g_set.tls13Only, g_set.strictRevocation);
     log_disk(g_set.logToDisk && vault_level() != VL_FULL);
     if (g_set.theme != oldTheme) apply_theme();
     if (imported)                                     /* kolonner og sortering kan også være importeret */
@@ -1844,10 +2059,22 @@ static void cmd_portable(void)
     else msg_info(g_hwndMain, L"Bærbar tilstand er slået fra", L"Dine data ligger igen i din Windows-brugers AppData-mappe.");
 }
 
+/* indstillinger, som organisationen har låst (gruppepolitik/Intune) */
+static int org_locked(const wchar_t *key)
+{
+    if (!policy_locked(key)) return 0;
+    msg_info(g_hwndMain, L"Låst af din organisation", L"Denne indstilling styres centralt af din organisation (gruppepolitik/Intune) og kan ikke ændres her.");
+    return 1;
+}
+
 static void do_command(int id)
 {
     Panel *p = AP();
     log_command(id);
+    if ((id >= IDM_LANG_DA && id <= IDM_LANG_EN) || id == IDM_LANG_AUTO) { if (org_locked(L"Language")) return; }
+    if (id == IDM_THEME_LIGHT || id == IDM_THEME_DARK || id == IDM_THEME_HC || id == IDM_THEME_USER) { if (org_locked(L"Theme")) return; }
+    if (id == IDM_HIDDEN && org_locked(L"ShowHidden")) return;
+    if (id == IDM_PORTABLE && org_locked(L"DataDir")) return;
     switch (id) {
     case IDM_CONNECT: cmd_connect(); break;
     case IDM_DISCONNECT: {
@@ -1963,11 +2190,24 @@ static void do_command(int id)
     case IDM_SETTINGS:
     case IDM_IMPORT: {
         int oldTheme = g_set.theme;
+        wchar_t oldLang[8];
+        wcpy(oldLang, g_set.language, 8);
         Ini *before = portable_settings();
         int r = id == IDM_SETTINGS ? dlg_settings(g_hwndMain) : cfg_import(g_hwndMain) ? 2 : 0;
+        if (r == 3) {                                  /* backup gendannet: genstart med de gendannede data */
+            ini_free(before);
+            relaunch_self();
+            PostMessageW(g_hwndMain, WM_CLOSE, 0, 0);
+            break;
+        }
         if (r) {
             settings_log_diff(before);
             settings_changed(oldTheme, r == 2);
+            if (wcscmp(oldLang, g_set.language)) {    /* sproget er skiftet i Indstillinger */
+                if (!g_set.language[0]) lang_set_auto();
+                else lang_set(!wcscmp(g_set.language, L"da") ? 0 : !wcscmp(g_set.language, L"de") ? 1 : 2);
+                ui_relang();
+            }
         }
         ini_free(before);
         break;
@@ -2147,6 +2387,7 @@ static void apply_fonts(void)
     for (int i = 0; i < 2; i++) {
         SendMessageW(P[i].hList, WM_SETFONT, (WPARAM)g_font, TRUE);
         SendMessageW(P[i].hPath, WM_SETFONT, (WPARAM)g_font, TRUE);
+        SendMessageW(P[i].hDrive, WM_SETFONT, (WPARAM)g_font, TRUE);
         SendMessageW(P[i].hInfo, WM_SETFONT, (WPARAM)g_font, TRUE);
     }
     for (int i = 0; i < 8; i++) SendMessageW(g_hFbar[i], WM_SETFONT, (WPARAM)g_font, TRUE);
@@ -2167,7 +2408,9 @@ static void layout(void)
     int w = (r.right - 3 * gap) / 2;
     for (int i = 0; i < 2; i++) {
         int x = gap + i * (w + gap);
-        MoveWindow(P[i].hPath, x, top, w, ph, TRUE);
+        int dw = S(78);
+        MoveWindow(P[i].hDrive, x, top, dw, ph, TRUE);
+        MoveWindow(P[i].hPath, x + dw + S(2), top, w - dw - S(2), ph, TRUE);
         MoveWindow(P[i].hList, x, top + ph + S(2), w, bottom - top - ph - ih - S(4), TRUE);
         MoveWindow(P[i].hInfo, x, bottom - ih, w, ih, TRUE);
     }
@@ -2297,6 +2540,8 @@ static void create_ui(HWND h)
         p->conn = &g_localConn;
         p->sortCol = g_set.sortCol[i];
         p->sortDesc = g_set.sortDesc[i];
+        p->hDrive = CreateWindowExW(0, L"BUTTON", L"", WS_CHILD | WS_VISIBLE | BS_SPLITBUTTON | BS_LEFT, 0, 0, 10, 10, h,
+                                    (HMENU)(INT_PTR)(i ? IDM_DRIVE_R : IDM_DRIVE_L), g_hInst, NULL);
         p->hPath = CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT", L"", WS_CHILD | WS_VISIBLE | ES_AUTOHSCROLL, 0, 0, 10, 10, h,
                                    NULL, g_hInst, NULL);
         g_oldEditProc = (WNDPROC)SetWindowLongPtrW(p->hPath, GWLP_WNDPROC, (LONG_PTR)path_proc);
@@ -2366,6 +2611,10 @@ static void drive_text_tr(wchar_t *s, int cap)
 /* ================= Notifikationer fra listerne ================= */
 static LRESULT on_notify(NMHDR *nh)
 {
+    if (nh->code == BCN_DROPDOWN && (nh->idFrom == IDM_DRIVE_L || nh->idFrom == IDM_DRIVE_R)) {   /* pilen på drevknappen */
+        drive_menu(nh->idFrom == IDM_DRIVE_R);
+        return 0;
+    }
     for (int i = 0; i < 2; i++)                   /* højreklik på kolonneoverskriften */
         if (nh->code == NM_RCLICK && P[i].hList && nh->hwndFrom == ListView_GetHeader(P[i].hList)) {
             column_menu(&P[i]);
@@ -2840,8 +3089,10 @@ static LRESULT CALLBACK wnd_proc(HWND h, UINT m, WPARAM w, LPARAM l)
                 save_columns(&P[i]);
                 const char *lp = P[i].conn->islocal ? P[i].path : P[i].localPath;
                 if (lp[0]) u2wb(lp, g_set.lastLocal[i], MAX_PATH);
+                if (g_set.clearHistory) g_set.lastLocal[i][0] = 0;     /* ryd historik ved lukning */
             }
-            settings_save();
+            if (g_set.clearHistory) applogx(LC_SECURITY, LOG_INFO, "Historik ryddet ved lukning (seneste mapper)");
+            if (!g_skipSaveOnExit) settings_save();
         }
         if (!g_job)
             for (int i = 0; i < 2; i++)
@@ -3736,6 +3987,121 @@ static void t_rawfile(const wchar_t *path, char *out, size_t n)
     if (f) { size_t r = fread(out, 1, n - 1, f); out[r] = 0; fclose(f); }
 }
 
+/* central styring, fælles standarder og automatisk backup */
+static int run_enterprisetest(const wchar_t *logpath)
+{
+    g_testmode = 1;
+    g_logfile = _wfopen(logpath, L"wb");
+    applog("=== OneSFTP %s enterprise-test ===", APP_VER_A);
+    wchar_t tmp[MAX_PATH], H[MAX_PATH], ini[MAX_PATH], def[MAX_PATH];
+    GetTempPathW(MAX_PATH, tmp);
+    _snwprintf(H, MAX_PATH, L"%sonesftp_et_%lu", tmp, (unsigned long)GetCurrentProcessId());
+    CreateDirectoryW(H, NULL);
+    SetEnvironmentVariableW(L"ONESFTP_HOME", H);
+    SetEnvironmentVariableW(L"ONESFTP_NOPOLICY", L"1");          /* ingen rigtige politikker fra pc'en */
+    _snwprintf(ini, MAX_PATH, L"%s\\settings.ini", H);
+    _snwprintf(def, MAX_PATH, L"%s\\standard.ini", H);
+    settings_load();
+    CHECK(policy_count() == 0 && !policy_locked(L"BlockPlain"), "uden politikker: intet er låst");
+    /* --- politikker --- */
+    SetEnvironmentVariableW(L"ONESFTP_TESTPOLICY", L"StrongCrypto=0;BlockPlain=1;IdleMinutes=99999;ExeDownload=2");
+    settings_load();
+    CHECK(g_set.blockPlain == 1 && g_set.exeDownload == 2, "politik sætter værdier (BlockPlain, ExeDownload)");
+    CHECK(g_set.strongCrypto == 0, "politik vinder også, når den svækker (administrator bestemmer)");
+    CHECK(g_set.idleMin == 1440, "politikkens værdi holdes inden for grænserne (99999 -> 1440)");
+    CHECK(policy_locked(L"BlockPlain") && policy_locked_ctl(IDC_S_BLOCKPLAIN) && !policy_locked(L"ShowHidden"), "låste felter kendes");
+    CHECK(policy_count() == 4, "fire indstillinger er låst (%d)", policy_count());
+    WritePrivateProfileStringW(L"Security", L"BlockPlain", L"0", ini);
+    settings_load();
+    CHECK(g_set.blockPlain == 1, "brugerens settings.ini kan ikke omgå politikken");
+    SetEnvironmentVariableW(L"ONESFTP_TESTPOLICY", NULL);
+    settings_load();
+    CHECK(g_set.blockPlain == 0 && policy_count() == 0, "uden politik: brugerens eget valg gælder igen");
+    WritePrivateProfileStringW(L"Security", L"BlockPlain", NULL, ini);
+    /* --- fælles standarder --- */
+    CHECK(!defaults_value_ok(L"StrongCrypto", 0, 1) && defaults_value_ok(L"StrongCrypto", 1, 1), "standardfil: kun strammere sikkerhed (StrongCrypto)");
+    CHECK(defaults_value_ok(L"ExeDownload", 2, 1) && !defaults_value_ok(L"ExeDownload", 0, 1), "standardfil: programfiler kan kun strammes");
+    CHECK(defaults_value_ok(L"IdleMinutes", 30, 60) && !defaults_value_ok(L"IdleMinutes", 0, 60) && !defaults_value_ok(L"IdleMinutes", 120, 60),
+          "standardfil: inaktivitet kan kun sættes ned (ikke til 0 = aldrig)");
+    CHECK(defaults_value_ok(L"ConnTimeout", 30, 20) && !defaults_value_ok(L"ConnTimeout", 500, 20), "standardfil: neutrale værdier inden for grænserne");
+    const char *D = "\xEF\xBB\xBF[OneSFTP]\r\nFormat=1\r\n\r\n[Settings]\r\nConfirmDelete=0\r\nShowHidden=0\r\nEditor=C:\\ondt.exe\r\n\r\n"
+                    "[Security]\r\nStrongCrypto=0\r\nBlockPlain=1\r\nIdleMinutes=15\r\nUploadFilePerm=666\r\nConnTimeout=33\r\n\r\n"
+                    "[Site:Firmaserver]\r\nProto=sftp\r\nPort=22\r\nHost=sftp.firma.dk\r\nUser=medarbejder\r\nPass=hemmelig\r\n";
+    t_write(def, D, strlen(D));
+    WritePrivateProfileStringW(L"System", L"DefaultsFile", def, ini);
+    defaults_reset();
+    settings_load();
+    wchar_t st[400];
+    CHECK(defaults_status(st, 400), "standardfilen er læst (%ls)", st);
+    CHECK(g_set.blockPlain == 1 && g_set.idleMin == 15 && g_set.connTimeout == 33 && g_set.showHidden == 0,
+          "standarder bruges, hvor brugeren intet har valgt");
+    CHECK(g_set.strongCrypto == 1 && g_set.confirmDelete == 1, "standardfilen kan ikke svække sikkerheden (StrongCrypto, ConfirmDelete)");
+    CHECK(wcscmp(g_set.editor, L"C:\\ondt.exe") != 0, "standardfilen kan ikke vælge et program at køre (Editor)");
+    CHECK(g_set.upFilePerm == 0644, "standardfilen kan ikke gøre filer skrivbare for alle (666 afvist)");
+    WritePrivateProfileStringW(L"Security", L"ConnTimeout", L"25", ini);
+    settings_load();
+    CHECK(g_set.connTimeout == 25, "brugerens eget valg vinder over standarden");
+    defaults_sites();
+    Site s;
+    CHECK(site_load(L"Firmaserver", &s) == 0 && !wcscmp(s.host, L"sftp.firma.dk") && !s.pass[0], "ny forbindelse fra standardfilen – uden kode");
+    site_delete(L"Firmaserver");
+    defaults_sites();
+    CHECK(site_load(L"Firmaserver", &s) != 0, "en slettet standardforbindelse kommer ikke igen");
+    WritePrivateProfileStringW(L"System", L"DefaultsFile", NULL, ini);
+    defaults_reset();
+    settings_load();
+    /* --- backup --- */
+    wchar_t **v;
+    int n0 = backup_list(&v);
+    for (int i = 0; i < n0; i++) free(v[i]);
+    free(v);
+    g_set.autoBackup = 1;
+    g_set.confirmOverwrite = !g_set.confirmOverwrite;
+    settings_save();
+    int n1 = backup_list(&v);
+    for (int i = 0; i < n1; i++) free(v[i]);
+    free(v);
+    CHECK(n1 == n0 + 1, "ændring giver en ny backup (%d -> %d)", n0, n1);
+    g_set.winX += 17;
+    settings_save();
+    int n2 = backup_list(&v);
+    for (int i = 0; i < n2; i++) free(v[i]);
+    free(v);
+    CHECK(n2 == n1, "flyttet vindue giver ikke en ny backup");
+    int keep = g_set.confirmOverwrite;
+    for (int i = 0; i < 12; i++) backup_take(1, NULL, 0);
+    int n3 = backup_list(&v);
+    for (int i = 0; i < n3; i++) free(v[i]);
+    free(v);
+    CHECK(n3 == 10, "kun de 10 nyeste backupper gemmes (%d)", n3);
+    g_set.confirmOverwrite = !keep;
+    settings_save();
+    char err[400];
+    g_skipSaveOnExit = 0;
+    n3 = backup_list(&v);
+    int r = backup_restore(v[n3 - 1], err, sizeof err);
+    for (int i = 0; i < n3; i++) free(v[i]);
+    free(v);
+    settings_load();
+    CHECK(r == 0 && g_skipSaveOnExit, "backup gendannet, og programmet gemmer ikke de gamle værdier oven i (%s)", err);
+    CHECK(backup_restore(L"..\\..\\windows", err, sizeof err) < 0, "ugyldigt backupnavn afvises (%s)", err);
+    backup_clear();
+    n3 = backup_list(&v);
+    for (int i = 0; i < n3; i++) free(v[i]);
+    free(v);
+    CHECK(n3 == 0, "alle backupper kan overskrives og slettes (fx når gemte koder slettes)");
+    /* --- revisionslog: må ikke gå ned, selv uden registrering --- */
+    g_set.eventLog = 1;
+    applogx(LC_SECURITY, LOG_WARN, "Testhændelse til Windows' hændelseslog");
+    g_set.eventLog = 0;
+    CHECK(1, "revisionslog skrevet uden fejl");
+    CHECK(glossary_count() >= 25 && glossary_text(0)[0] && !glossary_term(9999)[0], "ordbogen har %d ord", glossary_count());
+    SetEnvironmentVariableW(L"ONESFTP_NOPOLICY", NULL);
+    rm_tree(H);
+    applog("TEST RESULTAT: %s", t_ok ? "OK" : "FEJL");
+    return t_ok ? 0 : 1;
+}
+
 static int run_portabletest(const wchar_t *logpath)
 {
     g_testmode = 1;
@@ -3808,6 +4174,28 @@ static int run_portabletest(const wchar_t *logpath)
     site_load(L"Webhotel", &t);
     GetPrivateProfileStringW(L"Webhotel", L"Pass", L"", raw, 2048, p);
     CHECK(raw[0] == L'*' && !wcscmp(t.pass, PW), "uden master-adgangskode: tilbage på DPAPI");
+    /* egen datamappe (fx et netværksdrev) og tilbage igen */
+    {
+        wchar_t cd[MAX_PATH], now[MAX_PATH];
+        _snwprintf(cd, MAX_PATH, L"%s\\hjemmedrev\\OneSFTP", H);
+        CHECK(data_move(2, cd, err, sizeof err) == 0, "data flyttet til en mappe, brugeren vælger %s", err);
+        app_dir(now, MAX_PATH);
+        CHECK(!_wcsicmp(now, cd) && data_mode() == 2, "programmet bruger den valgte mappe (%ls)", now);
+        _snwprintf(p, MAX_PATH, L"%s\\sites.ini", ad);
+        CHECK(GetFileAttributesW(p) == INVALID_FILE_ATTRIBUTES, "de gamle filer i AppData er slettet");
+        site_load(L"Webhotel", &t);
+        CHECK(!wcscmp(t.pass, PW), "forbindelse og kode virker i den valgte mappe");
+        CHECK(data_move(2, cd, err, sizeof err) < 0, "samme mappe igen afvises (%s)", err);
+        CHECK(data_move(0, NULL, err, sizeof err) == 0, "tilbage til AppData %s", err);
+        wchar_t cur[MAX_PATH];
+        custom_dir_get(cur, MAX_PATH);
+        app_dir(now, MAX_PATH);
+        CHECK(!cur[0] && !_wcsicmp(now, ad) && data_mode() == 0, "pegepinden er fjernet, og AppData bruges igen");
+        _snwprintf(p, MAX_PATH, L"%s\\sites.ini", cd);
+        CHECK(GetFileAttributesW(p) == INVALID_FILE_ATTRIBUTES, "filerne i den valgte mappe er slettet");
+        site_load(L"Webhotel", &t);
+        CHECK(!wcscmp(t.pass, PW), "koden er intakt efter turen");
+    }
     /* skrivebeskyttet mappe ved siden af programmet: intet må ske */
     wchar_t ro[MAX_PATH];
     _snwprintf(ro, MAX_PATH, L"%s\\ro", H);
@@ -4301,7 +4689,22 @@ int WINAPI wWinMain(HINSTANCE hi, HINSTANCE prev, PWSTR cmdline, int show)
     if (argc >= 3 && !_wcsicmp(argv[1], L"/importtest")) return run_importtest(argv[2]);
     if (argc >= 3 && !_wcsicmp(argv[1], L"/langtest")) return run_langtest(argv[2]);
     if (argc >= 3 && !_wcsicmp(argv[1], L"/portabletest")) return run_portabletest(argv[2]);
+    if (argc >= 3 && !_wcsicmp(argv[1], L"/enterprisetest")) return run_enterprisetest(argv[2]);
     lang_init();                                       /* selvtestene kører på dansk; programmet på det valgte sprog */
+    for (int i = 1; i < argc; i++)                     /* administrator: registrér OneSFTP i Windows' hændelseslog */
+        if (!_wcsicmp(argv[i], L"/registrer-haendelseslog") || !_wcsicmp(argv[i], L"/register-eventlog") ||
+            !_wcsicmp(argv[i], L"/afregistrer-haendelseslog") || !_wcsicmp(argv[i], L"/unregister-eventlog")) {
+            int off = !_wcsnicmp(argv[i], L"/afreg", 6) || !_wcsnicmp(argv[i], L"/unreg", 6);
+            int r = evlog_register(!off);
+            int quiet = i + 1 < argc && (!_wcsicmp(argv[i + 1], L"/stille") || !_wcsicmp(argv[i + 1], L"/quiet"));
+            if (!quiet)
+                MessageBoxW(NULL, TR(r ? L"Det lykkedes ikke. Kør kommandoen som administrator."
+                                       : off ? L"OneSFTP er fjernet fra Windows' hændelseslog."
+                                             : L"OneSFTP er registreret i Windows' hændelseslog. Hændelser vises under Windows-logfiler → Program med kilden \"OneSFTP\"."),
+                            L"OneSFTP", MB_OK | (r ? MB_ICONERROR : MB_ICONINFORMATION));
+            LocalFree(argv);
+            return r ? 1 : 0;
+        }
     for (int i = 1; i < argc; i++)                     /* nødudgang: start uden den valgfri hærdning */
         if (!_wcsicmp(argv[i], L"/uden-haerdning") || !_wcsicmp(argv[i], L"/uden-hærdning") ||
             !_wcsicmp(argv[i], L"/no-hardening") || !_wcsicmp(argv[i], L"/ohne-haertung"))
@@ -4316,6 +4719,7 @@ int WINAPI wWinMain(HINSTANCE hi, HINSTANCE prev, PWSTR cmdline, int show)
         if (r == 2) { settings_load(); theme_init(g_set.theme); lang_init(); }   /* nulstillet: start som ny */
     }
     log_disk(g_set.logToDisk && vault_level() != VL_FULL);
+    defaults_sites();                                  /* fælles standarder: nye forbindelser til Site Manager */
     {
         RTL_OSVERSIONINFOW vi = {sizeof vi};
         LONG (WINAPI *rgv)(RTL_OSVERSIONINFOW *) = (LONG (WINAPI *)(RTL_OSVERSIONINFOW *))(void *)GetProcAddress(GetModuleHandleW(L"ntdll.dll"), "RtlGetVersion");
@@ -4330,6 +4734,19 @@ int WINAPI wWinMain(HINSTANCE hi, HINSTANCE prev, PWSTR cmdline, int show)
         applogx(LC_PROGRAM, LOG_INFO, "Datamappe: %ls%s – log på disken: %s", ad, portable_active() ? " (bærbar tilstand)" : "",
                 log_disk_on() ? "ja (onesftp.log)" : vault_level() == VL_FULL ? "nej (hele programmet er krypteret)" : "nej (slået fra)");
         applogx(LC_SECURITY, LOG_INFO, "Master-adgangskode: %s", vault_level() == VL_FULL ? "hele programmet" : vault_level() ? "gemte koder" : "fra");
+        {
+            wchar_t ds[400];
+            defaults_status(ds, 400);
+            static const char *const DM[] = {"AppData", "bærbar", "egen mappe", "fastsat af organisationen"};
+            applogx(LC_SETTINGS, LOG_INFO, "Datamappens type: %s – central styring: %d låst – fælles standarder: %ls – "
+                    "revisionslog til Windows: %s%s – automatisk backup: %s", DM[data_mode() & 3], policy_count(), ds,
+                    g_set.eventLog ? "til" : "fra", g_set.eventLog && !evlog_registered() ? " (ikke registreret – teksterne vises med en note)" : "",
+                    g_set.autoBackup ? "til" : "fra");
+            applogx(LC_SECURITY, LOG_INFO, "TLS: %s – tilbagekaldelse: %s – ukrypterede forbindelser: %s – programfiler: %s",
+                    g_set.tls13Only ? "kun 1.3" : g_set.allowTls13 ? "1.2 og 1.3" : "kun 1.2",
+                    g_set.strictRevocation ? "streng" : "blød (som browsere)", g_set.blockPlain ? "blokeret" : "tilladt",
+                    g_set.exeDownload == 2 ? "blokeret" : g_set.exeDownload ? "advar" : "tilladt");
+        }
         applogx(LC_SECURITY, (g_hardExt && g_hardFont) ? LOG_INFO : LOG_WARN,
                 "Hærdning: DLL kun fra System32, ingen netværks-DLL'er, heap-stop %s, ingen indsprøjtning via udvidelsespunkter %s, "
                 "kun Windows-skrifttyper %s, kun Microsoft-DLL'er %s",

@@ -15,7 +15,7 @@
 #include "ui.h"
 #include <stddef.h>
 
-enum { XP_SET = 1, XP_SITES = 2, XP_HOSTS = 4, XP_PASS = 8 };
+enum { XP_SET = 1, XP_SITES = 2, XP_HOSTS = 4, XP_PASS = 8, XP_DEFAULTS = 16 };
 #define XP_MAXFILE   (2 * 1024 * 1024)
 #define XP_MAXSEC    2000
 #define XP_MAXKEYS   300
@@ -579,6 +579,21 @@ static int imp_apply(ImpInfo *ii, int parts, const BYTE *key, wchar_t *sum, int 
             int proto = pr ? proto_from_scheme(pr) : -1;
             if (!host || !host[0] || proto < 0 || wcslen(host) > 255) { nbad++; free(secs[i]); continue; }
             int exists = site_load(name, s) == 0;
+            wchar_t seenkey[24] = L"";
+            if (parts & XP_DEFAULTS) {                  /* fælles standarder: kun nye, og kun én gang pr. navn */
+                unsigned char hh[32];
+                char hx[65];
+                sha256(name, wcslen(name) * sizeof(wchar_t), hh);
+                hexstr(hh, 8, hx);
+                u2wb(hx, seenkey, 24);
+                wchar_t real[MAX_PATH];
+                settings_path(real);
+                if (exists || GetPrivateProfileIntW(L"DefaultSites", seenkey, 0, real)) {
+                    SecureZeroMemory(s, sizeof *s);
+                    free(secs[i]);
+                    continue;
+                }
+            }
             if (!exists) { site_defaults(s); wcpy(s->name, name, 128); s->savepass = 0; }
 #define GV(k) (ini_get(ii->ini, sec, k) ? ini_get(ii->ini, sec, k) : L"")
             s->proto = proto;
@@ -616,8 +631,15 @@ static int imp_apply(ImpInfo *ii, int parts, const BYTE *key, wchar_t *sum, int 
                 SecureZeroMemory(plain, sizeof plain);
             } else if (!exists) s->savepass = 0;
 #undef GV
-            if (site_save(s) == 0) { if (exists) nupd++; else nnew++; changed = 1; }
-            else nbad++;
+            if (site_save(s) == 0) {
+                if (exists) nupd++; else nnew++;
+                changed = 1;
+                if (seenkey[0]) {
+                    wchar_t real[MAX_PATH];
+                    settings_path(real);
+                    WritePrivateProfileStringW(L"DefaultSites", seenkey, L"1", real);
+                }
+            } else nbad++;
             SecureZeroMemory(s, sizeof *s);
             free(secs[i]);
         }
@@ -695,6 +717,24 @@ int cfg_import_file(const wchar_t *path, int parts, const wchar_t *pw, wchar_t *
     if ((parts & XP_PASS) && (!pw || imp_key(ii, pw, key))) wcpy(sum, L"Forkert kode til filen.", cap);
     else r = imp_apply(ii, parts, (parts & XP_PASS) ? key : NULL, sum, cap) ? 0 : 1;
     SecureZeroMemory(key, sizeof key);
+    imp_close(ii);
+    free(ii);
+    return r;
+}
+
+/* fælles standarder: nye forbindelser fra standardfilen (aldrig adgangskoder, aldrig overskriv). Antal nye, -1 = fejl */
+int cfg_import_defaults(const wchar_t *path, wchar_t *sum, int cap)
+{
+    ImpInfo *ii = calloc(1, sizeof *ii);
+    if (!ii) return -1;
+    int r = -1;
+    if (!imp_open(path, ii, sum, cap)) {
+        if (ii->nSites) {
+            imp_apply(ii, XP_SITES | XP_DEFAULTS, NULL, sum, cap);
+            const wchar_t *p = wcsstr(sum, L": ");
+            r = p ? _wtoi(p + 2) : 0;
+        } else r = 0;
+    }
     imp_close(ii);
     free(ii);
     return r;

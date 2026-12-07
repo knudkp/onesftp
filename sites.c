@@ -6,6 +6,7 @@
 #include "onesftp.h"
 #include <wctype.h>
 #include <wincrypt.h>
+#include <shlobj.h>
 
 const wchar_t *g_protoNames[P_COUNT] = {
     L"SFTP", L"SCP", L"FTP (ukrypteret)", L"FTP med TLS (eksplicit, FTPES)",
@@ -119,6 +120,70 @@ void app_dir_override(const wchar_t *dir)
     g_portable = -1;
 }
 
+/* datamappe fastsat af organisationen (gruppepolitik/Intune). Første gang: kopiér data fra AppData, hvis mappen er tom */
+static int policy_dir(wchar_t *out, int cap)
+{
+    static int state;                            /* 0 ikke undersøgt, 1 ingen, 2 i brug */
+    static wchar_t dir[MAX_PATH];
+    if (!state) {
+        state = 1;
+        wchar_t d[MAX_PATH];
+        if (policy_string(L"DataDir", d, MAX_PATH) && wcslen(d) > 3) {
+            SHCreateDirectoryExW(NULL, d, NULL);
+            DWORD a = GetFileAttributesW(d);
+            if (a != INVALID_FILE_ATTRIBUTES && (a & FILE_ATTRIBUTE_DIRECTORY)) {
+                wcpy(dir, d, MAX_PATH);
+                state = 2;
+                wchar_t s1[MAX_PATH], s2[MAX_PATH], ad[MAX_PATH];
+                _snwprintf(s1, MAX_PATH, L"%s\\settings.ini", dir);
+                _snwprintf(s2, MAX_PATH, L"%s\\sites.ini", dir);
+                appdata_dir(ad, MAX_PATH);
+                if (GetFileAttributesW(s1) == INVALID_FILE_ATTRIBUTES && GetFileAttributesW(s2) == INVALID_FILE_ATTRIBUTES &&
+                    _wcsicmp(ad, dir)) {
+                    wchar_t pat[MAX_PATH], a1[MAX_PATH], b1[MAX_PATH];
+                    _snwprintf(pat, MAX_PATH, L"%s\\*", ad);
+                    WIN32_FIND_DATAW fd;
+                    HANDLE f = FindFirstFileW(pat, &fd);
+                    if (f != INVALID_HANDLE_VALUE) {
+                        do {
+                            if (fd.dwFileAttributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT)) continue;
+                            _snwprintf(a1, MAX_PATH, L"%s\\%s", ad, fd.cFileName);
+                            _snwprintf(b1, MAX_PATH, L"%s\\%s", dir, fd.cFileName);
+                            CopyFileW(a1, b1, TRUE);
+                        } while (FindNextFileW(f, &fd));
+                        FindClose(f);
+                    }
+                }
+            }
+        }
+    }
+    if (state != 2) return 0;
+    wcpy(out, dir, cap);
+    return 1;
+}
+
+/* egen datamappe valgt af brugeren (Indstillinger → System → Datamappe) */
+static int user_dir(wchar_t *out, int cap)
+{
+    wchar_t d[MAX_PATH];
+    custom_dir_get(d, MAX_PATH);
+    if (!d[0]) return 0;
+    DWORD a = GetFileAttributesW(d);
+    if (a == INVALID_FILE_ATTRIBUTES || !(a & FILE_ATTRIBUTE_DIRECTORY)) return 0;   /* fx netværksdrev ikke forbundet */
+    wcpy(out, d, cap);
+    return 1;
+}
+
+int data_mode(void)
+{
+    wchar_t p[MAX_PATH];
+    if (GetEnvironmentVariableW(L"ONESFTP_HOME", p, MAX_PATH) && p[0]) return 3;
+    if (policy_dir(p, MAX_PATH)) return 3;
+    if (portable_active()) return 1;
+    if (user_dir(p, MAX_PATH)) return 2;
+    return 0;
+}
+
 void app_dir(wchar_t *out, int cap)
 {
     wchar_t p[MAX_PATH];
@@ -128,7 +193,9 @@ void app_dir(wchar_t *out, int cap)
         CreateDirectoryW(out, NULL);
         return;
     }
+    if (policy_dir(out, cap)) return;
     if (portable_active()) { portable_dir(out, cap); return; }
+    if (user_dir(out, cap)) return;
     appdata_dir(out, cap);
     CreateDirectoryW(out, NULL);
 }
@@ -257,7 +324,9 @@ int sites_ini_save(Ini *ini)
 {
     wchar_t p[MAX_PATH];
     sites_path(p);
-    return ini_save(ini, p, vault_full());
+    int r = ini_save(ini, p, vault_full());
+    if (!r) backup_after_change();
+    return r;
 }
 
 /* Dekryptér alle gemte koder (med nuværende nøgle) – til om-kryptering */
@@ -342,6 +411,10 @@ int sites_forget_passwords(void)
     int r = sites_ini_save(ini);
     ini_free(ini);
     applog("Alle gemte adgangskoder er slettet (%d forbindelser)", cnt);
+    if (!r) {                                        /* ældre backupper indeholder stadig koderne */
+        backup_clear();
+        backup_take(1, NULL, 0);
+    }
     return r;
 }
 
@@ -522,11 +595,39 @@ int site_from_url(const wchar_t *url, Site *s)
 }
 
 /* ---------------- Indstillinger ---------------- */
+/* værdi fra brugerens settings.ini – mangler den, bruges de fælles standarder (hvis de må), ellers def */
+static int key_present(const wchar_t *sec, const wchar_t *key, const wchar_t *ini)
+{
+    wchar_t b[4];
+    GetPrivateProfileStringW(sec, key, L"\x01", b, 4, ini);
+    return !(b[0] == 1 && b[1] == 0);
+}
+
+static int gpi(const wchar_t *sec, const wchar_t *key, int def, const wchar_t *ini)
+{
+    if (key_present(sec, key, ini)) return (int)GetPrivateProfileIntW(sec, key, def, ini);
+    int v;
+    if (defaults_int(sec, key, def, &v)) return v;
+    return def;
+}
+
+static DWORD gps(const wchar_t *sec, const wchar_t *key, const wchar_t *def, wchar_t *out, DWORD cap, const wchar_t *ini)
+{
+    if (key_present(sec, key, ini)) return GetPrivateProfileStringW(sec, key, def, out, cap, ini);
+    if (defaults_str(sec, key, out, (int)cap)) return (DWORD)wcslen(out);
+    wcpy(out, def, cap);
+    return (DWORD)wcslen(out);
+}
+
 void settings_load(void)
 {
     wchar_t ini[MAX_PATH];
     ini_path(L"settings.ini", ini, MAX_PATH);
     const wchar_t *S = L"Settings";
+    /* fælles standarder: stien kan komme fra politik (låst) eller fra brugerens indstillinger */
+    if (!policy_string(L"DefaultsFile", g_set.defaultsFile, MAX_PATH))
+        GetPrivateProfileStringW(L"System", L"DefaultsFile", L"", g_set.defaultsFile, MAX_PATH, ini);
+    defaults_load();
     /* standard-editor: VS Code hvis den er installeret, ellers Notesblok */
     wchar_t defed[MAX_PATH] = L"notepad.exe", la[MAX_PATH];
     if (GetEnvironmentVariableW(L"LOCALAPPDATA", la, MAX_PATH)) {
@@ -534,28 +635,28 @@ void settings_load(void)
         _snwprintf(code, MAX_PATH, L"%s\\Programs\\Microsoft VS Code\\Code.exe", la);
         if (GetFileAttributesW(code) != INVALID_FILE_ATTRIBUTES) wcpy(defed, code, MAX_PATH);
     }
-    GetPrivateProfileStringW(S, L"Editor", defed, g_set.editor, MAX_PATH, ini);
-    g_set.confirmDelete = GetPrivateProfileIntW(S, L"ConfirmDelete", 1, ini);
-    g_set.confirmOverwrite = GetPrivateProfileIntW(S, L"ConfirmOverwrite", 1, ini);
-    g_set.showHidden = GetPrivateProfileIntW(S, L"ShowHidden", 1, ini);
-    g_set.keepTime = GetPrivateProfileIntW(S, L"KeepTime", 1, ini);
-    g_set.recycle = GetPrivateProfileIntW(S, L"Recycle", 1, ini);
-    g_set.sortCol[0] = GetPrivateProfileIntW(S, L"SortL", 0, ini);
-    g_set.sortCol[1] = GetPrivateProfileIntW(S, L"SortR", 0, ini);
-    g_set.sortDesc[0] = GetPrivateProfileIntW(S, L"SortDescL", 0, ini);
-    g_set.sortDesc[1] = GetPrivateProfileIntW(S, L"SortDescR", 0, ini);
-    GetPrivateProfileStringW(S, L"LastLeft", L"", g_set.lastLocal[0], MAX_PATH, ini);
-    GetPrivateProfileStringW(S, L"LastRight", L"", g_set.lastLocal[1], MAX_PATH, ini);
-    g_set.winX = GetPrivateProfileIntW(S, L"WinX", CW_USEDEFAULT, ini);
-    g_set.winY = GetPrivateProfileIntW(S, L"WinY", CW_USEDEFAULT, ini);
-    g_set.winW = GetPrivateProfileIntW(S, L"WinW", 0, ini);
-    g_set.winH = GetPrivateProfileIntW(S, L"WinH", 0, ini);
-    g_set.maximized = GetPrivateProfileIntW(S, L"Max", 0, ini);
-    g_set.theme = GetPrivateProfileIntW(S, L"Theme", 0, ini);
-    g_set.themeBase = GetPrivateProfileIntW(S, L"ThemeBase", 0, ini) == 1;
+    gps(S, L"Editor", defed, g_set.editor, MAX_PATH, ini);
+    g_set.confirmDelete = gpi(S, L"ConfirmDelete", 1, ini);
+    g_set.confirmOverwrite = gpi(S, L"ConfirmOverwrite", 1, ini);
+    g_set.showHidden = gpi(S, L"ShowHidden", 1, ini);
+    g_set.keepTime = gpi(S, L"KeepTime", 1, ini);
+    g_set.recycle = gpi(S, L"Recycle", 1, ini);
+    g_set.sortCol[0] = gpi(S, L"SortL", 0, ini);
+    g_set.sortCol[1] = gpi(S, L"SortR", 0, ini);
+    g_set.sortDesc[0] = gpi(S, L"SortDescL", 0, ini);
+    g_set.sortDesc[1] = gpi(S, L"SortDescR", 0, ini);
+    gps(S, L"LastLeft", L"", g_set.lastLocal[0], MAX_PATH, ini);
+    gps(S, L"LastRight", L"", g_set.lastLocal[1], MAX_PATH, ini);
+    g_set.winX = gpi(S, L"WinX", CW_USEDEFAULT, ini);
+    g_set.winY = gpi(S, L"WinY", CW_USEDEFAULT, ini);
+    g_set.winW = gpi(S, L"WinW", 0, ini);
+    g_set.winH = gpi(S, L"WinH", 0, ini);
+    g_set.maximized = gpi(S, L"Max", 0, ini);
+    g_set.theme = gpi(S, L"Theme", 0, ini);
+    g_set.themeBase = gpi(S, L"ThemeBase", 0, ini) == 1;
     {
         wchar_t uc[200], *q = uc;
-        GetPrivateProfileStringW(S, L"UserColors", L"", uc, 200, ini);
+        gps(S, L"UserColors", L"", uc, 200, ini);
         for (int i = 0; i < 16; i++) {                 /* "RRGGBB,-,RRGGBB,..." ; "-" = grundtemaets farve */
             g_set.userCol[i] = 0xFF000000u;
             if (!*q) continue;
@@ -575,20 +676,20 @@ void settings_load(void)
             q = *e ? e + 1 : e;
         }
     }
-    GetPrivateProfileStringW(S, L"Language", L"", g_set.language, 8, ini);
+    gps(S, L"Language", L"", g_set.language, 8, ini);
     if (wcscmp(g_set.language, L"da") && wcscmp(g_set.language, L"de") && wcscmp(g_set.language, L"en")) g_set.language[0] = 0;
-    g_set.rememberPos = GetPrivateProfileIntW(S, L"RememberPos", 1, ini);
+    g_set.rememberPos = gpi(S, L"RememberPos", 1, ini);
     for (int i = 0; i < 2; i++) {
         wchar_t k[24];
         _snwprintf(k, 24, L"StartMode%d", i);
-        g_set.startMode[i] = GetPrivateProfileIntW(S, k, 0, ini);
+        g_set.startMode[i] = gpi(S, k, 0, ini);
         _snwprintf(k, 24, L"StartDir%d", i);
-        GetPrivateProfileStringW(S, k, L"", g_set.startDir[i], MAX_PATH, ini);
+        gps(S, k, L"", g_set.startDir[i], MAX_PATH, ini);
         _snwprintf(k, 24, L"Cols%d", i);
-        g_set.colmask[i] = GetPrivateProfileIntW(S, k, 0x7F, ini);      /* alle kolonner */
+        g_set.colmask[i] = gpi(S, k, 0x7F, ini);      /* alle kolonner */
         _snwprintf(k, 24, L"ColOrder%d", i);
         wchar_t ord[64];
-        GetPrivateProfileStringW(S, k, L"0,1,2,3,4,5,6", ord, 64, ini);
+        gps(S, k, L"0,1,2,3,4,5,6", ord, 64, ini);
         int c = 0;
         for (wchar_t *p = ord; *p && c < 7; ) {
             g_set.colorder[i][c++] = _wtoi(p);
@@ -606,48 +707,58 @@ void settings_load(void)
         g_set.colmask[i] = (g_set.colmask[i] & 0x7F) | 1;  /* navnekolonnen kan ikke skjules */
     }
     const wchar_t *Z = L"Security";
-    g_set.strongCrypto = GetPrivateProfileIntW(Z, L"StrongCrypto", 1, ini);
-    g_set.allowTls13 = GetPrivateProfileIntW(Z, L"AllowTls13", 1, ini);
-    g_set.strictHost = GetPrivateProfileIntW(Z, L"StrictHost", 0, ini);
-    g_set.warnPlain = GetPrivateProfileIntW(Z, L"WarnPlain", 1, ini);
-    g_set.pasvControlIp = GetPrivateProfileIntW(Z, L"PasvControlIp", 1, ini);
-    g_set.motw = GetPrivateProfileIntW(Z, L"MarkOfTheWeb", 1, ini);
-    g_set.xferLog = GetPrivateProfileIntW(Z, L"TransferLog", 1, ini);
-    g_set.logToDisk = GetPrivateProfileIntW(Z, L"LogToDisk", 1, ini) != 0;
-    g_set.msDllsOnly = GetPrivateProfileIntW(Z, L"MicrosoftDllsOnly", 1, ini) != 0;
-    g_set.extraHardening = GetPrivateProfileIntW(Z, L"ExtraHardening", 1, ini) != 0;
-    g_set.idleMin = GetPrivateProfileIntW(Z, L"IdleMinutes", 60, ini);
-    g_set.captureProtect = GetPrivateProfileIntW(Z, L"CaptureProtect", 1, ini);
-    g_set.clipClear = GetPrivateProfileIntW(Z, L"ClipboardClear", 1, ini);
-    g_set.updateCheck = GetPrivateProfileIntW(Z, L"UpdateCheck", 1, ini);
-    g_set.lockOnWinLock = GetPrivateProfileIntW(Z, L"LockOnWinLock", 1, ini);
-    g_set.neverSavePass = GetPrivateProfileIntW(Z, L"NeverSavePass", 0, ini);
-    g_set.connPanel = GetPrivateProfileIntW(Z, L"ConnPanel", 0, ini);
+    g_set.strongCrypto = gpi(Z, L"StrongCrypto", 1, ini);
+    g_set.allowTls13 = gpi(Z, L"AllowTls13", 1, ini);
+    g_set.strictHost = gpi(Z, L"StrictHost", 0, ini);
+    g_set.warnPlain = gpi(Z, L"WarnPlain", 1, ini);
+    g_set.pasvControlIp = gpi(Z, L"PasvControlIp", 1, ini);
+    g_set.motw = gpi(Z, L"MarkOfTheWeb", 1, ini);
+    g_set.xferLog = gpi(Z, L"TransferLog", 1, ini);
+    g_set.logToDisk = gpi(Z, L"LogToDisk", 1, ini) != 0;
+    g_set.msDllsOnly = gpi(Z, L"MicrosoftDllsOnly", 1, ini) != 0;
+    g_set.extraHardening = gpi(Z, L"ExtraHardening", 1, ini) != 0;
+    g_set.idleMin = gpi(Z, L"IdleMinutes", 60, ini);
+    g_set.captureProtect = gpi(Z, L"CaptureProtect", 1, ini);
+    g_set.clipClear = gpi(Z, L"ClipboardClear", 1, ini);
+    g_set.updateCheck = gpi(Z, L"UpdateCheck", 1, ini);
+    g_set.lockOnWinLock = gpi(Z, L"LockOnWinLock", 1, ini);
+    g_set.neverSavePass = gpi(Z, L"NeverSavePass", 0, ini);
+    g_set.connPanel = gpi(Z, L"ConnPanel", 0, ini);
     if (g_set.connPanel < 0 || g_set.connPanel > 2) g_set.connPanel = 0;
-    g_set.connTimeout = GetPrivateProfileIntW(Z, L"ConnTimeout", 20, ini);
+    g_set.connTimeout = gpi(Z, L"ConnTimeout", 20, ini);
     if (g_set.connTimeout < 5 || g_set.connTimeout > 120) g_set.connTimeout = 20;
-    g_set.keepaliveSec = GetPrivateProfileIntW(Z, L"KeepaliveSec", 45, ini);
+    g_set.keepaliveSec = gpi(Z, L"KeepaliveSec", 45, ini);
     if (g_set.keepaliveSec < 0 || g_set.keepaliveSec > 3600) g_set.keepaliveSec = 45;
     if (g_set.keepaliveSec && g_set.keepaliveSec < 10) g_set.keepaliveSec = 10;
-    g_set.limitUpKB = GetPrivateProfileIntW(Z, L"LimitUpKB", 0, ini);
-    g_set.limitDownKB = GetPrivateProfileIntW(Z, L"LimitDownKB", 0, ini);
+    g_set.limitUpKB = gpi(Z, L"LimitUpKB", 0, ini);
+    g_set.limitDownKB = gpi(Z, L"LimitDownKB", 0, ini);
     if (g_set.limitUpKB < 0 || g_set.limitUpKB > 1000000) g_set.limitUpKB = 0;
     if (g_set.limitDownKB < 0 || g_set.limitDownKB > 1000000) g_set.limitDownKB = 0;
-    g_set.upPermMode = GetPrivateProfileIntW(Z, L"UploadPermMode", 0, ini);
+    g_set.upPermMode = gpi(Z, L"UploadPermMode", 0, ini);
     wchar_t pb[16];
-    GetPrivateProfileStringW(Z, L"UploadFilePerm", L"644", pb, 16, ini);
+    gps(Z, L"UploadFilePerm", L"644", pb, 16, ini);
     g_set.upFilePerm = (unsigned)wcstoul(pb, NULL, 8) & 07777;
-    GetPrivateProfileStringW(Z, L"UploadDirPerm", L"755", pb, 16, ini);
+    gps(Z, L"UploadDirPerm", L"755", pb, 16, ini);
     g_set.upDirPerm = (unsigned)wcstoul(pb, NULL, 8) & 07777;
     for (int p = 0; p < 2; p++)
         for (int i = 0; i < 7; i++) {
             wchar_t k[16];
             _snwprintf(k, 16, L"Col%d%d", p, i);
-            g_set.colw[p][i] = GetPrivateProfileIntW(S, k, 0, ini);
+            g_set.colw[p][i] = gpi(S, k, 0, ini);
             if (g_set.colw[p][i] < 0 || g_set.colw[p][i] > 5000) g_set.colw[p][i] = 0;
         }
     /* hold alle tal inden for gyldige grænser (settings.ini kan være importeret eller rettet i hånden) */
+    g_set.tls13Only = gpi(Z, L"Tls13Only", 0, ini) != 0;
+    g_set.strictRevocation = gpi(Z, L"StrictRevocation", 0, ini) != 0;
+    g_set.blockPlain = gpi(Z, L"BlockPlain", 0, ini) != 0;
+    g_set.exeDownload = gpi(Z, L"ExeDownload", 1, ini);
+    g_set.clearHistory = gpi(Z, L"ClearHistory", 0, ini) != 0;
+    g_set.eventLog = gpi(Z, L"EventLog", 0, ini) != 0;
+    g_set.autoBackup = gpi(S, L"AutoBackup", 1, ini) != 0;
+    g_set.dateFormat = gpi(S, L"DateFormat", 0, ini);
 #define CLAMP(v, lo, hi, def) do { if ((v) < (lo) || (v) > (hi)) (v) = (def); } while (0)
+    CLAMP(g_set.exeDownload, 0, 2, 1);
+    CLAMP(g_set.dateFormat, 0, 2, 0);
     CLAMP(g_set.theme, 0, 3, 0);
     CLAMP(g_set.upPermMode, 0, 2, 0);
     CLAMP(g_set.idleMin, 0, 1440, 60);
@@ -657,6 +768,9 @@ void settings_load(void)
         g_set.sortDesc[i] = g_set.sortDesc[i] != 0;
     }
 #undef CLAMP
+    policy_apply();                                /* gruppepolitik/Intune vinder altid */
+    if (g_set.tls13Only) g_set.allowTls13 = 1;
+    tls_set_policy(g_set.tls13Only, g_set.strictRevocation);
 }
 
 static void wint(const wchar_t *k, int v, const wchar_t *ini)
@@ -671,6 +785,7 @@ void settings_save(void)
     wchar_t ini[MAX_PATH];
     ini_path(L"settings.ini", ini, MAX_PATH);
     settings_write(ini, 0);
+    backup_after_change();
 }
 
 /* skriv indstillingerne til en ini-fil. portable=1: uden det, der kun giver mening på
@@ -754,7 +869,17 @@ void settings_write(const wchar_t *ini, int portable)
     WZ(L"LimitUpKB", g_set.limitUpKB);
     WZ(L"LimitDownKB", g_set.limitDownKB);
     WZ(L"UploadPermMode", g_set.upPermMode);
+    WZ(L"Tls13Only", g_set.tls13Only);
+    WZ(L"StrictRevocation", g_set.strictRevocation);
+    WZ(L"BlockPlain", g_set.blockPlain);
+    WZ(L"ExeDownload", g_set.exeDownload);
+    WZ(L"ClearHistory", g_set.clearHistory);
+    WZ(L"EventLog", g_set.eventLog);
 #undef WZ
+    wint(L"AutoBackup", g_set.autoBackup, ini);
+    wint(L"DateFormat", g_set.dateFormat, ini);
+    if (!portable && !policy_locked(L"DefaultsFile"))
+        WritePrivateProfileStringW(L"System", L"DefaultsFile", g_set.defaultsFile[0] ? g_set.defaultsFile : NULL, ini);
     wchar_t pb[16];
     _snwprintf(pb, 16, L"%o", g_set.upFilePerm);
     WritePrivateProfileStringW(Z, L"UploadFilePerm", pb, ini);

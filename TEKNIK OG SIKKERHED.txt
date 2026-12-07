@@ -1,4 +1,4 @@
-OneSFTP 1.7.2 – teknik og sikkerhed
+OneSFTP 1.7.3 – teknik og sikkerhed
 ===================================
 Til dig, der vil vide præcis, hvad programmet kan, hvad det gør, og
 hvordan det beskytter dig. Den samme tekst ligger i programmet under
@@ -19,6 +19,7 @@ Indhold
  12. Hvor data ligger
  13. Kvalitetssikring
  14. Kendte begrænsninger
+ 15. Firmaer: central styring, revision og standarder
 
 
 1. KORT FORTALT
@@ -47,7 +48,7 @@ Indhold
   tema, gemt i settings.ini). Alle tekster er Unicode (UTF-16 i Windows,
   UTF-8 i filer).
 - Brugerfladens sprog: dansk, tysk og engelsk – skiftes med det samme
-  i menuen Sprog. Kildeteksterne er danske; oversættelserne ligger i
+  under Indstillinger → Sprog. Kildeteksterne er danske; oversættelserne ligger i
   kilde\sprog (de.txt, en.txt og hjælpeteksterne) og bygges ind i
   exe-filen. Teksten oversættes, når den vises, så loggen altid skrives
   på dansk. En oversættelse skal
@@ -440,6 +441,21 @@ krypteret (de starter med ONESFTP-ENC1), og onesftp.log findes ikke.
 Midlertidige kopier fra F3/F4 ligger i %TEMP% og slettes, når OneSFTP
 lukkes.
 
+Datamappen kan også være en mappe, du selv vælger (Indstillinger → System
+→ Datamappe), fx et netværksdrev – stien gemmes i HKCU\Software\OneSFTP
+(DataDir) – eller en mappe fastsat af din organisation (politikken
+DataDir). Flytning læser alt med den nuværende beskyttelse, skriver det med
+den nye og overskriver og sletter derefter de gamle filer. Genveje
+(junctions/symbolske links) godtages ikke som datamappe.
+
+Backup: i undermappen backup ligger op til 10 kopier (navngivet med dato og
+tid) af settings.ini, sites.ini og known_hosts.txt – logfiler kommer ikke
+med. En ny backup tages kun, når indholdet faktisk er ændret (vinduets
+placering, sidste mapper, sortering og kolonnebredder tæller ikke).
+Koderne i en backup er krypteret præcis som i originalen. Gendannelse tager
+først en backup af de nuværende data, så den kan fortrydes, og OneSFTP
+genstarter uden at gemme de gamle værdier oven i.
+
 
 13. KVALITETSSIKRING
 --------------------
@@ -531,3 +547,57 @@ Bygning
   i kilde\sprog\de.txt og en.txt.
 - Dialoger, der allerede er åbne, når du skifter sprog, skifter først,
   næste gang de åbnes.
+
+
+15. FIRMAER: CENTRAL STYRING, REVISION OG STANDARDER
+----------------------------------------------------
+Central styring (gruppepolitik/Intune): OneSFTP læser værdier fra
+HKLM\Software\Policies\OneSFTP og derefter HKCU\Software\Policies\OneSFTP
+– nøgler, som kun administratorer, gruppepolitik eller Intune kan skrive.
+En værdi dér vinder over alt andet og låser feltet (gråt, "Låst af din
+organisation") i Indstillinger, i menuerne (sprog, tema, skjulte filer,
+bærbar tilstand) og ved import. Tal holdes inden for de gyldige grænser.
+ADMX/ADML-skabeloner (dansk og engelsk) og en vejledning ligger i
+kilde\admx. 40 indstillinger kan styres.
+
+Fælles standarder: en standardfil (samme format som en eksport uden
+adgangskoder) på en netværksdeling. Rækkefølgen er OneSFTP's egen standard
+→ standardfilen → brugerens valg → politik. Fordi alle med skriveadgang til
+delingen kan ændre filen, stoler OneSFTP ikke på den: en
+sikkerhedsindstilling godtages kun, hvis den er mindst lige så stram som
+OneSFTP's egen standard (fx kan "Kun stærk kryptografi" ikke slås fra, og
+inaktivitetslåsen kan kun sættes ned – aldrig til 0). Filen kan ikke vælge
+editoren (et program, der skal køres), ikke gøre uploadede filer
+skrivbare for gruppe/alle, og den indeholder aldrig adgangskoder. Nye
+forbindelser lægges i Site Manager én gang pr. navn (en fingeraftryks-
+godkendelse kræves stadig ved første forbindelse). Filen kopieres til
+datamappen i en baggrundstråd; svarer netværket ikke inden 4 sekunder,
+bruges kopien fra sidst. Filen læses med samme begrænsede parser som
+importen (højst 2 MB, 2000 afsnit, 300 nøgler).
+
+Revisionslog: med EventLog=1 skrives logins, overførsler, filhandlinger,
+ændrede indstillinger og sikkerhedshændelser til Windows' hændelseslog
+(Program, kilde OneSFTP, hændelses-id 1000 + kategori, brugerens SID
+medfølger). Navigation logges ikke, og adgangskoder logges aldrig – teksten
+er den samme som i programmets log, hvor styretegn allerede er fjernet.
+/registrer-haendelseslog (administrator) registrerer kilden med en
+beskedtabel inde i OneSFTP.exe, så Hændelsesviser kan vise teksten.
+
+Andre nye sikkerhedsindstillinger:
+- Kun TLS 1.3: Schannel får TLS 1.2 slået fra, og WinHTTP (WebDAV, S3,
+  Azure, HTTP) får kun TLS 1.3. Kan Windows ikke, afvises forbindelsen
+  hellere end at falde tilbage.
+- Streng tilbagekaldelse: et certifikat, hvis status er ukendt eller kun
+  kan kontrolleres offline (CERT_TRUST_REVOCATION_STATUS_UNKNOWN /
+  IS_OFFLINE_REVOCATION), afvises på samme måde som et tilbagekaldt – og
+  kan ikke godkendes manuelt.
+- Bloker ukrypterede forbindelser: FTP uden TLS, WebDAV/HTTP over http,
+  S3/Azure over http og TFTP stoppes, før der forbindes.
+- Programfiler (.exe, .msi, .ps1, .bat, .js, .hta m.fl.): advarsel før
+  download (standard) eller blokering – også inde i undermapper.
+- Ryd historik: de sidst brugte mapper gemmes ikke ved lukning.
+
+Drevvælgeren viser lokale drev, USB/SD, CD/DVD, RAM-diske og netværksdrev
+– også gemte netværksdrev, der ikke er forbundet (læst fra Windows' egen
+liste uden at spørge netværket). Et sådant drev forbindes med Windows'
+WNetRestoreSingleConnection, som selv spørger om kode.

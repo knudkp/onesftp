@@ -388,7 +388,7 @@ static void browse_folder(HWND h, int id)
     BROWSEINFOW bi;
     memset(&bi, 0, sizeof bi);
     bi.hwndOwner = h;
-    bi.lpszTitle = TR(L"Vælg lokal startmappe");
+    bi.lpszTitle = TR(id == IDC_S_DDDIR ? L"Vælg mappe til dine OneSFTP-data" : L"Vælg lokal startmappe");
     bi.ulFlags = BIF_RETURNONLYFSDIRS | BIF_NEWDIALOGSTYLE;
     PIDLIST_ABSOLUTE pid = SHBrowseForFolderW(&bi);
     if (pid) {
@@ -820,18 +820,65 @@ int lock_screen(HWND owner)
 
 /* ================= Indstillinger ================= */
 /* ================= Indstillinger: sider, rullebar rude og "?"-hjælp ================= */
-static const int PAGE_GEN[] = {IDC_S_GL1, IDC_S_EDITOR, IDC_S_BROWSE, IDC_S_CONFDEL, IDC_S_CONFOW, IDC_S_HIDDEN,
-                               IDC_S_KEEPTIME, IDC_S_RECYCLE, IDC_S_REMPOS, IDC_S_GL2, IDC_S_LMODE, IDC_S_LDIR, IDC_S_LBROWSE,
-                               IDC_S_GL3, IDC_S_RMODE, IDC_S_RDIR, IDC_S_RBROWSE, 0};
-static const int PAGE_SEC[] = {IDC_S_STRONG, IDC_S_TLS13, IDC_S_STRICT, IDC_S_WARNPLAIN, IDC_S_PASV, IDC_S_MOTW,
-                               IDC_S_CAPTURE, IDC_S_CLIP, IDC_S_UPDATE, IDC_S_LOCKWIN, IDC_S_NOSAVE, IDC_S_XLOG, IDC_S_OPENLOG, IDC_S_LOGDISK, IDC_S_MSDLL, IDC_S_EXTRAHARD,
-                               IDC_S_SL1, IDC_S_IDLE, IDC_S_SL2, IDC_S_SL3, IDC_S_PERMMODE, IDC_S_SL4, IDC_S_FPERM, IDC_S_SL5,
-                               IDC_S_DPERM, IDC_S_SL6, IDC_S_VLEVEL, IDC_S_MASTERSET, IDC_S_MASTERST, 0};
-static const int PAGE_CON[] = {IDC_S_FL1, IDC_S_CONNPANEL, IDC_S_FL2, IDC_S_TIMEOUT, IDC_S_FL3, IDC_S_FL4, IDC_S_KEEPALIVE,
-                               IDC_S_FL5, IDC_S_FL6, IDC_S_LIMUP, IDC_S_FL7, IDC_S_FL8, IDC_S_LIMDN, IDC_S_FL9, 0};
-static const int *const PAGES[3] = {PAGE_GEN, PAGE_SEC, PAGE_CON};
-static const int PAGEBTN[3] = {IDC_S_PGGEN, IDC_S_PGSEC, IDC_S_PGCON};
-static const wchar_t *const PAGENAME[3] = {L"Generelt", L"Sikkerhed", L"Forbindelse"};
+/* Hvert punkt i menutræet er én side. Gruppepunkterne (Generelt, Sikkerhed, Forbindelse, System) er oversigter;
+   underpunkterne viser kun deres egne felter. */
+static const int C_GEN[] = {IDC_S_OVTEXT, 0};
+static const int C_FILES[] = {IDC_S_GL1, IDC_S_EDITOR, IDC_S_BROWSE, IDC_S_CONFDEL, IDC_S_CONFOW, IDC_S_KEEPTIME, IDC_S_RECYCLE, IDC_S_REMPOS, 0};
+static const int C_START[] = {IDC_S_GL2, IDC_S_LMODE, IDC_S_LDIR, IDC_S_LBROWSE, IDC_S_GL3, IDC_S_RMODE, IDC_S_RDIR, IDC_S_RBROWSE, 0};
+static const int C_VIEW[] = {IDC_S_VL1, IDC_S_THEME, IDC_S_HIDDEN, IDC_S_VL2, 0};
+static const int C_LANG[] = {IDC_S_LL1, IDC_S_LANG, IDC_S_LL2, IDC_S_DATEFMT, IDC_S_LL3, 0};
+static const int C_SEC[] = {IDC_S_SECSCORE, IDC_S_SECLIST, IDC_S_SECREC, 0};
+static const int C_CRYPT[] = {IDC_S_STRONG, IDC_S_TLSL, IDC_S_TLSVER, IDC_S_REVOKE, IDC_S_STRICT, IDC_S_WARNPLAIN, IDC_S_BLOCKPLAIN, IDC_S_PASV, 0};
+static const int C_PASS[] = {IDC_S_SL6, IDC_S_VLEVEL, IDC_S_MASTERSET, IDC_S_MASTERST, IDC_S_NOSAVE, IDC_S_LOCKWIN, IDC_S_SL1,
+                             IDC_S_IDLE, IDC_S_SL2, IDC_S_CLIP, IDC_S_CAPTURE, 0};
+static const int C_PROT[] = {IDC_S_MOTW, IDC_S_EXEL, IDC_S_EXEDL, IDC_S_CLEARHIST, IDC_S_MSDLL, IDC_S_EXTRAHARD, 0};
+static const int C_PERM[] = {IDC_S_SL3, IDC_S_PERMMODE, IDC_S_SL4, IDC_S_FPERM, IDC_S_SL5, IDC_S_DPERM, 0};
+static const int C_LOG[] = {IDC_S_XLOG, IDC_S_OPENLOG, IDC_S_LOGDISK, IDC_S_EVLOG, IDC_S_EVREG, IDC_S_EVNOTE, 0};
+static const int C_CON[] = {IDC_S_OVTEXT, 0};
+static const int C_TIME[] = {IDC_S_FL1, IDC_S_CONNPANEL, IDC_S_FL2, IDC_S_TIMEOUT, IDC_S_FL3, IDC_S_FL4, IDC_S_KEEPALIVE, IDC_S_FL5, 0};
+static const int C_SPEED[] = {IDC_S_FL6, IDC_S_LIMUP, IDC_S_FL7, IDC_S_FL8, IDC_S_LIMDN, IDC_S_FL9, 0};
+static const int C_SYS[] = {IDC_S_OVTEXT, 0};
+static const int C_DATA[] = {IDC_S_DDL1, IDC_S_DDPATH, IDC_S_DDOPEN, IDC_S_DDL2, IDC_S_DDMODE, IDC_S_DDDIR, IDC_S_DDBROWSE, IDC_S_DDMOVE, IDC_S_DDNOTE, 0};
+static const int C_BACK[] = {IDC_S_BKAUTO, IDC_S_BKLIST, IDC_S_BKNOW, IDC_S_BKREST, IDC_S_BKOPEN, IDC_S_BKNOTE, 0};
+static const int C_UPD[] = {IDC_S_UPDATE, IDC_S_UPNOW, IDC_S_UPVER, 0};
+static const int C_ORG[] = {IDC_S_ORGSTAT, IDC_S_DEFL, IDC_S_DEFFILE, IDC_S_DEFBROWSE, IDC_S_DEFNOTE, IDC_S_DEFMAKE, 0};
+static const int C_DICT[] = {IDC_S_ORDLIST, IDC_S_ORDTEXT, 0};
+static const int C_DON[] = {IDC_S_DL1, IDC_S_DL2, IDC_S_DONATE, IDC_S_DL3, 0};
+
+enum { N_GEN, N_FILES, N_START, N_VIEW, N_LANG, N_SEC, N_CRYPT, N_PASS, N_PROT, N_PERM, N_LOG, N_CON, N_TIME, N_SPEED,
+       N_SYS, N_DATA, N_BACK, N_UPD, N_ORG, N_DICT, N_DON };
+typedef struct { int sub, siid; const wchar_t *name, *title, *desc; const int *ctl; } SetNode;
+static const SetNode NODES[] = {
+    {0, SIID_SETTINGS, L"Generelt", NULL, L"Grundindstillinger for, hvordan OneSFTP arbejder med dine filer. Vælg et punkt i menuen for at ændre det.", C_GEN},
+    {1, SIID_DOCNOASSOC, L"Filer og editor", NULL, L"Hvilket program F4 åbner filer i, og hvad OneSFTP spørger om, før noget slettes eller overskrives.", C_FILES},
+    {1, SIID_FOLDER, L"Startmapper", NULL, L"Den mappe, hvert panel viser, når OneSFTP starter.", C_START},
+    {1, SIID_DESKTOPPC, L"Visning", NULL, L"Tema og hvilke filer der vises i panelerne.", C_VIEW},
+    {1, SIID_WORLD, L"Sprog og format", NULL, L"Programmets sprog og hvordan datoer vises.", C_LANG},
+    {0, SIID_SHIELD, L"Sikkerhed", NULL, L"Overblik over din beskyttelse. Grønne punkter er som anbefalet – dobbeltklik på et punkt for at ændre det.", C_SEC},
+    {1, SIID_KEY, L"Kryptering og servere", NULL, L"Hvordan forbindelserne krypteres, og hvilke servere og certifikater der godtages.", C_CRYPT},
+    {1, SIID_LOCK, L"Adgangskoder og låsning", NULL, L"Beskyttelse af dine gemte adgangskoder, og hvornår OneSFTP låser sig selv.", C_PASS},
+    {1, SIID_SHIELD, L"Beskyttelse", NULL, L"Beskyttelse mod skadelige filer og fremmed kode i OneSFTP.", C_PROT},
+    {1, SIID_USERS, L"Rettigheder", NULL, L"Hvilke rettigheder filer og mapper får, når du uploader til en server.", C_PERM},
+    {1, SIID_STACK, L"Log og revision", NULL, L"Hvad OneSFTP logger, og om hændelser sendes videre til Windows' hændelseslog.", C_LOG},
+    {0, SIID_NETWORKCONNECT, L"Forbindelse", NULL, L"Hvor nye forbindelser åbnes, hvor længe der ventes, og hvor hurtigt der må overføres.", C_CON},
+    {1, SIID_SERVER, L"Tidsgrænser", NULL, L"Hvor nye forbindelser åbnes, og hvor længe der ventes på serveren.", C_TIME},
+    {1, SIID_NETWORKCONNECT, L"Hastighed", NULL, L"Begræns hastigheden, fx på en langsom eller delt forbindelse.", C_SPEED},
+    {0, SIID_DRIVEFIXED, L"System", NULL, L"Hvor dine data ligger, backup, opdateringer, central styring og ordbog.", C_SYS},
+    {1, SIID_FOLDER, L"Datamappe", NULL, L"Vælg, hvor OneSFTP gemmer indstillinger, forbindelser og godkendte servere.", C_DATA},
+    {1, SIID_STACK, L"Backup og gendannelse", NULL, L"Sikkerhedskopier af dine indstillinger og forbindelser – og gendannelse af en ældre udgave.", C_BACK},
+    {1, SIID_INFO, L"Opdateringer", NULL, L"OneSFTP kan selv finde ud af, om der er kommet en ny version.", C_UPD},
+    {1, SIID_USERS, L"Organisation", NULL, L"Central styring fra din IT-afdeling (gruppepolitik/Intune) og fælles standarder fra netværket.", C_ORG},
+    {1, SIID_HELP, L"Ordbog", NULL, L"Fagord forklaret på almindeligt dansk. Vælg et ord til venstre.", C_DICT},
+    {0, -1, L"Donation", L"Støt OneSFTP", L"", C_DON},
+};
+#define NNODE ((int)(sizeof NODES / sizeof NODES[0]))
+static const int C_COMMON[] = {IDC_S_PTITLE, IDC_S_PDESC, 0};
+
+static int node_has(int node, int ctl)
+{
+    for (const int *p = NODES[node].ctl; *p; p++) if (*p == ctl) return 1;
+    return 0;
+}
 
 /* hjælpetekst til hver indstilling ("?"-ikonet og tooltip på selve feltet) */
 typedef struct { int id, page; const wchar_t *txt; } SetHelp;
@@ -855,8 +902,29 @@ static const SetHelp HELP[] = {
                      L"den mappe du brugte sidst, eller altid en fast mappe."},
     {IDC_S_STRONG, 1, L"Afviser forældet og svag kryptering (SHA1, CBC og DSA). "
                       L"Bør altid være slået til. Slå kun fra midlertidigt, hvis en meget gammel server ikke vil forbinde."},
-    {IDC_S_TLS13, 1, L"Bruger den nyeste og sikreste TLS-version til FTPS, når serveren kan. "
-                     L"Slå kun fra, hvis en bestemt server har problemer med TLS 1.3."},
+    {IDC_S_TLSVER, 1, L"Hvilke TLS-versioner der bruges til FTPS, WebDAV, S3 og Azure. \"TLS 1.2 og 1.3\" passer til alle "
+                      L"moderne servere. \"Kun TLS 1.3\" er strengest, men gamle servere kan ikke forbinde. \"Kun TLS 1.2\" bruges kun, "
+                      L"hvis en bestemt server har problemer med TLS 1.3."},
+    {IDC_S_REVOKE, 1, L"Normalt godtages et certifikat, hvis udstederens tilbagekaldelsesliste ikke kan nås (som i browsere) – "
+                      L"et tilbagekaldt certifikat afvises altid. Med streng kontrol afvises forbindelsen også, når status ikke kan "
+                      L"tjekkes. Kan give problemer med interne servere og uden internet."},
+    {IDC_S_BLOCKPLAIN, 1, L"Forbindelser uden kryptering (FTP uden TLS, WebDAV/HTTP over http og TFTP) kan slet ikke oprettes. "
+                          L"Anbefales i firmaer: så kan ingen ved et uheld sende koder og filer i klartekst."},
+    {IDC_S_EXEDL, 1, L"Hvad der sker, når du henter programfiler (.exe, .msi, .ps1, .bat, .js osv.) fra en server: "
+                     L"\"Advar\" spørger først, \"Bloker\" springer dem over. Programfiler fra en server kan indeholde skadelig kode."},
+    {IDC_S_CLEARHIST, 1, L"Når OneSFTP lukkes, glemmes de mapper, du sidst brugte. Godt på en delt pc, så den næste ikke kan se, "
+                         L"hvor du har arbejdet."},
+    {IDC_S_EVLOG, 1, L"Logins, overførsler, sletninger og sikkerhedshændelser skrives også til Windows' hændelseslog (Program). "
+                     L"Så kan firmaets overvågning (SIEM, fx Microsoft Sentinel eller Splunk) samle dem op. Adgangskoder logges aldrig."},
+    {IDC_S_THEME, 0, L"Lyst, mørkt eller høj kontrast – eller dine egne farver (vælges i menuen Vis → Tema)."},
+    {IDC_S_LANG, 0, L"Sproget i menuer, vinduer og hjælp. \"Automatisk\" følger Windows (dansk, tysk – ellers engelsk). Loggen er altid på dansk."},
+    {IDC_S_DATEFMT, 0, L"Hvordan \"Ændret\"-tidspunkter vises i panelerne: dansk (07-12-2026), ISO (2026-12-07) eller som i Windows."},
+    {IDC_S_BKAUTO, 0, L"Hver gang du ændrer indstillinger eller forbindelser, gemmes en kopi. De 10 seneste beholdes, og du kan gendanne "
+                      L"en af dem nedenfor. Små ting som vinduets placering udløser ikke en ny backup."},
+    {IDC_S_DDMODE, 0, L"AppData: kun din Windows-bruger på denne pc (standard). Ved siden af programmet: bærbar tilstand, fx på et USB-stik. "
+                      L"En mappe, du vælger: fx dit hjemmedrev på netværket, så dine forbindelser følger dig."},
+    {IDC_S_DEFFILE, 0, L"En fil på netværket med firmaets standarder (lav den med knappen nedenfor). Standarderne bruges, hvor du ikke selv "
+                       L"har valgt noget, og nye forbindelser fra filen lægges i Site Manager. Filen kan aldrig slå sikkerhed fra."},
     {IDC_S_STRICT, 1, L"Forbinder kun til servere, du har godkendt før – nye servere afvises i stedet for at spørge. "
                       L"Brug det på pc'er, hvor andre også arbejder."},
     {IDC_S_WARNPLAIN, 1, L"Advarer, før du logger ind uden kryptering (FTP uden TLS eller http). "
@@ -1064,22 +1132,26 @@ static void settings_build(HWND h)
         RegisterClassW(&wc);
         reg = 1;
     }
-    RECT pr = {7, 26, 355, 272};
+    RECT pr = {139, 7, 479, 284};
     MapDialogRect(h, &pr);
     HWND pane = CreateWindowExW(WS_EX_CONTROLPARENT, L"OneSFTPPane", NULL, WS_CHILD | WS_VISIBLE | WS_VSCROLL | WS_CLIPCHILDREN,
                                 pr.left, pr.top, pr.right - pr.left, pr.bottom - pr.top, h, (HMENU)(INT_PTR)IDC_S_PANE, g_hInst, NULL);
-    SetWindowPos(pane, GetDlgItem(h, IDC_S_PGCON), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+    SetWindowPos(pane, GetDlgItem(h, IDC_S_TREE), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
     SetPropW(h, L"onesftp.pane", pane);
     if (g_th.dark && g_th.hc != 2) SetWindowTheme(pane, L"DarkMode_Explorer", NULL);   /* mørk rullebjælke */
     HFONT font = (HFONT)SendMessageW(h, WM_GETFONT, 0, 0);
     SendMessageW(pane, WM_SETFONT, (WPARAM)font, FALSE);
-    for (int pg = 0; pg < 3; pg++)
-        for (const int *p = PAGES[pg]; *p; p++) {
+    RECT org = {7, 26, 0, 0};                        /* felterne i .rc står, som om ruden lå her */
+    MapDialogRect(h, &org);
+    for (int pg = -1; pg < NNODE; pg++)
+        for (const int *p = pg < 0 ? C_COMMON : NODES[pg].ctl; *p; p++) {
+            if (pg > 0 && (*p == IDC_S_OVTEXT)) continue;        /* fælles for flere oversigter: flyttes kun én gang */
             HWND c = GetDlgItem(h, *p);
             if (!c) continue;
             RECT r;
             GetWindowRect(c, &r);
-            MapWindowPoints(NULL, pane, (POINT *)&r, 2);
+            MapWindowPoints(NULL, h, (POINT *)&r, 2);
+            OffsetRect(&r, -org.left, -org.top);
             SetParent(c, pane);
             SetWindowPos(c, HWND_BOTTOM, r.left, r.top, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE);
             wchar_t cls[16];
@@ -1142,19 +1214,413 @@ static void settings_build(HWND h)
     SetPropW(h, L"onesftp.tip", tt);
 }
 
+/* rødt hjerte til "Donation" – tegnes som tekst og får alfakanal ud fra den røde farve (blød kant) */
+static HICON heart_icon(int sz)
+{
+    BITMAPINFO bi;
+    memset(&bi, 0, sizeof bi);
+    bi.bmiHeader.biSize = sizeof bi.bmiHeader;
+    bi.bmiHeader.biWidth = sz;
+    bi.bmiHeader.biHeight = -sz;
+    bi.bmiHeader.biPlanes = 1;
+    bi.bmiHeader.biBitCount = 32;
+    void *bits = NULL;
+    HDC sc = GetDC(NULL);
+    HBITMAP col = CreateDIBSection(sc, &bi, DIB_RGB_COLORS, &bits, NULL, 0);
+    HDC dc = CreateCompatibleDC(sc);
+    ReleaseDC(NULL, sc);
+    HICON ic = NULL;
+    if (col && dc && bits) {
+        memset(bits, 0, (size_t)sz * (size_t)sz * 4);
+        HGDIOBJ ob = SelectObject(dc, col);
+        HFONT f = CreateFontW(-sz, 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, 0, 0, ANTIALIASED_QUALITY, 0, L"Segoe UI Symbol");
+        HGDIOBJ of = SelectObject(dc, f);
+        SetBkMode(dc, TRANSPARENT);
+        SetTextColor(dc, RGB(255, 255, 255));
+        RECT r = {0, 0, sz, sz};
+        DrawTextW(dc, L"\x2665", 1, &r, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
+        SelectObject(dc, of);
+        DeleteObject(f);
+        GdiFlush();
+        BYTE *px = bits;
+        for (int i = 0; i < sz * sz; i++) {          /* hvid tekst -> rød med alfa (præmultipliceret) */
+            BYTE a = px[i * 4 + 1];
+            px[i * 4] = (BYTE)(a * 0x3c / 255);
+            px[i * 4 + 1] = (BYTE)(a * 0x2b / 255);
+            px[i * 4 + 2] = (BYTE)(a * 0xe0 / 255);
+            px[i * 4 + 3] = a;
+        }
+        SelectObject(dc, ob);
+        HBITMAP mask = CreateBitmap(sz, sz, 1, 1, NULL);
+        ICONINFO ii = {TRUE, 0, 0, mask, col};
+        ic = CreateIconIndirect(&ii);
+        DeleteObject(mask);
+    }
+    if (dc) DeleteDC(dc);
+    if (col) DeleteObject(col);
+    return ic;
+}
+
+static HWND settings_tree(HWND h) { return GetDlgItem(h, IDC_S_TREE); }
+
+/* farvet tegn (✓ / !) som ikon til sikkerhedslisten – samme teknik som hjertet */
+static HICON glyph_icon(int sz, wchar_t ch, COLORREF col)
+{
+    BITMAPINFO bi;
+    memset(&bi, 0, sizeof bi);
+    bi.bmiHeader.biSize = sizeof bi.bmiHeader;
+    bi.bmiHeader.biWidth = sz;
+    bi.bmiHeader.biHeight = -sz;
+    bi.bmiHeader.biPlanes = 1;
+    bi.bmiHeader.biBitCount = 32;
+    void *bits = NULL;
+    HDC sc = GetDC(NULL);
+    HBITMAP bm = CreateDIBSection(sc, &bi, DIB_RGB_COLORS, &bits, NULL, 0);
+    HDC dc = CreateCompatibleDC(sc);
+    ReleaseDC(NULL, sc);
+    HICON ic = NULL;
+    if (bm && dc && bits) {
+        memset(bits, 0, (size_t)sz * (size_t)sz * 4);
+        HGDIOBJ ob = SelectObject(dc, bm);
+        HFONT f = CreateFontW(-sz, 0, 0, 0, FW_BOLD, 0, 0, 0, DEFAULT_CHARSET, 0, 0, ANTIALIASED_QUALITY, 0, L"Segoe UI Symbol");
+        HGDIOBJ of = SelectObject(dc, f);
+        SetBkMode(dc, TRANSPARENT);
+        SetTextColor(dc, RGB(255, 255, 255));
+        RECT r = {0, 0, sz, sz};
+        DrawTextW(dc, &ch, 1, &r, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
+        SelectObject(dc, of);
+        DeleteObject(f);
+        GdiFlush();
+        BYTE *px = bits;
+        for (int i = 0; i < sz * sz; i++) {
+            BYTE a = px[i * 4 + 1];
+            px[i * 4] = (BYTE)(a * GetBValue(col) / 255);
+            px[i * 4 + 1] = (BYTE)(a * GetGValue(col) / 255);
+            px[i * 4 + 2] = (BYTE)(a * GetRValue(col) / 255);
+            px[i * 4 + 3] = a;
+        }
+        SelectObject(dc, ob);
+        HBITMAP mask = CreateBitmap(sz, sz, 1, 1, NULL);
+        ICONINFO ii = {TRUE, 0, 0, mask, bm};
+        ic = CreateIconIndirect(&ii);
+        DeleteObject(mask);
+    }
+    if (dc) DeleteDC(dc);
+    if (bm) DeleteObject(bm);
+    return ic;
+}
+
+static void settings_tree_build(HWND h)
+{
+    HWND tv = settings_tree(h);
+    int isz = GetSystemMetrics(SM_CXSMICON);
+    HIMAGELIST il = ImageList_Create(isz, isz, ILC_COLOR32, NNODE, 0);
+    SetPropW(h, L"onesftp.il", il);
+    if (g_th.dark && g_th.hc != 2) SetWindowTheme(tv, L"DarkMode_Explorer", NULL);
+    else if (g_th.hc != 2) SetWindowTheme(tv, L"Explorer", NULL);      /* moderne udseende: ingen streger, blød markering */
+    if (TH_OWN()) {
+        TreeView_SetBkColor(tv, g_th.panelBg);
+        TreeView_SetTextColor(tv, g_th.panelFg);
+    }
+    TreeView_SetExtendedStyle(tv, TVS_EX_DOUBLEBUFFER | TVS_EX_FADEINOUTEXPANDOS, TVS_EX_DOUBLEBUFFER | TVS_EX_FADEINOUTEXPANDOS);
+    TreeView_SetImageList(tv, il, TVSIL_NORMAL);
+    int ih = TreeView_GetItemHeight(tv);
+    TreeView_SetItemHeight(tv, ih + ih / 4);          /* lidt luft mellem punkterne */
+    TreeView_SetIndent(tv, isz);
+    HTREEITEM parent = TVI_ROOT;
+    for (int i = 0; i < NNODE; i++) {
+        HICON ic = NULL;
+        if (NODES[i].siid >= 0) {
+            SHSTOCKICONINFO si = {sizeof si};
+            if (SHGetStockIconInfo((SHSTOCKICONID)NODES[i].siid, SHGSI_ICON | SHGSI_SMALLICON, &si) == S_OK) ic = si.hIcon;
+        } else ic = heart_icon(isz);
+        int img = ic ? ImageList_AddIcon(il, ic) : I_IMAGENONE;
+        if (ic) DestroyIcon(ic);
+        TVINSERTSTRUCTW ins;
+        memset(&ins, 0, sizeof ins);
+        ins.hParent = NODES[i].sub ? parent : TVI_ROOT;
+        ins.hInsertAfter = TVI_LAST;
+        ins.item.mask = TVIF_TEXT | TVIF_PARAM | TVIF_IMAGE | TVIF_SELECTEDIMAGE | TVIF_STATE;
+        ins.item.pszText = (LPWSTR)TR(NODES[i].name);
+        ins.item.lParam = i;
+        ins.item.iImage = ins.item.iSelectedImage = img;
+        ins.item.state = ins.item.stateMask = NODES[i].sub ? 0 : TVIS_BOLD;
+        HTREEITEM it = (HTREEITEM)SendMessageW(tv, TVM_INSERTITEMW, 0, (LPARAM)&ins);
+        if (!NODES[i].sub) parent = it;
+    }
+    for (HTREEITEM it = TreeView_GetRoot(tv); it; it = TreeView_GetNextSibling(tv, it)) TreeView_Expand(tv, it, TVE_EXPAND);
+}
+
+/* ---- oversigter ---- */
+static void cb_text(HWND s, int id, wchar_t *out, int cap)
+{
+    out[0] = 0;
+    int i = (int)SendDlgItemMessageW(s, id, CB_GETCURSEL, 0, 0);
+    if (i >= 0 && SendDlgItemMessageW(s, id, CB_GETLBTEXTLEN, (WPARAM)i, 0) < cap) SendDlgItemMessageW(s, id, CB_GETLBTEXT, (WPARAM)i, (LPARAM)out);
+}
+
+static const wchar_t *onoff(HWND s, int id) { return TR(IsDlgButtonChecked(s, id) == BST_CHECKED ? L"til" : L"fra"); }
+
+/* de anbefalede sikkerhedsindstillinger: felt, side og om den er opfyldt */
+typedef struct { const wchar_t *txt; int node; } SecItem;
+static const SecItem SECI[] = {
+    {L"Kun stærk kryptografi (SSH)", N_CRYPT}, {L"Moderne TLS (1.2 og 1.3, eller kun 1.3)", N_CRYPT},
+    {L"Advarsel eller blokering ved ukrypterede forbindelser", N_CRYPT}, {L"Master-adgangskode", N_PASS},
+    {L"Lås, når Windows låses", N_PASS}, {L"Automatisk lås efter højst 60 minutters inaktivitet", N_PASS},
+    {L"Kodevinduer beskyttet mod skærmoptagelse", N_PASS}, {L"Downloadede filer markeres (SmartScreen)", N_PROT},
+    {L"Advarsel eller blokering ved programfiler", N_PROT}, {L"Kun DLL'er fra Microsoft", N_PROT},
+    {L"Ekstra hærdning", N_PROT}, {L"Overførselslog", N_LOG},
+};
+#define NSECI ((int)(sizeof SECI / sizeof SECI[0]))
+
+static int sec_ok(HWND s, int i)
+{
+    BOOL ok;
+    int idle;
+    switch (i) {
+    case 0: return IsDlgButtonChecked(s, IDC_S_STRONG) == BST_CHECKED;
+    case 1: return SendDlgItemMessageW(s, IDC_S_TLSVER, CB_GETCURSEL, 0, 0) != 2;
+    case 2: return IsDlgButtonChecked(s, IDC_S_WARNPLAIN) == BST_CHECKED || IsDlgButtonChecked(s, IDC_S_BLOCKPLAIN) == BST_CHECKED;
+    case 3: return SendDlgItemMessageW(s, IDC_S_VLEVEL, CB_GETCURSEL, 0, 0) > 0;
+    case 4: return IsDlgButtonChecked(s, IDC_S_LOCKWIN) == BST_CHECKED;
+    case 5: idle = (int)GetDlgItemInt(s, IDC_S_IDLE, &ok, FALSE); return ok && idle > 0 && idle <= 60;
+    case 6: return IsDlgButtonChecked(s, IDC_S_CAPTURE) == BST_CHECKED;
+    case 7: return IsDlgButtonChecked(s, IDC_S_MOTW) == BST_CHECKED;
+    case 8: return SendDlgItemMessageW(s, IDC_S_EXEDL, CB_GETCURSEL, 0, 0) >= 1;
+    case 9: return IsDlgButtonChecked(s, IDC_S_MSDLL) == BST_CHECKED;
+    case 10: return IsDlgButtonChecked(s, IDC_S_EXTRAHARD) == BST_CHECKED;
+    case 11: return IsDlgButtonChecked(s, IDC_S_XLOG) == BST_CHECKED;
+    }
+    return 0;
+}
+
+static void sec_refresh(HWND h)
+{
+    HWND s = SP(h), lv = GetDlgItem(s, IDC_S_SECLIST);
+    ListView_DeleteAllItems(lv);
+    int n = 0;
+    for (int i = 0; i < NSECI; i++) {
+        int ok = sec_ok(s, i);
+        n += ok;
+        LVITEMW it;
+        memset(&it, 0, sizeof it);
+        it.mask = LVIF_TEXT | LVIF_IMAGE | LVIF_PARAM;
+        it.iItem = i;
+        it.iImage = ok ? 0 : 1;
+        it.lParam = i;
+        it.pszText = (LPWSTR)TR(SECI[i].txt);
+        SendMessageW(lv, LVM_INSERTITEMW, 0, (LPARAM)&it);
+    }
+    wchar_t t[200];
+    _snwprintf(t, 200, TR(L"%d af %d anbefalede beskyttelser er slået til"), n, NSECI);
+    if (n == NSECI) wcscat(t, TR(L" – flot!"));
+    SetDlgItemTextW(s, IDC_S_SECSCORE, t);
+    RECT r;
+    GetClientRect(lv, &r);
+    ListView_SetColumnWidth(lv, 0, r.right - GetSystemMetrics(SM_CXVSCROLL));
+}
+
+/* sæt de anbefalede værdier i felterne (gemmes først ved OK). Låste felter røres ikke. */
+static void sec_recommend(HWND h)
+{
+    HWND s = SP(h);
+#define CHK(id) do { if (!policy_locked_ctl(id)) CheckDlgButton(s, id, BST_CHECKED); } while (0)
+    CHK(IDC_S_STRONG); CHK(IDC_S_WARNPLAIN); CHK(IDC_S_LOCKWIN); CHK(IDC_S_CAPTURE); CHK(IDC_S_MOTW);
+    CHK(IDC_S_MSDLL); CHK(IDC_S_EXTRAHARD); CHK(IDC_S_XLOG);
+#undef CHK
+    if (!policy_locked_ctl(IDC_S_TLSVER) && SendDlgItemMessageW(s, IDC_S_TLSVER, CB_GETCURSEL, 0, 0) == 2)
+        SendDlgItemMessageW(s, IDC_S_TLSVER, CB_SETCURSEL, 0, 0);
+    if (!policy_locked_ctl(IDC_S_EXEDL) && SendDlgItemMessageW(s, IDC_S_EXEDL, CB_GETCURSEL, 0, 0) < 1)
+        SendDlgItemMessageW(s, IDC_S_EXEDL, CB_SETCURSEL, 1, 0);
+    BOOL ok;
+    int idle = (int)GetDlgItemInt(s, IDC_S_IDLE, &ok, FALSE);
+    if (!policy_locked_ctl(IDC_S_IDLE) && (!ok || idle <= 0 || idle > 60)) SetDlgItemInt(s, IDC_S_IDLE, 60, FALSE);
+    sec_refresh(h);
+    if (SendDlgItemMessageW(s, IDC_S_VLEVEL, CB_GETCURSEL, 0, 0) <= 0)
+        msg_info(h, L"Anbefalede indstillinger",
+                 L"De anbefalede indstillinger er sat (gemmes, når du trykker OK).\n\nMangler: en master-adgangskode. "
+                 L"Den vælger du selv under Sikkerhed → Adgangskoder og låsning.");
+}
+
+static void bk_fill(HWND h)
+{
+    HWND lb = GetDlgItem(SP(h), IDC_S_BKLIST);
+    SendMessageW(lb, LB_RESETCONTENT, 0, 0);
+    wchar_t **v;
+    int n = backup_list(&v);
+    for (int i = 0; i < n; i++) {
+        wchar_t t[80];
+        int y, mo, d, hh, mi, ss;
+        if (swscanf(v[i], L"%4d-%2d-%2d_%2d%2d%2d", &y, &mo, &d, &hh, &mi, &ss) == 6)
+            _snwprintf(t, 80, L"%02d-%02d-%04d  %02d:%02d:%02d%s", d, mo, y, hh, mi, ss, i == 0 ? TR(L"   (nyeste)") : L"");
+        else wcpy(t, v[i], 80);
+        int idx = (int)SendMessageW(lb, LB_ADDSTRING, 0, (LPARAM)t);
+        if (idx >= 0) SendMessageW(lb, LB_SETITEMDATA, (WPARAM)idx, (LPARAM)i);
+        free(v[i]);
+    }
+    free(v);
+    if (!n) SendMessageW(lb, LB_ADDSTRING, 0, (LPARAM)TR(L"(ingen backup endnu)"));
+    EnableWindow(GetDlgItem(SP(h), IDC_S_BKREST), n > 0);
+}
+
+static void ev_note(HWND h)
+{
+    SetDlgItemTextW(SP(h), IDC_S_EVNOTE, TR(evlog_registered()
+        ? L"OneSFTP er registreret i hændelsesloggen."
+        : L"Ikke registreret: hændelserne skrives alligevel, men Hændelsesviser viser en note om manglende beskrivelse. Kræver administrator."));
+}
+
+static void data_page(HWND h)
+{
+    HWND s = SP(h);
+    wchar_t d[MAX_PATH];
+    app_dir(d, MAX_PATH);
+    SetDlgItemTextW(s, IDC_S_DDPATH, d);
+    int mode = data_mode(), lockd = policy_locked(L"DataDir") || mode == 3;
+    if (mode < 3) SendDlgItemMessageW(s, IDC_S_DDMODE, CB_SETCURSEL, (WPARAM)mode, 0);
+    int sel = (int)SendDlgItemMessageW(s, IDC_S_DDMODE, CB_GETCURSEL, 0, 0);
+    if (sel == 2 && mode == 2) SetDlgItemTextW(s, IDC_S_DDDIR, d);
+    EnableWindow(GetDlgItem(s, IDC_S_DDMODE), !lockd);
+    EnableWindow(GetDlgItem(s, IDC_S_DDDIR), !lockd && sel == 2);
+    EnableWindow(GetDlgItem(s, IDC_S_DDBROWSE), !lockd && sel == 2);
+    EnableWindow(GetDlgItem(s, IDC_S_DDMOVE), !lockd);
+}
+
+static void overview(HWND h, int node)
+{
+    HWND s = SP(h);
+    wchar_t t[3000], a[200], b[200], c[200], dd[MAX_PATH];
+    t[0] = 0;
+    if (node == N_GEN) {
+        wchar_t ed[MAX_PATH];
+        GetDlgItemTextW(s, IDC_S_EDITOR, ed, MAX_PATH);
+        cb_text(s, IDC_S_LANG, a, 200);
+        cb_text(s, IDC_S_THEME, b, 200);
+        cb_text(s, IDC_S_DATEFMT, c, 200);
+        _snwprintf(t, 3000, TR(L"Editor (F4):  %s\r\nSprog:  %s\r\nTema:  %s\r\nDatoformat:  %s\r\n"
+                               L"Bekræft før sletning:  %s\r\nSlet til papirkurven:  %s\r\nVis skjulte filer:  %s\r\n\r\n"
+                               L"Vælg Filer og editor, Startmapper, Visning eller Sprog og format i menuen for at ændre noget."),
+                   ed, a, b, c, onoff(s, IDC_S_CONFDEL), onoff(s, IDC_S_RECYCLE), onoff(s, IDC_S_HIDDEN));
+    } else if (node == N_CON) {
+        cb_text(s, IDC_S_CONNPANEL, a, 200);
+        wchar_t to[16], ka[16], up[16], dn[16];
+        GetDlgItemTextW(s, IDC_S_TIMEOUT, to, 16);
+        GetDlgItemTextW(s, IDC_S_KEEPALIVE, ka, 16);
+        GetDlgItemTextW(s, IDC_S_LIMUP, up, 16);
+        GetDlgItemTextW(s, IDC_S_LIMDN, dn, 16);
+        _snwprintf(t, 3000, TR(L"Nye forbindelser åbnes i:  %s\r\nOpgiv at forbinde efter:  %s sek.\r\nLivstegn efter:  %s sek. (0 = fra)\r\n"
+                               L"Maks. upload:  %s KB/s\r\nMaks. download:  %s KB/s   (0 = ubegrænset)\r\n\r\n"
+                               L"Forbindelserne selv (servere, brugere, nøgler) styres i Site Manager (Ctrl+N)."),
+                   a, to, ka, up, dn);
+    } else if (node == N_SYS) {
+        app_dir(dd, MAX_PATH);
+        static const wchar_t *const DM[] = {L"AppData (standard)", L"bærbar – ved siden af programmet", L"egen mappe", L"fastsat af din organisation"};
+        wchar_t **v;
+        int n = backup_list(&v);
+        wchar_t last[40] = L"–";
+        if (n) {
+            int y, mo, d, hh, mi, ss;
+            if (swscanf(v[0], L"%4d-%2d-%2d_%2d%2d%2d", &y, &mo, &d, &hh, &mi, &ss) == 6)
+                _snwprintf(last, 40, L"%02d-%02d-%04d %02d:%02d", d, mo, y, hh, mi);
+        }
+        for (int i = 0; i < n; i++) free(v[i]);
+        free(v);
+        defaults_status(a, 200);
+        int np = policy_count();
+        _snwprintf(b, 200, np ? TR(L"%d indstilling(er) er låst af din organisation") : TR(L"ingen (du bestemmer selv)"), np);
+        _snwprintf(t, 3000, TR(L"Datamappe:  %s\r\n    %s\r\nBackup:  %d gemt, seneste %s (automatisk: %s)\r\nCentral styring:  %s\r\n"
+                               L"Fælles standarder:  %s\r\nRevisionslog til Windows:  %s\r\nOpdateringer:  %s\r\n\r\nOneSFTP %s"),
+                   TR(DM[data_mode() & 3]), dd, n, last, onoff(s, IDC_S_BKAUTO), b, a, onoff(s, IDC_S_EVLOG), onoff(s, IDC_S_UPDATE), APP_VER);
+    }
+    t[2999] = 0;
+    SetDlgItemTextW(s, IDC_S_OVTEXT, t);
+}
+
+static void org_page(HWND h)
+{
+    HWND s = SP(h);
+    wchar_t t[2400], l[1800], st[400];
+    int n = policy_list(l, 1800);
+    if (n) _snwprintf(t, 2400, TR(L"Din organisation styrer %d indstilling(er) centralt (gruppepolitik/Intune). De vises gråt og kan ikke ændres her:\r\n%s"), n, l);
+    else wcpy(t, TR(L"Ingen indstillinger er låst af din organisation.\r\n\r\nIT-afdelinger kan styre OneSFTP med gruppepolitik eller Intune. "
+                    L"Skabelonerne (ADMX) og en vejledning ligger i kildekoden i mappen admx."), 2400);
+    t[2399] = 0;
+    SetDlgItemTextW(s, IDC_S_ORGSTAT, t);
+    defaults_status(st, 400);
+    _snwprintf(t, 2400, TR(L"Status: %s\r\nStandarderne bruges, hvor du ikke selv har valgt noget, og nye forbindelser fra filen lægges i Site Manager. "
+                           L"Filen kan aldrig slå sikkerhed fra, og adgangskoder hentes aldrig derfra. Ændringer gælder fra næste start."), st);
+    t[2399] = 0;
+    SetDlgItemTextW(s, IDC_S_DEFNOTE, t);
+}
+
 static void settings_page(HWND h, int pg)
 {
+    if (pg < 0 || pg >= NNODE) pg = 0;
     HWND pane = SP(h);
     pane_scroll_to(pane, 0);
-    for (int i = 0; i < 3; i++) {
-        for (const int *p = PAGES[i]; *p; p++) ShowWindow(GetDlgItem(pane, *p), i == pg ? SW_SHOW : SW_HIDE);
-        wchar_t t[40];
-        _snwprintf(t, 40, i == pg ? L"» %s" : L"%s", TR(PAGENAME[i]));
-        SetDlgItemTextW(h, PAGEBTN[i], t);
-    }
-    for (int i = 0; i < NHELP; i++) ShowWindow(GetDlgItem(pane, IDC_S_HELP0 + i), HELP[i].page == pg ? SW_SHOW : SW_HIDE);
+    for (int i = 0; i < NNODE; i++)
+        for (const int *p = NODES[i].ctl; *p; p++)
+            if (!node_has(pg, *p)) ShowWindow(GetDlgItem(pane, *p), SW_HIDE);
+    for (const int *p = NODES[pg].ctl; *p; p++) ShowWindow(GetDlgItem(pane, *p), SW_SHOW);
+    for (int i = 0; i < NHELP; i++) ShowWindow(GetDlgItem(pane, IDC_S_HELP0 + i), node_has(pg, HELP[i].id) ? SW_SHOW : SW_HIDE);
+    SetDlgItemTextW(pane, IDC_S_PTITLE, TR(NODES[pg].title ? NODES[pg].title : NODES[pg].name));
+    SetDlgItemTextW(pane, IDC_S_PDESC, NODES[pg].desc[0] ? TR(NODES[pg].desc) : L"");
+    if (pg == N_GEN || pg == N_CON || pg == N_SYS) overview(h, pg);
+    else if (pg == N_SEC) sec_refresh(h);
+    else if (pg == N_BACK) bk_fill(h);
+    else if (pg == N_LOG) ev_note(h);
+    else if (pg == N_DATA) data_page(h);
+    else if (pg == N_ORG) org_page(h);
     pane_update(pane);
     InvalidateRect(pane, NULL, TRUE);
+    HWND tv = settings_tree(h);                       /* træet følger med, hvis siden skiftes fra koden */
+    HTREEITEM sel = TreeView_GetSelection(tv);
+    TVITEMW ti = {TVIF_PARAM};
+    ti.hItem = sel;
+    if (!sel || !TreeView_GetItem(tv, &ti) || ti.lParam != pg) {
+        for (HTREEITEM it = TreeView_GetRoot(tv); it; it = TreeView_GetNextSibling(tv, it)) {
+            for (HTREEITEM c = it; c; c = c == it ? TreeView_GetChild(tv, it) : TreeView_GetNextSibling(tv, c)) {
+                ti.hItem = c;
+                if (TreeView_GetItem(tv, &ti) && ti.lParam == pg) {
+                    SetPropW(h, L"tvsync", (HANDLE)1);
+                    TreeView_SelectItem(tv, c);
+                    RemovePropW(h, L"tvsync");
+                    break;
+                }
+            }
+        }
+    }
+}
+
+static void settings_tree_sel(HWND h, LPARAM node)
+{
+    if (node < 0 || node >= NNODE) return;
+    SetPropW(h, L"page", (HANDLE)(INT_PTR)node);
+    settings_page(h, (int)node);
+}
+
+/* låste felter (gruppepolitik/Intune): grå + forklaring i tooltip */
+static void settings_locks(HWND h)
+{
+    HWND s = SP(h), tt = (HWND)GetPropW(h, L"onesftp.tip");
+    for (int n = 0; n < NNODE; n++)
+        for (const int *p = NODES[n].ctl; *p; p++) {
+            if (!policy_locked_ctl(*p)) continue;
+            HWND c = GetDlgItem(s, *p);
+            if (!c || !IsWindowEnabled(c)) continue;
+            EnableWindow(c, FALSE);
+            if (*p == IDC_S_TLSVER || *p == IDC_S_EDITOR) EnableWindow(GetDlgItem(s, *p == IDC_S_EDITOR ? IDC_S_BROWSE : IDC_S_TLSL), *p == IDC_S_TLSL);
+            if (*p == IDC_S_DEFFILE) EnableWindow(GetDlgItem(s, IDC_S_DEFBROWSE), FALSE);
+            if (tt) {
+                TOOLINFOW ti = {sizeof ti};
+                ti.uFlags = TTF_IDISHWND | TTF_SUBCLASS;
+                ti.hwnd = s;
+                ti.uId = (UINT_PTR)c;
+                ti.lpszText = (LPWSTR)TR(L"Låst af din organisation (gruppepolitik/Intune).");
+                SendMessageW(tt, TTM_DELTOOLW, 0, (LPARAM)&ti);
+                SendMessageW(tt, TTM_ADDTOOLW, 0, (LPARAM)&ti);
+            }
+        }
 }
 
 static void startdir_enable(HWND h)
@@ -1231,7 +1697,32 @@ static int settings_apply(HWND h)
     g_set.recycle = IsDlgButtonChecked(s, IDC_S_RECYCLE) == BST_CHECKED;
     g_set.rememberPos = IsDlgButtonChecked(s, IDC_S_REMPOS) == BST_CHECKED;
     g_set.strongCrypto = IsDlgButtonChecked(s, IDC_S_STRONG) == BST_CHECKED;
-    g_set.allowTls13 = IsDlgButtonChecked(s, IDC_S_TLS13) == BST_CHECKED;
+    {
+        int tv = (int)SendDlgItemMessageW(s, IDC_S_TLSVER, CB_GETCURSEL, 0, 0);
+        g_set.tls13Only = tv == 1;
+        g_set.allowTls13 = tv != 2;
+    }
+    g_set.strictRevocation = IsDlgButtonChecked(s, IDC_S_REVOKE) == BST_CHECKED;
+    g_set.blockPlain = IsDlgButtonChecked(s, IDC_S_BLOCKPLAIN) == BST_CHECKED;
+    g_set.exeDownload = (int)SendDlgItemMessageW(s, IDC_S_EXEDL, CB_GETCURSEL, 0, 0);
+    if (g_set.exeDownload < 0 || g_set.exeDownload > 2) g_set.exeDownload = 1;
+    g_set.clearHistory = IsDlgButtonChecked(s, IDC_S_CLEARHIST) == BST_CHECKED;
+    g_set.eventLog = IsDlgButtonChecked(s, IDC_S_EVLOG) == BST_CHECKED;
+    g_set.autoBackup = IsDlgButtonChecked(s, IDC_S_BKAUTO) == BST_CHECKED;
+    {
+        int th = (int)SendDlgItemMessageW(s, IDC_S_THEME, CB_GETCURSEL, 0, 0);
+        if (th >= 0 && th <= 3) g_set.theme = th;
+        int df = (int)SendDlgItemMessageW(s, IDC_S_DATEFMT, CB_GETCURSEL, 0, 0);
+        if (df >= 0 && df <= 2) g_set.dateFormat = df;
+        static const wchar_t *const LC[] = {L"", L"da", L"de", L"en"};
+        int lg = (int)SendDlgItemMessageW(s, IDC_S_LANG, CB_GETCURSEL, 0, 0);
+        if (lg >= 0 && lg <= 3) wcpy(g_set.language, LC[lg], 8);
+        if (!policy_locked(L"DefaultsFile")) {
+            GetDlgItemTextW(s, IDC_S_DEFFILE, g_set.defaultsFile, MAX_PATH);
+            size_t dl = wcslen(g_set.defaultsFile);
+            while (dl && iswspace(g_set.defaultsFile[dl - 1])) g_set.defaultsFile[--dl] = 0;
+        }
+    }
     g_set.strictHost = IsDlgButtonChecked(s, IDC_S_STRICT) == BST_CHECKED;
     g_set.warnPlain = IsDlgButtonChecked(s, IDC_S_WARNPLAIN) == BST_CHECKED;
     g_set.pasvControlIp = IsDlgButtonChecked(s, IDC_S_PASV) == BST_CHECKED;
@@ -1277,7 +1768,22 @@ static void settings_fill(HWND h)
     }
     startdir_enable(h);
     CheckDlgButton(s, IDC_S_STRONG, g_set.strongCrypto);
-    CheckDlgButton(s, IDC_S_TLS13, g_set.allowTls13);
+    SendDlgItemMessageW(s, IDC_S_TLSVER, CB_SETCURSEL, g_set.tls13Only ? 1 : g_set.allowTls13 ? 0 : 2, 0);
+    CheckDlgButton(s, IDC_S_REVOKE, g_set.strictRevocation);
+    CheckDlgButton(s, IDC_S_BLOCKPLAIN, g_set.blockPlain);
+    SendDlgItemMessageW(s, IDC_S_EXEDL, CB_SETCURSEL, (WPARAM)g_set.exeDownload, 0);
+    CheckDlgButton(s, IDC_S_CLEARHIST, g_set.clearHistory);
+    CheckDlgButton(s, IDC_S_EVLOG, g_set.eventLog);
+    CheckDlgButton(s, IDC_S_BKAUTO, g_set.autoBackup);
+    SendDlgItemMessageW(s, IDC_S_THEME, CB_SETCURSEL, (WPARAM)g_set.theme, 0);
+    SendDlgItemMessageW(s, IDC_S_DATEFMT, CB_SETCURSEL, (WPARAM)g_set.dateFormat, 0);
+    SendDlgItemMessageW(s, IDC_S_LANG, CB_SETCURSEL, !g_set.language[0] ? 0 : !wcscmp(g_set.language, L"da") ? 1 : !wcscmp(g_set.language, L"de") ? 2 : 3, 0);
+    SetDlgItemTextW(s, IDC_S_DEFFILE, g_set.defaultsFile);
+    {
+        wchar_t v[300];
+        _snwprintf(v, 300, TR(L"Du har OneSFTP %s. Nye versioner hentes fra knuds.net – der sendes kun versionsnummeret, og intet installeres uden din accept."), APP_VER);
+        SetDlgItemTextW(s, IDC_S_UPVER, v);
+    }
     CheckDlgButton(s, IDC_S_STRICT, g_set.strictHost);
     CheckDlgButton(s, IDC_S_WARNPLAIN, g_set.warnPlain);
     CheckDlgButton(s, IDC_S_PASV, g_set.pasvControlIp);
@@ -1331,7 +1837,57 @@ static INT_PTR CALLBACK settings_proc(HWND h, UINT m, WPARAM w, LPARAM l)
         SendMessageW(cb, CB_ADDSTRING, 0, (LPARAM)TR(L"Højre panel"));
         SendMessageW(cb, CB_ADDSTRING, 0, (LPARAM)TR(L"Venstre panel"));
         SendMessageW(cb, CB_ADDSTRING, 0, (LPARAM)TR(L"Det aktive panel"));
+        static const struct { int id; const wchar_t *v[4]; } CBS[] = {
+            {IDC_S_THEME, {L"Lyst (standard)", L"Mørkt", L"Høj kontrast", L"Egne farver"}},
+            {IDC_S_LANG, {L"Automatisk (følg Windows)", L"Dansk", L"Deutsch", L"English"}},
+            {IDC_S_DATEFMT, {L"07-12-2026 14:30 (dansk)", L"2026-12-07 14:30 (ISO)", L"Som i Windows", NULL}},
+            {IDC_S_TLSVER, {L"TLS 1.2 og 1.3 (anbefalet)", L"Kun TLS 1.3 (strengest)", L"Kun TLS 1.2 (kompatibilitet)", NULL}},
+            {IDC_S_EXEDL, {L"Tillad", L"Advar før download (anbefalet)", L"Bloker", NULL}},
+            {IDC_S_DDMODE, {L"AppData – kun denne Windows-bruger (standard)", L"Ved siden af programmet (bærbar, fx USB-stik)",
+                            L"En mappe, du vælger (fx dit netværksdrev)", NULL}},
+        };
+        for (size_t k = 0; k < sizeof CBS / sizeof CBS[0]; k++)
+            for (int j = 0; j < 4 && CBS[k].v[j]; j++)
+                SendDlgItemMessageW(s, CBS[k].id, CB_ADDSTRING, 0, (LPARAM)(CBS[k].id == IDC_S_LANG && j ? CBS[k].v[j] : TR(CBS[k].v[j])));
+        {                                             /* sikkerhedslisten: ✓ grøn / ! orange */
+            HWND lv = GetDlgItem(s, IDC_S_SECLIST);
+            int isz = GetSystemMetrics(SM_CXSMICON);
+            HIMAGELIST sil = ImageList_Create(isz, isz, ILC_COLOR32, 2, 0);
+            HICON i1 = glyph_icon(isz, 0x2714, RGB(0x1E, 0x9E, 0x4A)), i2 = glyph_icon(isz, L'!', RGB(0xE0, 0x7A, 0x10));
+            if (i1) { ImageList_AddIcon(sil, i1); DestroyIcon(i1); }
+            if (i2) { ImageList_AddIcon(sil, i2); DestroyIcon(i2); }
+            ListView_SetImageList(lv, sil, LVSIL_SMALL);
+            SetPropW(h, L"onesftp.sil", sil);
+            ListView_SetExtendedListViewStyle(lv, LVS_EX_FULLROWSELECT | LVS_EX_DOUBLEBUFFER);
+            if (g_th.dark && g_th.hc != 2) SetWindowTheme(lv, L"DarkMode_Explorer", NULL);
+            else SetWindowTheme(lv, L"Explorer", NULL);
+            if (TH_OWN()) {
+                ListView_SetBkColor(lv, g_th.panelBg);
+                ListView_SetTextBkColor(lv, g_th.panelBg);
+                ListView_SetTextColor(lv, g_th.panelFg);
+            }
+            LVCOLUMNW col = {LVCF_WIDTH, 0, 300};
+            SendMessageW(lv, LVM_INSERTCOLUMNW, 0, (LPARAM)&col);
+        }
+        for (int k = 0; k < glossary_count(); k++) SendDlgItemMessageW(s, IDC_S_ORDLIST, LB_ADDSTRING, 0, (LPARAM)glossary_term(k));
+        SendDlgItemMessageW(s, IDC_S_ORDLIST, LB_SETCURSEL, 0, 0);
+        SetDlgItemTextW(s, IDC_S_ORDTEXT, glossary_text(0));
         settings_fill(h);
+        {                                             /* overskriften på donationssiden: større og fed */
+            LOGFONTW lf;
+            HFONT df = (HFONT)SendMessageW(h, WM_GETFONT, 0, 0);
+            if (df && GetObjectW(df, sizeof lf, &lf)) {
+                lf.lfHeight = lf.lfHeight * 3 / 2;
+                lf.lfWeight = FW_SEMIBOLD;
+                HFONT hf = CreateFontIndirectW(&lf);
+                if (hf) {
+                    SendDlgItemMessageW(s, IDC_S_PTITLE, WM_SETFONT, (WPARAM)hf, FALSE);
+                    SetPropW(h, L"onesftp.hfont", hf);
+                }
+            }
+        }
+        settings_tree_build(h);
+        settings_locks(h);
         SetPropW(h, L"page", (HANDLE)0);
         PostMessageW(h, WM_APP + 50, 0, 0);       /* efter temaet er lagt på */
         center_on(h, GetParent(h));
@@ -1340,11 +1896,30 @@ static INT_PTR CALLBACK settings_proc(HWND h, UINT m, WPARAM w, LPARAM l)
     case WM_APP + 50:
         settings_page(h, (int)(INT_PTR)GetPropW(h, L"page"));
         return TRUE;
+    case WM_NOTIFY: {
+        const NMHDR *nh = (const NMHDR *)l;
+        if (nh->idFrom == IDC_S_TREE && nh->code == TVN_SELCHANGEDW && !GetPropW(h, L"tvsync")) {
+            settings_tree_sel(h, ((const NMTREEVIEWW *)l)->itemNew.lParam);
+            return TRUE;
+        }
+        if (nh->idFrom == IDC_S_SECLIST && (nh->code == NM_DBLCLK || nh->code == NM_RETURN)) {   /* gå til punktets side */
+            int i = ListView_GetNextItem(nh->hwndFrom, -1, LVNI_SELECTED);
+            if (i >= 0 && i < NSECI) settings_tree_sel(h, SECI[i].node);
+            return TRUE;
+        }
+        break;
+    }
     case WM_DESTROY: {
         HWND tt = (HWND)GetPropW(h, L"onesftp.tip");
         if (tt) DestroyWindow(tt);
         RemovePropW(h, L"onesftp.tip");
         RemovePropW(h, L"onesftp.pane");
+        HFONT hf = (HFONT)RemovePropW(h, L"onesftp.hfont");
+        if (hf) DeleteObject(hf);
+        HIMAGELIST il = (HIMAGELIST)RemovePropW(h, L"onesftp.il");
+        if (il) ImageList_Destroy(il);
+        il = (HIMAGELIST)RemovePropW(h, L"onesftp.sil");     /* listviewet ejer ikke sin billedliste (ingen LVS_SHAREIMAGELISTS – men vi rydder selv) */
+        (void)il;
         RemovePropW(h, L"page");
         RemovePropW(h, L"imported");
         break;
@@ -1357,12 +1932,150 @@ static INT_PTR CALLBACK settings_proc(HWND h, UINT m, WPARAM w, LPARAM l)
         }
         HWND s = SP(h);
         switch (id) {
-        case IDC_S_PGGEN: case IDC_S_PGSEC: case IDC_S_PGCON: {
-            int pg = id == IDC_S_PGGEN ? 0 : id == IDC_S_PGSEC ? 1 : 2;
-            SetPropW(h, L"page", (HANDLE)(INT_PTR)pg);
-            settings_page(h, pg);
+        case IDC_S_SECREC: if (HIWORD(w) == BN_CLICKED) sec_recommend(h); break;
+        case IDC_S_DDMODE: if (HIWORD(w) == CBN_SELCHANGE) data_page(h); break;
+        case IDC_S_DDBROWSE: if (HIWORD(w) == BN_CLICKED) browse_folder(h, IDC_S_DDDIR); break;
+        case IDC_S_DDOPEN: case IDC_S_BKOPEN:
+            if (HIWORD(w) == BN_CLICKED) {
+                wchar_t d[MAX_PATH];
+                if (id == IDC_S_DDOPEN) app_dir(d, MAX_PATH);
+                else { backup_dir(d, MAX_PATH); CreateDirectoryW(d, NULL); }
+                ShellExecuteW(h, L"open", d, NULL, NULL, SW_SHOWNORMAL);
+            }
+            break;
+        case IDC_S_DDMOVE: {
+            if (HIWORD(w) != BN_CLICKED) break;
+            int mode = (int)SendDlgItemMessageW(s, IDC_S_DDMODE, CB_GETCURSEL, 0, 0);
+            wchar_t dir[MAX_PATH] = L"", q[900];
+            if (mode == 2) {
+                GetDlgItemTextW(s, IDC_S_DDDIR, dir, MAX_PATH);
+                if (!dir[0]) { msg_info(h, L"Datamappe", L"Vælg den mappe, dine data skal flyttes til."); break; }
+            }
+            if (mode == data_mode() && mode != 2) { msg_info(h, L"Datamappe", L"Dine data ligger allerede dér."); break; }
+            if (mode == 1) {                         /* bærbar tilstand har sine egne advarsler i menuen */
+                SendMessageW(g_hwndMain, WM_COMMAND, IDM_PORTABLE, 0);
+                data_page(h);
+                break;
+            }
+            _snwprintf(q, 900, TR(L"Alle dine data (indstillinger, forbindelser, gemte koder, godkendte servere og backupper) flyttes til:\n%s\n\n"
+                                  L"De gamle filer overskrives og slettes bagefter. Fortsæt?"),
+                       mode == 2 ? dir : TR(L"AppData (standard)"));
+            q[899] = 0;
+            if (!confirm(h, L"Flyt data?", q)) break;
+            if (!vault_ask_unlock(h)) break;
+            char err[700];
+            HCURSOR oc = SetCursor(LoadCursorW(NULL, (LPCWSTR)IDC_WAIT));
+            int r = data_move(mode, dir, err, sizeof err);
+            SetCursor(oc);
+            if (r) { wchar_t we[700]; u2wb(err, we, 700); msg_info(h, L"Datamappe", we); }
+            if (r >= 0) msg_info(h, L"Datamappe", L"Dine data er flyttet. OneSFTP bruger den nye mappe fra nu af.");
+            data_page(h);
             break;
         }
+        case IDC_S_BKNOW:
+            if (HIWORD(w) == BN_CLICKED) {
+                wchar_t nm[40];
+                int r = backup_take(1, nm, 40);
+                if (r < 0) msg_info(h, L"Backup", L"Backuppen kunne ikke tages (er der plads på drevet?).");
+                bk_fill(h);
+            }
+            break;
+        case IDC_S_BKREST: {
+            if (HIWORD(w) != BN_CLICKED) break;
+            int sel = (int)SendDlgItemMessageW(s, IDC_S_BKLIST, LB_GETCURSEL, 0, 0);
+            if (sel < 0) { msg_info(h, L"Gendan", L"Vælg den backup, du vil gendanne."); break; }
+            int idx = (int)SendDlgItemMessageW(s, IDC_S_BKLIST, LB_GETITEMDATA, (WPARAM)sel, 0);
+            wchar_t **v;
+            int n = backup_list(&v);
+            if (idx >= 0 && idx < n) {
+                wchar_t t[600], lbl[80];
+                SendDlgItemMessageW(s, IDC_S_BKLIST, LB_GETTEXT, (WPARAM)sel, (LPARAM)lbl);
+                _snwprintf(t, 600, TR(L"Gendan indstillinger og forbindelser fra %s?\n\nDe nuværende data gemmes først som en ny backup, "
+                                      L"så du kan fortryde. OneSFTP genstarter bagefter.\n\nHar du skiftet master-adgangskode siden, "
+                                      L"skal den gamle kode bruges til de gendannede koder."), lbl);
+                t[599] = 0;
+                if (confirm_no(h, L"Gendan backup?", t)) {
+                    char err[400];
+                    if (backup_restore(v[idx], err, sizeof err)) { wchar_t we[400]; u2wb(err, we, 400); msg_info(h, L"Gendan", we); }
+                    else {
+                        for (int i = 0; i < n; i++) free(v[i]);
+                        free(v);
+                        EndDialog(h, 3);              /* kalderen genstarter OneSFTP */
+                        return TRUE;
+                    }
+                }
+            }
+            for (int i = 0; i < n; i++) free(v[i]);
+            free(v);
+            bk_fill(h);
+            break;
+        }
+        case IDC_S_UPNOW: if (HIWORD(w) == BN_CLICKED) SendMessageW(g_hwndMain, WM_COMMAND, IDM_UPDATE, 0); break;
+        case IDC_S_EVREG:
+            if (HIWORD(w) == BN_CLICKED) {
+                wchar_t exe[MAX_PATH];
+                GetModuleFileNameW(NULL, exe, MAX_PATH);
+                SHELLEXECUTEINFOW se = {sizeof se};
+                se.fMask = SEE_MASK_NOCLOSEPROCESS;
+                se.hwnd = h;
+                se.lpVerb = L"runas";                 /* Windows spørger om administrator (UAC) */
+                se.lpFile = exe;
+                se.lpParameters = L"/registrer-haendelseslog";
+                se.nShow = SW_SHOWNORMAL;
+                if (ShellExecuteExW(&se) && se.hProcess) {
+                    WaitForSingleObject(se.hProcess, 60000);
+                    CloseHandle(se.hProcess);
+                }
+                ev_note(h);
+            }
+            break;
+        case IDC_S_DEFBROWSE: {
+            if (HIWORD(w) != BN_CLICKED) break;
+            wchar_t f[MAX_PATH];
+            GetDlgItemTextW(s, IDC_S_DEFFILE, f, MAX_PATH);
+            OPENFILENAMEW of;
+            memset(&of, 0, sizeof of);
+            of.lStructSize = sizeof of;
+            of.hwndOwner = h;
+            of.lpstrFilter = L"OneSFTP-standarder (*.ini)\0*.ini\0Alle filer\0*.*\0";
+            of.lpstrFile = f;
+            of.nMaxFile = MAX_PATH;
+            of.Flags = OFN_FILEMUSTEXIST | OFN_HIDEREADONLY;
+            if (GetOpenFileNameW(&of)) SetDlgItemTextW(s, IDC_S_DEFFILE, f);
+            break;
+        }
+        case IDC_S_DEFMAKE: {
+            if (HIWORD(w) != BN_CLICKED) break;
+            if (settings_apply(h)) break;             /* filen laves ud fra det, der står i vinduet */
+            wchar_t f[MAX_PATH] = L"onesftp-standard.ini", sum[600];
+            OPENFILENAMEW of;
+            memset(&of, 0, sizeof of);
+            of.lStructSize = sizeof of;
+            of.hwndOwner = h;
+            of.lpstrFilter = L"OneSFTP-standarder (*.ini)\0*.ini\0";
+            of.lpstrFile = f;
+            of.nMaxFile = MAX_PATH;
+            of.lpstrDefExt = L"ini";
+            of.Flags = OFN_OVERWRITEPROMPT | OFN_HIDEREADONLY | OFN_PATHMUSTEXIST;
+            if (!GetSaveFileNameW(&of)) break;
+            if (cfg_export_file(f, 1 | 2, NULL, sum, 600))      /* indstillinger + forbindelser, aldrig adgangskoder */
+                msg_info(h, L"Standardfil", L"Filen kunne ikke gemmes.");
+            else msg_info(h, L"Standardfil", L"Standardfilen er gemt – uden adgangskoder.\n\nLæg den på et netværksdrev, alle kan læse "
+                                             L"(men kun IT kan skrive), og angiv stien her eller via gruppepolitik (DefaultsFile).");
+            break;
+        }
+        case IDC_S_ORDLIST:
+            if (HIWORD(w) == LBN_SELCHANGE) {
+                int i = (int)SendDlgItemMessageW(s, IDC_S_ORDLIST, LB_GETCURSEL, 0, 0);
+                SetDlgItemTextW(s, IDC_S_ORDTEXT, glossary_text(i));
+            }
+            break;
+        case IDC_S_DONATE:
+            if (HIWORD(w) == BN_CLICKED) {
+                applogx(LC_PROGRAM, LOG_INFO, "Donationssiden (paypal.me/knudkp) åbnet i browseren");
+                ShellExecuteW(h, L"open", L"https://paypal.me/knudkp", NULL, NULL, SW_SHOWNORMAL);
+            }
+            break;
         case IDC_S_LMODE: case IDC_S_RMODE: if (HIWORD(w) == CBN_SELCHANGE) startdir_enable(h); break;
         case IDC_S_LBROWSE: browse_folder(h, IDC_S_LDIR); break;
         case IDC_S_RBROWSE: browse_folder(h, IDC_S_RDIR); break;

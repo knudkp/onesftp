@@ -1,4 +1,4 @@
-OneSFTP 1.7.2 – Technik und Sicherheit
+OneSFTP 1.7.3 – Technik und Sicherheit
 ======================================
 Für alle, die genau wissen möchten, was das Programm kann, was es tut
 und wie es Sie schützt. Derselbe Text steht im Programm unter
@@ -19,6 +19,7 @@ Inhalt
  12. Wo die Daten liegen
  13. Qualitätssicherung
  14. Bekannte Einschränkungen
+ 15. Firmen: zentrale Verwaltung, Revision und Standards
 
 
 1. KURZ GESAGT
@@ -50,7 +51,7 @@ Inhalt
   Basis des hellen oder dunklen Designs, gespeichert in settings.ini).
   Alle Texte sind Unicode (UTF-16 in Windows, UTF-8 in Dateien).
 - Sprachen der Oberfläche: Dänisch, Deutsch und Englisch – sofort
-  umschaltbar im Menü Sprache. Die Quelltexte sind dänisch; die
+  umschaltbar unter Einstellungen → Sprache. Die Quelltexte sind dänisch; die
   Übersetzungen liegen in kilde\sprog (de.txt, en.txt und die
   Hilfetexte) und werden in die exe-Datei eingebaut. Text wird beim
   Anzeigen übersetzt, daher wird das Protokoll immer auf Dänisch
@@ -594,3 +595,62 @@ Erstellen
   können direkt in kilde\sprog\de.txt und en.txt korrigiert werden.
 - Dialoge, die beim Sprachwechsel bereits geöffnet sind, wechseln erst
   beim nächsten Öffnen.
+
+
+15. FIRMEN: ZENTRALE VERWALTUNG, REVISION UND STANDARDS
+-------------------------------------------------------
+Zentrale Verwaltung (Gruppenrichtlinie/Intune): OneSFTP liest Werte aus
+HKLM\Software\Policies\OneSFTP und danach aus HKCU\Software\Policies\OneSFTP
+– Schlüssel, die nur Administratoren, Gruppenrichtlinien oder Intune
+schreiben können. Ein Wert dort gewinnt immer und sperrt das Feld
+(ausgegraut, "Von Ihrer Organisation gesperrt") in den Einstellungen, in
+den Menüs (Sprache, Design, versteckte Dateien, portabler Modus) und beim
+Import. Zahlen werden in ihren gültigen Grenzen gehalten. ADMX/ADML-
+Vorlagen (dänisch und englisch) und eine Anleitung liegen in quelle\admx.
+40 Einstellungen lassen sich verwalten.
+
+Gemeinsame Standards: eine Standarddatei (gleiches Format wie ein Export
+ohne Passwörter) auf einer Netzwerkfreigabe. Reihenfolge: OneSFTP-Standard
+→ Standarddatei → Wahl des Benutzers → Richtlinie. Da jeder mit Schreib-
+zugriff auf die Freigabe die Datei ändern kann, vertraut OneSFTP ihr nicht:
+Eine Sicherheitseinstellung wird nur übernommen, wenn sie mindestens so
+streng ist wie der OneSFTP-Standard (z. B. lässt sich "Nur starke
+Kryptografie" nicht abschalten, und die Inaktivitätssperre kann nur
+gesenkt werden – nie auf 0). Die Datei kann weder den Editor (ein
+auszuführendes Programm) wählen noch hochgeladene Dateien für Gruppe/alle
+beschreibbar machen, und sie enthält nie Passwörter. Neue Verbindungen
+werden pro Name einmal in den Site Manager übernommen (der Fingerabdruck
+muss beim ersten Verbinden trotzdem bestätigt werden). Die Datei wird in
+einem Hintergrund-Thread in den Datenordner kopiert; antwortet das
+Netzwerk nicht innerhalb von 4 Sekunden, wird die letzte Kopie verwendet.
+
+Revisionsprotokoll: Mit EventLog=1 werden Anmeldungen, Übertragungen,
+Dateiaktionen, geänderte Einstellungen und Sicherheitsereignisse in die
+Windows-Ereignisanzeige geschrieben (Anwendung, Quelle OneSFTP, Ereignis-
+ID 1000 + Kategorie, mit der SID des Benutzers). Navigation wird nicht
+protokolliert, Passwörter nie. /register-eventlog (Administrator)
+registriert die Quelle mit einer Meldungstabelle in OneSFTP.exe.
+
+Weitere neue Sicherheitseinstellungen:
+- Nur TLS 1.3: Schannel ohne TLS 1.2, WinHTTP (WebDAV, S3, Azure, HTTP)
+  nur mit TLS 1.3. Kann Windows das nicht, wird die Verbindung abgelehnt.
+- Strenge Sperrprüfung: Ein Zertifikat mit unbekanntem oder nur offline
+  prüfbarem Status wird wie ein gesperrtes abgelehnt.
+- Unverschlüsselte Verbindungen sperren: FTP ohne TLS, WebDAV/HTTP über
+  http, S3/Azure über http und TFTP werden vor dem Verbinden gestoppt.
+- Programmdateien (.exe, .msi, .ps1, .bat, .js, .hta usw.): Warnung vor
+  dem Download (Standard) oder Sperre – auch in Unterordnern.
+- Verlauf löschen: Die zuletzt verwendeten Ordner werden beim Beenden
+  nicht gespeichert.
+
+Datenordner und Sicherung: AppData, portabel, ein selbst gewählter Ordner
+(z. B. ein Netzlaufwerk; Pfad in HKCU\Software\OneSFTP DataDir) oder ein
+per Richtlinie festgelegter Ordner. Bis zu 10 Sicherungen von settings.ini,
+sites.ini und known_hosts.txt im Unterordner backup, nur bei echten
+Änderungen; Passwörter darin sind wie im Original verschlüsselt. Vor dem
+Wiederherstellen werden die aktuellen Daten gesichert.
+
+Die Laufwerksauswahl zeigt lokale Laufwerke, USB/SD, CD/DVD, RAM-Disks und
+Netzlaufwerke – auch gespeicherte, nicht verbundene Netzlaufwerke (aus der
+Windows-Liste, ohne Netzwerkzugriff). Ein solches Laufwerk wird mit
+WNetRestoreSingleConnection verbunden, das selbst nach Anmeldedaten fragt.

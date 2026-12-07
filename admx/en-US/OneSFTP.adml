@@ -1,0 +1,131 @@
+<?xml version="1.0" encoding="utf-8"?>
+<policyDefinitionResources xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" revision="1.0" schemaVersion="1.0" xmlns="http://schemas.microsoft.com/GroupPolicy/2006/07/PolicyDefinitions">
+  <displayName>OneSFTP</displayName>
+  <description>OneSFTP</description>
+  <resources>
+    <stringTable>
+      <string id="CatOneSFTP">OneSFTP</string>
+      <string id="SUPPORTED_Win10">Windows 10/11, OneSFTP 1.7.3 or later</string>
+      <string id="CatSec">Security</string>
+      <string id="CatGen">General</string>
+      <string id="CatCon">Connection</string>
+      <string id="CatSys">System</string>
+      <string id="StrongCrypto">Strong cryptography only (SSH)</string>
+      <string id="StrongCrypto_Help">Rejects SHA1, CBC and DSA for SSH/SFTP. The setting is locked in OneSFTP.</string>
+      <string id="AllowTls13">Allow TLS 1.3</string>
+      <string id="AllowTls13_Help">Uses TLS 1.3 when the server supports it (otherwise TLS 1.2). The setting is locked in OneSFTP.</string>
+      <string id="Tls13Only">TLS 1.3 only</string>
+      <string id="Tls13Only_Help">FTPS, WebDAV, S3 and Azure may only use TLS 1.3. The setting is locked in OneSFTP.</string>
+      <string id="StrictRevocation">Strict certificate revocation check</string>
+      <string id="StrictRevocation_Help">Reject certificates whose revocation status cannot be checked. The setting is locked in OneSFTP.</string>
+      <string id="StrictHost">Strict host checking</string>
+      <string id="StrictHost_Help">Reject servers that have not been approved before. The setting is locked in OneSFTP.</string>
+      <string id="WarnPlain">Warn before unencrypted login</string>
+      <string id="WarnPlain_Help">Warning before logging in over FTP without TLS or http. The setting is locked in OneSFTP.</string>
+      <string id="BlockPlain">Block unencrypted connections</string>
+      <string id="BlockPlain_Help">FTP without TLS, http and TFTP cannot be used. The setting is locked in OneSFTP.</string>
+      <string id="PasvControlIp">FTP: data only to the server's own IP</string>
+      <string id="PasvControlIp_Help">Protects against FTP bounce. The setting is locked in OneSFTP.</string>
+      <string id="MarkOfTheWeb">Mark downloaded files (SmartScreen)</string>
+      <string id="MarkOfTheWeb_Help">Sets Mark of the Web on downloaded files. The setting is locked in OneSFTP.</string>
+      <string id="ExeDownload">Downloaded program files</string>
+      <string id="ExeDownload_Help">What happens when downloading .exe, .ps1, .bat etc. The setting is locked in OneSFTP.</string>
+      <string id="ExeDownload_0">Allow</string>
+      <string id="ExeDownload_1">Warn</string>
+      <string id="ExeDownload_2">Block</string>
+      <string id="ClearHistory">Clear history on exit</string>
+      <string id="ClearHistory_Help">Forget recent folders when OneSFTP closes. The setting is locked in OneSFTP.</string>
+      <string id="NeverSavePass">Never save passwords</string>
+      <string id="NeverSavePass_Help">The user must type the password for every connection. The setting is locked in OneSFTP.</string>
+      <string id="LockOnWinLock">Lock when Windows locks</string>
+      <string id="LockOnWinLock_Help">Disconnect and lock when Windows locks or sleeps. The setting is locked in OneSFTP.</string>
+      <string id="IdleMinutes">Disconnect/lock after inactivity (minutes)</string>
+      <string id="IdleMinutes_Help">0 = never. At most 1440. The setting is locked in OneSFTP.</string>
+      <string id="CaptureProtect">Protect against screen capture</string>
+      <string id="CaptureProtect_Help">Password windows cannot be captured or shared. The setting is locked in OneSFTP.</string>
+      <string id="ClipboardClear">Clear the clipboard</string>
+      <string id="ClipboardClear_Help">Clear the clipboard 30 s after &quot;Copy path&quot;. The setting is locked in OneSFTP.</string>
+      <string id="MicrosoftDllsOnly">Microsoft DLLs only</string>
+      <string id="MicrosoftDllsOnly_Help">Block foreign DLLs in OneSFTP (from next start). The setting is locked in OneSFTP.</string>
+      <string id="ExtraHardening">Extra hardening</string>
+      <string id="ExtraHardening_Help">ACG, EAF/IAF, strict handle checks etc. (from next start). The setting is locked in OneSFTP.</string>
+      <string id="TransferLog">Transfer log</string>
+      <string id="TransferLog_Help">Log of uploads, downloads, renames and deletions. The setting is locked in OneSFTP.</string>
+      <string id="LogToDisk">Program log on disk</string>
+      <string id="LogToDisk_Help">Keep onesftp.log between starts. The setting is locked in OneSFTP.</string>
+      <string id="EventLog">Audit log to the Windows event log</string>
+      <string id="EventLog_Help">Logins, transfers and security events are written to the event log (Application, source OneSFTP). The setting is locked in OneSFTP.</string>
+      <string id="UploadPermMode">Permissions on upload</string>
+      <string id="UploadPermMode_Help">The setting is locked in OneSFTP.</string>
+      <string id="UploadPermMode_0">Server default</string>
+      <string id="UploadPermMode_1">Fixed permissions</string>
+      <string id="UploadPermMode_2">Keep from source</string>
+      <string id="UpdateCheck">Check for updates</string>
+      <string id="UpdateCheck_Help">Ask knuds.net once a day for a new version. The setting is locked in OneSFTP.</string>
+      <string id="AutoBackup">Automatic backup</string>
+      <string id="AutoBackup_Help">Back up settings and connections on change (10 most recent). The setting is locked in OneSFTP.</string>
+      <string id="DataDir">Data folder</string>
+      <string id="DataDir_Help">Folder for settings and connections, e.g. %USERPROFILE%\OneSFTP or H:\OneSFTP. Environment variables are expanded. Existing data in AppData is copied the first time. The setting is locked in OneSFTP.</string>
+      <string id="DefaultsFile">Shared defaults (file)</string>
+      <string id="DefaultsFile_Help">Path to a defaults file made with Settings → System → Organisation → &quot;Create defaults file&quot;. Can only tighten security. The setting is locked in OneSFTP.</string>
+      <string id="Language">Language</string>
+      <string id="Language_Help">The setting is locked in OneSFTP.</string>
+      <string id="Language_auto">Automatic (follow Windows)</string>
+      <string id="Language_da">Danish</string>
+      <string id="Language_de">German</string>
+      <string id="Language_en">English</string>
+      <string id="Editor">Editor for F4</string>
+      <string id="Editor_Help">The program that opens files with F4. The setting is locked in OneSFTP.</string>
+      <string id="Theme">Theme</string>
+      <string id="Theme_Help">The setting is locked in OneSFTP.</string>
+      <string id="Theme_0">Light</string>
+      <string id="Theme_1">Dark</string>
+      <string id="Theme_2">High contrast</string>
+      <string id="Theme_3">Custom colours</string>
+      <string id="DateFormat">Date format</string>
+      <string id="DateFormat_Help">The setting is locked in OneSFTP.</string>
+      <string id="DateFormat_0">Danish (dd-mm-yyyy)</string>
+      <string id="DateFormat_1">ISO (yyyy-mm-dd)</string>
+      <string id="DateFormat_2">As Windows</string>
+      <string id="ConfirmDelete">Confirm before deleting</string>
+      <string id="ConfirmDelete_Help">The setting is locked in OneSFTP.</string>
+      <string id="ConfirmOverwrite">Ask before overwriting</string>
+      <string id="ConfirmOverwrite_Help">The setting is locked in OneSFTP.</string>
+      <string id="ShowHidden">Show hidden files</string>
+      <string id="ShowHidden_Help">The setting is locked in OneSFTP.</string>
+      <string id="KeepTime">Keep timestamps</string>
+      <string id="KeepTime_Help">The setting is locked in OneSFTP.</string>
+      <string id="Recycle">Delete to Recycle Bin</string>
+      <string id="Recycle_Help">The setting is locked in OneSFTP.</string>
+      <string id="ConnPanel">Panel for new connections</string>
+      <string id="ConnPanel_Help">The setting is locked in OneSFTP.</string>
+      <string id="ConnPanel_0">Right</string>
+      <string id="ConnPanel_1">Left</string>
+      <string id="ConnPanel_2">The active one</string>
+      <string id="ConnTimeout">Connection time limit (s)</string>
+      <string id="ConnTimeout_Help">5–120. The setting is locked in OneSFTP.</string>
+      <string id="KeepaliveSec">Keepalive (s)</string>
+      <string id="KeepaliveSec_Help">0 = off, otherwise 10–3600. The setting is locked in OneSFTP.</string>
+      <string id="LimitUpKB">Max. upload (KB/s)</string>
+      <string id="LimitUpKB_Help">0 = unlimited. The setting is locked in OneSFTP.</string>
+      <string id="LimitDownKB">Max. download (KB/s)</string>
+      <string id="LimitDownKB_Help">0 = unlimited. The setting is locked in OneSFTP.</string>
+    </stringTable>
+    <presentationTable>
+      <presentation id="ExeDownload"><dropdownList refId="ExeDownload" noSort="true">Downloaded program files</dropdownList></presentation>
+      <presentation id="IdleMinutes"><decimalTextBox refId="IdleMinutes" defaultValue="0">Disconnect/lock after inactivity (minutes)</decimalTextBox></presentation>
+      <presentation id="UploadPermMode"><dropdownList refId="UploadPermMode" noSort="true">Permissions on upload</dropdownList></presentation>
+      <presentation id="DataDir"><textBox refId="DataDir"><label>Data folder</label></textBox></presentation>
+      <presentation id="DefaultsFile"><textBox refId="DefaultsFile"><label>Shared defaults (file)</label></textBox></presentation>
+      <presentation id="Language"><dropdownList refId="Language" noSort="true">Language</dropdownList></presentation>
+      <presentation id="Editor"><textBox refId="Editor"><label>Editor for F4</label></textBox></presentation>
+      <presentation id="Theme"><dropdownList refId="Theme" noSort="true">Theme</dropdownList></presentation>
+      <presentation id="DateFormat"><dropdownList refId="DateFormat" noSort="true">Date format</dropdownList></presentation>
+      <presentation id="ConnPanel"><dropdownList refId="ConnPanel" noSort="true">Panel for new connections</dropdownList></presentation>
+      <presentation id="ConnTimeout"><decimalTextBox refId="ConnTimeout" defaultValue="20">Connection time limit (s)</decimalTextBox></presentation>
+      <presentation id="KeepaliveSec"><decimalTextBox refId="KeepaliveSec" defaultValue="0">Keepalive (s)</decimalTextBox></presentation>
+      <presentation id="LimitUpKB"><decimalTextBox refId="LimitUpKB" defaultValue="0">Max. upload (KB/s)</decimalTextBox></presentation>
+      <presentation id="LimitDownKB"><decimalTextBox refId="LimitDownKB" defaultValue="0">Max. download (KB/s)</decimalTextBox></presentation>
+    </presentationTable>
+  </resources>
+</policyDefinitionResources>

@@ -6,6 +6,7 @@ FORBINDELSER
   Ctrl+Shift+F         Afbryd forbindelsen
   Ctrl+Shift+L         Lås: afbryd alle forbindelser og glem master-adgangskoden
   Alt+F1 / Alt+F2      Vælg drev, genvej, netværkssti eller forbindelse (venstre/højre)
+                       – det samme gør drevknappen til venstre for stien
   Session → Importér   Hent forbindelser fra Total Commander, WinSCP, FileZilla, PuTTY,
                        KiTTY, OpenSSH, Cyberduck og MobaXterm (du vælger selv hvilke)
 
@@ -86,7 +87,7 @@ TEMA (menuen Vis → Tema)
   "Standard" ved en farve stiller den tilbage. Annullér fortryder alt. Farverne gemmes
   og kommer med, når du eksporterer indstillingerne.
 
-SPROG (menuen Sprog)
+SPROG (Indstillinger → Sprog)
   Dansk, Deutsch eller English. Skiftet sker med det samme – menuer, knapper, kolonner,
   beskeder, hjælp og "Teknik og sikkerhed". "Automatisk (følg Windows)" nederst i
   menuen følger Windows' sprog (dansk, tysk – ellers engelsk); det er også standard. Loggen skrives altid på dansk, så logfiler fra flere
@@ -111,7 +112,12 @@ KOLONNER
   Attributter lokalt: r=skrivebeskyttet a=arkiv h=skjult s=system c=komprimeret
   e=krypteret l=link. På servere vises unix-rettighederne som tal (fx 0644).
 
-INDSTILLINGER (tre faner: Generelt, Sikkerhed og Forbindelse)
+INDSTILLINGER (menutræet til venstre: Generelt, Sikkerhed, Forbindelse, System og Donation)
+  Gruppepunkterne er oversigter; hvert underpunkt viser kun sine egne indstillinger.
+  Sikkerhed viser, hvor mange af de anbefalede beskyttelser der er slået til, og har en knap,
+  der sætter dem alle. System: datamappe, backup og gendannelse, opdateringer, organisation
+  (central styring og fælles standarder) og en ordbog med fagord. Felter, din organisation
+  har låst (gruppepolitik/Intune), er grå.
   Foran hver indstilling står et lille ?-ikon. Hold musen over ikonet eller feltet for
   at se, hvad indstillingen gør – klik på ikonet for at få forklaringen i et vindue.
   Sider, der er for lange, kan rulles (også med musehjulet).
@@ -122,7 +128,7 @@ INDSTILLINGER (tre faner: Generelt, Sikkerhed og Forbindelse)
 EKSPORT OG IMPORT AF INDSTILLINGER (menuen Indstillinger, eller knapperne i Indstillinger)
   Eksportér gemmer en fil – som standard settings.ini i Dokumenter – fx som backup eller
   for at flytte OneSFTP til en anden pc. Du vælger, hvad der kommer med:
-    - Indstillinger (alle tre faner, tema og kolonner – ikke vinduets placering)
+    - Indstillinger (alle sider, tema og kolonner – ikke vinduets placering)
     - Forbindelser fra Site Manager (server, bruger, port, mapper og noter)
     - Godkendte servere (fingeraftryk), så du ikke skal godkende dem igen
   ADGANGSKODER KOMMER KUN MED, HVIS DU SÆTTER KRYDS i "Medtag adgangskoder". De krypteres

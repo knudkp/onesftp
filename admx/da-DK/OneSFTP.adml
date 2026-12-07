@@ -1,0 +1,131 @@
+<?xml version="1.0" encoding="utf-8"?>
+<policyDefinitionResources xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" revision="1.0" schemaVersion="1.0" xmlns="http://schemas.microsoft.com/GroupPolicy/2006/07/PolicyDefinitions">
+  <displayName>OneSFTP</displayName>
+  <description>OneSFTP</description>
+  <resources>
+    <stringTable>
+      <string id="CatOneSFTP">OneSFTP</string>
+      <string id="SUPPORTED_Win10">Windows 10/11, OneSFTP 1.7.3 eller nyere</string>
+      <string id="CatSec">Sikkerhed</string>
+      <string id="CatGen">Generelt</string>
+      <string id="CatCon">Forbindelse</string>
+      <string id="CatSys">System</string>
+      <string id="StrongCrypto">Kun stærk kryptografi (SSH)</string>
+      <string id="StrongCrypto_Help">Afviser SHA1, CBC og DSA ved SSH/SFTP. Indstillingen låses i OneSFTP.</string>
+      <string id="AllowTls13">Tillad TLS 1.3</string>
+      <string id="AllowTls13_Help">Bruger TLS 1.3, når serveren kan (ellers TLS 1.2). Indstillingen låses i OneSFTP.</string>
+      <string id="Tls13Only">Kun TLS 1.3</string>
+      <string id="Tls13Only_Help">FTPS, WebDAV, S3 og Azure må kun bruge TLS 1.3. Indstillingen låses i OneSFTP.</string>
+      <string id="StrictRevocation">Streng kontrol af tilbagekaldte certifikater</string>
+      <string id="StrictRevocation_Help">Afvis certifikater, hvis tilbagekaldelsesstatus ikke kan kontrolleres. Indstillingen låses i OneSFTP.</string>
+      <string id="StrictHost">Streng værtskontrol</string>
+      <string id="StrictHost_Help">Afvis servere, der ikke er godkendt før. Indstillingen låses i OneSFTP.</string>
+      <string id="WarnPlain">Advar før ukrypteret login</string>
+      <string id="WarnPlain_Help">Advarsel før login over FTP uden TLS eller http. Indstillingen låses i OneSFTP.</string>
+      <string id="BlockPlain">Bloker ukrypterede forbindelser</string>
+      <string id="BlockPlain_Help">FTP uden TLS, http og TFTP kan ikke bruges. Indstillingen låses i OneSFTP.</string>
+      <string id="PasvControlIp">FTP: data kun til serverens egen IP</string>
+      <string id="PasvControlIp_Help">Beskytter mod FTP bounce. Indstillingen låses i OneSFTP.</string>
+      <string id="MarkOfTheWeb">Marker downloadede filer (SmartScreen)</string>
+      <string id="MarkOfTheWeb_Help">Sætter Mark of the Web på hentede filer. Indstillingen låses i OneSFTP.</string>
+      <string id="ExeDownload">Hentede programfiler</string>
+      <string id="ExeDownload_Help">Hvad der sker ved download af .exe, .ps1, .bat osv. Indstillingen låses i OneSFTP.</string>
+      <string id="ExeDownload_0">Tillad</string>
+      <string id="ExeDownload_1">Advar</string>
+      <string id="ExeDownload_2">Bloker</string>
+      <string id="ClearHistory">Ryd historik ved lukning</string>
+      <string id="ClearHistory_Help">Glem de seneste mapper, når OneSFTP lukkes. Indstillingen låses i OneSFTP.</string>
+      <string id="NeverSavePass">Gem aldrig adgangskoder</string>
+      <string id="NeverSavePass_Help">Brugeren skal skrive koden ved hver forbindelse. Indstillingen låses i OneSFTP.</string>
+      <string id="LockOnWinLock">Lås, når Windows låses</string>
+      <string id="LockOnWinLock_Help">Afbryd og lås, når Windows låses eller går i dvale. Indstillingen låses i OneSFTP.</string>
+      <string id="IdleMinutes">Afbryd/lås efter inaktivitet (minutter)</string>
+      <string id="IdleMinutes_Help">0 = aldrig. Højst 1440. Indstillingen låses i OneSFTP.</string>
+      <string id="CaptureProtect">Beskyt mod skærmoptagelse</string>
+      <string id="CaptureProtect_Help">Kodevinduer kan ikke optages eller deles. Indstillingen låses i OneSFTP.</string>
+      <string id="ClipboardClear">Ryd udklipsholderen</string>
+      <string id="ClipboardClear_Help">Ryd udklipsholderen 30 sek. efter &quot;Kopiér sti&quot;. Indstillingen låses i OneSFTP.</string>
+      <string id="MicrosoftDllsOnly">Kun DLL'er fra Microsoft</string>
+      <string id="MicrosoftDllsOnly_Help">Bloker fremmede DLL'er i OneSFTP (gælder fra næste start). Indstillingen låses i OneSFTP.</string>
+      <string id="ExtraHardening">Ekstra hærdning</string>
+      <string id="ExtraHardening_Help">ACG, EAF/IAF, streng håndtagskontrol m.m. (gælder fra næste start). Indstillingen låses i OneSFTP.</string>
+      <string id="TransferLog">Overførselslog</string>
+      <string id="TransferLog_Help">Log over upload, download, omdøbning og sletning. Indstillingen låses i OneSFTP.</string>
+      <string id="LogToDisk">Programlog på disken</string>
+      <string id="LogToDisk_Help">Gem onesftp.log mellem starter. Indstillingen låses i OneSFTP.</string>
+      <string id="EventLog">Revisionslog til Windows' hændelseslog</string>
+      <string id="EventLog_Help">Logins, overførsler og sikkerhedshændelser skrives til hændelsesloggen (Program, kilde OneSFTP). Indstillingen låses i OneSFTP.</string>
+      <string id="UploadPermMode">Rettigheder ved upload</string>
+      <string id="UploadPermMode_Help">Indstillingen låses i OneSFTP.</string>
+      <string id="UploadPermMode_0">Serverens standard</string>
+      <string id="UploadPermMode_1">Faste rettigheder</string>
+      <string id="UploadPermMode_2">Bevar fra kilden</string>
+      <string id="UpdateCheck">Søg efter opdateringer</string>
+      <string id="UpdateCheck_Help">Spørg knuds.net én gang i døgnet om en ny version. Indstillingen låses i OneSFTP.</string>
+      <string id="AutoBackup">Automatisk backup</string>
+      <string id="AutoBackup_Help">Backup af indstillinger og forbindelser ved ændring (10 seneste). Indstillingen låses i OneSFTP.</string>
+      <string id="DataDir">Datamappe</string>
+      <string id="DataDir_Help">Mappe til indstillinger og forbindelser, fx %USERPROFILE%\OneSFTP eller H:\OneSFTP. Miljøvariabler udfoldes. Eksisterende data i AppData kopieres første gang. Indstillingen låses i OneSFTP.</string>
+      <string id="DefaultsFile">Fælles standarder (fil)</string>
+      <string id="DefaultsFile_Help">Sti til en standardfil lavet med Indstillinger → System → Organisation → &quot;Lav standardfil&quot;. Kan kun stramme sikkerheden. Indstillingen låses i OneSFTP.</string>
+      <string id="Language">Sprog</string>
+      <string id="Language_Help">Indstillingen låses i OneSFTP.</string>
+      <string id="Language_auto">Automatisk (følg Windows)</string>
+      <string id="Language_da">Dansk</string>
+      <string id="Language_de">Tysk</string>
+      <string id="Language_en">Engelsk</string>
+      <string id="Editor">Editor til F4</string>
+      <string id="Editor_Help">Programmet, der åbner filer med F4. Indstillingen låses i OneSFTP.</string>
+      <string id="Theme">Tema</string>
+      <string id="Theme_Help">Indstillingen låses i OneSFTP.</string>
+      <string id="Theme_0">Lyst</string>
+      <string id="Theme_1">Mørkt</string>
+      <string id="Theme_2">Høj kontrast</string>
+      <string id="Theme_3">Egne farver</string>
+      <string id="DateFormat">Datoformat</string>
+      <string id="DateFormat_Help">Indstillingen låses i OneSFTP.</string>
+      <string id="DateFormat_0">Dansk (dd-mm-åååå)</string>
+      <string id="DateFormat_1">ISO (åååå-mm-dd)</string>
+      <string id="DateFormat_2">Som Windows</string>
+      <string id="ConfirmDelete">Bekræft før sletning</string>
+      <string id="ConfirmDelete_Help">Indstillingen låses i OneSFTP.</string>
+      <string id="ConfirmOverwrite">Spørg før overskrivning</string>
+      <string id="ConfirmOverwrite_Help">Indstillingen låses i OneSFTP.</string>
+      <string id="ShowHidden">Vis skjulte filer</string>
+      <string id="ShowHidden_Help">Indstillingen låses i OneSFTP.</string>
+      <string id="KeepTime">Bevar tidsstempler</string>
+      <string id="KeepTime_Help">Indstillingen låses i OneSFTP.</string>
+      <string id="Recycle">Slet til papirkurven</string>
+      <string id="Recycle_Help">Indstillingen låses i OneSFTP.</string>
+      <string id="ConnPanel">Panel til nye forbindelser</string>
+      <string id="ConnPanel_Help">Indstillingen låses i OneSFTP.</string>
+      <string id="ConnPanel_0">Højre</string>
+      <string id="ConnPanel_1">Venstre</string>
+      <string id="ConnPanel_2">Det aktive</string>
+      <string id="ConnTimeout">Tidsgrænse for at forbinde (sek.)</string>
+      <string id="ConnTimeout_Help">5–120. Indstillingen låses i OneSFTP.</string>
+      <string id="KeepaliveSec">Livstegn (sek.)</string>
+      <string id="KeepaliveSec_Help">0 = fra, ellers 10–3600. Indstillingen låses i OneSFTP.</string>
+      <string id="LimitUpKB">Maks. upload (KB/s)</string>
+      <string id="LimitUpKB_Help">0 = ubegrænset. Indstillingen låses i OneSFTP.</string>
+      <string id="LimitDownKB">Maks. download (KB/s)</string>
+      <string id="LimitDownKB_Help">0 = ubegrænset. Indstillingen låses i OneSFTP.</string>
+    </stringTable>
+    <presentationTable>
+      <presentation id="ExeDownload"><dropdownList refId="ExeDownload" noSort="true">Hentede programfiler</dropdownList></presentation>
+      <presentation id="IdleMinutes"><decimalTextBox refId="IdleMinutes" defaultValue="0">Afbryd/lås efter inaktivitet (minutter)</decimalTextBox></presentation>
+      <presentation id="UploadPermMode"><dropdownList refId="UploadPermMode" noSort="true">Rettigheder ved upload</dropdownList></presentation>
+      <presentation id="DataDir"><textBox refId="DataDir"><label>Datamappe</label></textBox></presentation>
+      <presentation id="DefaultsFile"><textBox refId="DefaultsFile"><label>Fælles standarder (fil)</label></textBox></presentation>
+      <presentation id="Language"><dropdownList refId="Language" noSort="true">Sprog</dropdownList></presentation>
+      <presentation id="Editor"><textBox refId="Editor"><label>Editor til F4</label></textBox></presentation>
+      <presentation id="Theme"><dropdownList refId="Theme" noSort="true">Tema</dropdownList></presentation>
+      <presentation id="DateFormat"><dropdownList refId="DateFormat" noSort="true">Datoformat</dropdownList></presentation>
+      <presentation id="ConnPanel"><dropdownList refId="ConnPanel" noSort="true">Panel til nye forbindelser</dropdownList></presentation>
+      <presentation id="ConnTimeout"><decimalTextBox refId="ConnTimeout" defaultValue="20">Tidsgrænse for at forbinde (sek.)</decimalTextBox></presentation>
+      <presentation id="KeepaliveSec"><decimalTextBox refId="KeepaliveSec" defaultValue="0">Livstegn (sek.)</decimalTextBox></presentation>
+      <presentation id="LimitUpKB"><decimalTextBox refId="LimitUpKB" defaultValue="0">Maks. upload (KB/s)</decimalTextBox></presentation>
+      <presentation id="LimitDownKB"><decimalTextBox refId="LimitDownKB" defaultValue="0">Maks. download (KB/s)</decimalTextBox></presentation>
+    </presentationTable>
+  </resources>
+</policyDefinitionResources>

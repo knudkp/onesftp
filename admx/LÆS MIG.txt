@@ -1,0 +1,85 @@
+OneSFTP i firmaer – central styring (gruppepolitik / Intune)
+=============================================================
+
+OneSFTP læser politikker fra registreringsdatabasen:
+
+    HKEY_LOCAL_MACHINE\Software\Policies\OneSFTP   (gælder alle brugere – vinder)
+    HKEY_CURRENT_USER\Software\Policies\OneSFTP    (den enkelte bruger)
+
+En indstilling, der står dér, låses i OneSFTP: feltet bliver gråt med teksten
+"Låst af din organisation", og brugeren kan hverken ændre det i Indstillinger,
+i menuerne eller ved at rette settings.ini. Under Indstillinger → System →
+Organisation kan brugeren se, hvilke indstillinger der er låst.
+
+Værdinavnene er de samme som i settings.ini (fx BlockPlain, Tls13Only,
+ExeDownload, IdleMinutes). Tal er REG_DWORD; Language, Editor, DataDir og
+DefaultsFile er tekst (REG_SZ eller REG_EXPAND_SZ).
+
+
+GRUPPEPOLITIK (Active Directory)
+- Kopiér OneSFTP.admx til  \\<domæne>\SYSVOL\<domæne>\Policies\PolicyDefinitions\
+- Kopiér da-DK\OneSFTP.adml og en-US\OneSFTP.adml til de tilsvarende undermapper.
+- Åbn Group Policy Management → rediger en GPO → Computerkonfiguration (eller
+  Brugerkonfiguration) → Administrative skabeloner → OneSFTP.
+- "Aktiveret" = slået til og låst. "Deaktiveret" = slået FRA og låst.
+  "Ikke konfigureret" = brugeren bestemmer selv.
+
+
+MICROSOFT INTUNE
+- Enheder → Konfiguration → Importér ADMX → vælg OneSFTP.admx + en-US\OneSFTP.adml.
+- Lav derefter en profil af typen "Skabeloner → Importerede administrative skabeloner".
+
+
+UDEN SKABELON (fx script eller PowerShell)
+    reg add "HKLM\Software\Policies\OneSFTP" /v BlockPlain /t REG_DWORD /d 1 /f
+    reg add "HKLM\Software\Policies\OneSFTP" /v ExeDownload /t REG_DWORD /d 2 /f
+    reg add "HKLM\Software\Policies\OneSFTP" /v DataDir /t REG_EXPAND_SZ /d "H:\OneSFTP" /f
+
+
+ANBEFALET GRUNDPAKKE TIL FIRMAER
+    StrongCrypto=1  BlockPlain=1  Tls13Only=0 (1 hvis alle servere kan TLS 1.3)
+    StrictRevocation=1 (hvis pc'erne altid har internet)  ExeDownload=1 eller 2
+    MarkOfTheWeb=1  LockOnWinLock=1  IdleMinutes=30  CaptureProtect=1
+    MicrosoftDllsOnly=1  ExtraHardening=1  TransferLog=1  EventLog=1
+    UpdateCheck=0 (hvis IT selv udruller nye versioner)
+
+
+REVISIONSLOG TIL WINDOWS' HÆNDELSESLOG (SIEM)
+Med EventLog=1 skriver OneSFTP logins, overførsler, sletninger, ændrede
+indstillinger og sikkerhedshændelser til Windows-logfiler → Program, kilde
+"OneSFTP". Hændelses-id: 1001 forbindelse, 1002 overførsel, 1003 filhandling,
+1005 indstillinger, 1006 sikkerhed, 1007 opdatering, 1000 program (kun advarsler
+og fejl). Brugerens SID følger med hver hændelse. Adgangskoder logges aldrig.
+
+For at Hændelsesviser kan vise teksterne pænt, skal OneSFTP registreres som kilde
+én gang pr. pc (kræver administrator):
+
+    OneSFTP.exe /registrer-haendelseslog /stille
+    (fjern igen:  OneSFTP.exe /afregistrer-haendelseslog /stille)
+
+Uden registrering skrives hændelserne alligevel – Hændelsesviser viser blot en
+note om, at beskrivelsen mangler. Læg OneSFTP.exe et sted, kun administratorer
+kan skrive (fx C:\Program Files\OneSFTP), før den registreres.
+
+
+FÆLLES STANDARDER FRA NETVÆRKET
+- Indstil OneSFTP, som firmaet ønsker, og vælg Indstillinger → System →
+  Organisation → "Lav standardfil ud fra mine indstillinger". Filen indeholder
+  indstillinger og forbindelser – aldrig adgangskoder.
+- Læg filen på en deling, alle kan LÆSE, men kun IT kan skrive.
+- Peg på den med politikken DefaultsFile (fx \\server\it\onesftp-standard.ini).
+
+Standarderne bruges, hvor brugeren ikke selv har valgt noget, og nye forbindelser
+fra filen lægges i Site Manager (én gang – sletter brugeren en, kommer den ikke
+igen). Filen kan ALDRIG svække sikkerheden: værdier, der er svagere end OneSFTP's
+egen standard, afvises, og filen kan ikke vælge et program at køre (Editor).
+Kan netværket ikke nås, bruges kopien fra sidst (højst 4 sekunders ventetid).
+
+
+DATAMAPPE
+Med DataDir (fx H:\OneSFTP eller %USERPROFILE%\OneSFTP) gemmer OneSFTP alt i den
+mappe. Første gang kopieres brugerens eksisterende data fra AppData. Gemte koder
+er stadig krypteret med brugerens Windows-konto (DPAPI) og kan kun bruges af
+brugeren selv.
+
+Filerne i denne mappe er lavet af tools/lav-admx.py.

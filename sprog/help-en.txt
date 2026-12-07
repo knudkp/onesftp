@@ -6,6 +6,7 @@ CONNECTIONS
   Ctrl+Shift+F         Disconnect
   Ctrl+Shift+L         Lock: close all connections and forget the master password
   Alt+F1 / Alt+F2      Choose drive, shortcut, network path or connection (left/right)
+                       – the drive button left of the path does the same
   Session → Import     Fetch connections from Total Commander, WinSCP, FileZilla, PuTTY,
                        KiTTY, OpenSSH, Cyberduck and MobaXterm (you choose which)
 
@@ -88,7 +89,7 @@ THEME (View → Theme)
   "Default" next to a colour resets it. Cancel undoes everything. The colours are saved
   and included when you export the settings.
 
-LANGUAGE (the Language menu)
+LANGUAGE (Settings → Language)
   Dansk, Deutsch or English. The switch happens at once – menus, buttons, columns,
   messages, help and "Technology and security". "Automatic (follow Windows)" at the
   bottom of the menu follows the Windows language (Danish, German – otherwise
@@ -115,7 +116,12 @@ COLUMNS
   Local attributes: r=read-only a=archive h=hidden s=system c=compressed
   e=encrypted l=link. On servers the unix permissions are shown as numbers (e.g. 0644).
 
-SETTINGS (three tabs: General, Security and Connection)
+SETTINGS (the tree on the left: General, Security, Connection, System and Donation)
+  The group items are overviews; each sub-item shows only its own settings. Security shows
+  how many of the recommended protections are on and has a button that sets them all.
+  System: data folder, backup and restore, updates, organisation (central management and
+  shared defaults) and a glossary. Fields your organisation has locked (Group Policy/Intune)
+  are greyed out.
   In front of each setting is a small ? icon. Hold the mouse over the icon or the field
   to see what the setting does – click the icon to get the explanation in a window.
   Pages that are too long can be scrolled (also with the mouse wheel).
@@ -126,7 +132,7 @@ SETTINGS (three tabs: General, Security and Connection)
 EXPORT AND IMPORT OF SETTINGS (the Settings menu, or the buttons in Settings)
   Export saves a file – by default settings.ini in Documents – e.g. as a backup or to
   move OneSFTP to another PC. You choose what is included:
-    - Settings (all three tabs, theme, colours and columns – not the window position)
+    - Settings (all pages, theme, colours and columns – not the window position)
     - Connections from the Site Manager (server, user, port, folders and notes)
     - Approved servers (fingerprints), so you do not have to approve them again
   PASSWORDS ARE ONLY INCLUDED IF YOU TICK "Include passwords". They are then

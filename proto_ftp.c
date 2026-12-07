@@ -158,7 +158,7 @@ static int do_tls(Conn *c, Tls *t, int verify)
     snprintf(hp, sizeof hp, "%s:%d", f->host, c->site.port);
     int vr = tls_verify(t, prob, sizeof prob, fp, sizeof fp, desc, sizeof desc);
     if (!vr) return 0;
-    if (vr == 2) return conn_err(c, "Serverens certifikat er tilbagekaldt af udstederen – forbindelsen afvises.");
+    if (vr == 2) return conn_err(c, "%s – forbindelsen afvises.", prob);
     if (kh_check(hp, "x509", fp) == 0) return 0;
     applog("Certifikatproblem: %s (%s)", prob, fp);
     if (g_set.strictHost) return conn_err(c, "Certifikatet kunne ikke verificeres (%s), og streng værtskontrol er slået til.", prob);
@@ -210,7 +210,7 @@ static int f_connect(Conn *c)
     getpeername(f->s, (struct sockaddr *)&f->peer, &f->peerlen);
     tls_set13(g_set.allowTls13);
     if (f->secure) {
-        if (tls_cred(&f->cred)) { conn_err(c, "Kunne ikke initialisere Schannel"); goto fail; }
+        if (tls_cred(&f->cred)) { conn_err(c, g_set.tls13Only ? "Kun TLS 1.3 er valgt, men Windows kan ikke bruge TLS 1.3 her" : "Kunne ikke initialisere Schannel"); goto fail; }
         f->havecred = 1;
     }
     if (c->site.proto == P_FTPS) {

@@ -1,4 +1,4 @@
-OneSFTP 1.7.2 – filoverførselsklient til Windows 11
+OneSFTP 1.7.3 – filoverførselsklient til Windows 11
 ====================================================
 SFTP · SCP · FTP · FTPES · FTPS · WebDAV · Amazon S3 (+ R2, B2, Wasabi,
 DigitalOcean Spaces, MinIO) · Azure Blob · Windows-deling (SMB) ·
@@ -9,6 +9,41 @@ OneSFTP er en filoverførselsklient med to paneler i stil med WinSCP og
 Total Commander – samme tastatur, samme arbejdsgang. Skrevet i ren C
 (Win32) og leveret som én selvstændig OneSFTP.exe uden installation og
 uden DLL'er.
+
+
+NYT I 1.7.3
+-----------
+- Drevvælger: til venstre for stien i hvert panel er der nu en knap med
+  det aktuelle drev (C:, D: …). Klik på den (eller Alt+F1 / Alt+F2) for
+  at skifte drev. Listen viser alle slags drev – lokale diske, USB/SD,
+  CD/DVD, RAM-diske og netværksdrev, også dem, der er tilknyttet af
+  Windows, firmaets AD/gruppepolitik eller et login-script. Et gemt
+  netværksdrev, der ikke er forbundet lige nu, vises som "ikke forbundet";
+  vælger du det, forbinder Windows det (og spørger selv om kode).
+  Herfra kan du også vælge Skrivebord, Dokumenter, Overførsler, OneDrive,
+  "Denne pc" og en netværkssti (\\server\deling).
+- Sprog er flyttet ind under Indstillinger → Sprog.
+- Indstillinger er bygget om med et menutræ i venstre side. Gruppepunkterne
+  (Generelt, Sikkerhed, Forbindelse, System) er oversigter, og hvert
+  underpunkt viser kun sine egne indstillinger. Sikkerhed viser, hvor mange
+  af de 12 anbefalede beskyttelser der er slået til – med en knap, der
+  sætter dem alle.
+- Nye sikkerhedsindstillinger: kun TLS 1.3 (eller 1.2 + 1.3), streng kontrol
+  af tilbagekaldte certifikater, bloker ukrypterede forbindelser helt,
+  advar eller bloker ved download af programfiler (.exe, .ps1, .bat …) og
+  ryd historik ved lukning.
+- System: vælg selv datamappen (AppData, ved siden af programmet eller en
+  mappe, fx dit netværksdrev), automatisk backup ved hver ændring (de 10
+  seneste gemmes) med gendannelse, opdateringer og en ordbog med fagord.
+  Sletter du dine gemte koder (eller nulstiller programmet), overskrives
+  og slettes backupperne også, så koderne ikke ligger gemt dér.
+- Sprog og datoformat (dansk, ISO eller som Windows) kan vælges under
+  Generelt → Sprog og format.
+- Til firmaer: central styring med gruppepolitik/Intune (skabeloner i
+  mappen admx – låste felter vises gråt), revisionslog til Windows'
+  hændelseslog (til SIEM) og fælles standarder fra en fil på netværket,
+  som aldrig kan svække sikkerheden.
+- Ny side: Donation.
 
 
 NYT I 1.7.2
@@ -30,6 +65,11 @@ NYT I 1.7.1
   0xC0000409). Årsagen var, at nogle dele af C-runtime'en ikke stod i
   Control Flow Guard-tabellen. De bygges nu med CFG, og hver exe-fil
   kontrolleres med det nye værktøj cfgtjek, før den udgives.
+- OneSFTP.exe /registrer-haendelseslog [/stille]
+  (kræver administrator) Registrerer OneSFTP som kilde i Windows'
+  hændelseslog, så Hændelsesviser viser revisionsloggens tekster pænt.
+  /afregistrer-haendelseslog fjerner den igen. /register-eventlog og
+  /unregister-eventlog virker også. Se mappen admx i kildekoden.
 - Går OneSFTP ned, vises en besked med fejlkoden (gemmes også i
   onesftp-nedbrud.txt i datamappen).
 
@@ -543,9 +583,16 @@ KOMMANDOLINJE
   og drevlisten (22 kontroller). Opretter kortvarigt en PuTTY-session
   ved navn "OneSFTP Testsession" og sletter den igen.
 - OneSFTP.exe /portabletest log.txt
-  Selvtest af bærbar tilstand (27 kontroller: frem og tilbage med og
-  uden master-adgangskode, "Hele programmet", låst boks, skrivebeskyttet
-  mappe). Bruger midlertidige mapper og rører ikke dine data.
+  Selvtest af bærbar tilstand og egen datamappe (34 kontroller: frem og
+  tilbage med og uden master-adgangskode, "Hele programmet", låst boks,
+  skrivebeskyttet mappe, flytning til en valgt mappe og tilbage). Bruger
+  midlertidige mapper og rører ikke dine data. Gemmer kortvarigt en
+  pegepind i HKCU\Software\OneSFTP og fjerner den igen.
+- OneSFTP.exe /enterprisetest log.txt
+  Selvtest af central styring, fælles standarder og backup (28
+  kontroller: politikker låser og vinder, standardfilen kan ikke svække
+  sikkerheden eller vælge et program, standardforbindelser kommer kun én
+  gang, backup kun ved rigtige ændringer, højst 10, gendannelse).
 - OneSFTP.exe /langtest log.txt
   Selvtest af sprogene (alle menuer og dialoger oversat, ingen forkerte
   %-felter, sammensatte beskeder, at fil- og servernavne ikke bliver

@@ -1,4 +1,4 @@
-OneSFTP 1.7.2 – technology and security
+OneSFTP 1.7.3 – technology and security
 =======================================
 For you who want to know exactly what the program can do, what it
 does, and how it protects you. The same text is in the program under
@@ -19,6 +19,7 @@ Contents
  12. Where data is kept
  13. Quality assurance
  14. Known limitations
+ 15. Companies: central management, audit and defaults
 
 
 1. IN SHORT
@@ -50,7 +51,7 @@ Contents
   of the light or dark theme, saved in settings.ini). All texts are
   Unicode (UTF-16 in Windows, UTF-8 in files).
 - Interface languages: Danish, German and English – switched at once in
-  the Language menu. The source texts are Danish; the translations are
+  Settings → Language. The source texts are Danish; the translations are
   in kilde\sprog (de.txt, en.txt and the help texts) and are built into
   the exe file. Text is translated when it is shown, so the log is
   always written in Danish. A translation must have exactly the same
@@ -553,3 +554,65 @@ Building
   corrected directly in kilde\sprog\de.txt and en.txt.
 - Dialogs that are already open when you switch language only switch
   the next time they are opened.
+
+
+15. COMPANIES: CENTRAL MANAGEMENT, AUDIT AND DEFAULTS
+-----------------------------------------------------
+Central management (Group Policy/Intune): OneSFTP reads values from
+HKLM\Software\Policies\OneSFTP and then HKCU\Software\Policies\OneSFTP
+– keys only administrators, Group Policy or Intune can write. A value there
+wins over everything else and locks the field (greyed out, "Locked by your
+organisation") in Settings, in the menus (language, theme, hidden files,
+portable mode) and on import. Numbers are kept within their valid limits.
+ADMX/ADML templates (Danish and English) and a guide are in source\admx.
+40 settings can be managed.
+
+Shared defaults: a defaults file (same format as an export without
+passwords) on a network share. The order is OneSFTP's own default → the
+defaults file → the user's choice → policy. Because anyone with write
+access to the share can change the file, OneSFTP does not trust it: a
+security setting is only accepted if it is at least as strict as
+OneSFTP's own default (e.g. "Strong cryptography only" cannot be turned
+off, and the idle lock can only be lowered – never to 0). The file cannot
+choose the editor (a program to run), cannot make uploaded files writable
+for group/others, and never contains passwords. New connections are added
+to Site Manager once per name (a fingerprint approval is still required on
+first connect). The file is copied to the data folder in a background
+thread; if the network does not answer within 4 seconds, the copy from
+last time is used. It is parsed with the same limited parser as imports
+(max 2 MB, 2000 sections, 300 keys).
+
+Audit log: with EventLog=1, logins, transfers, file operations, changed
+settings and security events are written to the Windows event log
+(Application, source OneSFTP, event ID 1000 + category, the user's SID is
+included). Navigation is not logged, and passwords never are – the text is
+the same as in the program log, where control characters are already
+removed. /register-eventlog (administrator) registers the source with a
+message table inside OneSFTP.exe so Event Viewer can show the text.
+
+Other new security settings:
+- TLS 1.3 only: Schannel has TLS 1.2 disabled, and WinHTTP (WebDAV, S3,
+  Azure, HTTP) gets TLS 1.3 only. If Windows cannot, the connection is
+  refused rather than falling back.
+- Strict revocation: a certificate whose status is unknown or can only be
+  checked offline is rejected like a revoked one – and cannot be approved
+  manually.
+- Block unencrypted connections: FTP without TLS, WebDAV/HTTP over http,
+  S3/Azure over http and TFTP are stopped before connecting.
+- Program files (.exe, .msi, .ps1, .bat, .js, .hta etc.): warning before
+  download (default) or blocking – also inside subfolders.
+- Clear history: the most recently used folders are not saved on exit.
+
+Data folder and backup: the data folder can be AppData, portable (next to
+the program), a folder the user chooses (e.g. a network drive; the path is
+stored in HKCU\Software\OneSFTP DataDir) or a folder set by policy. Up to 10
+backups of settings.ini, sites.ini and known_hosts.txt are kept in the
+backup subfolder, only when the content really changed; passwords in them
+are encrypted exactly as in the original. Restoring first backs up the
+current data.
+
+The drive selector shows local drives, USB/SD, CD/DVD, RAM disks and
+network drives – including remembered network drives that are not
+connected (read from Windows' own list without contacting the network).
+Such a drive is connected with WNetRestoreSingleConnection, which asks for
+credentials itself.

@@ -40,8 +40,8 @@
 #include "resource.h"
 
 #define APP_NAME   L"OneSFTP"
-#define APP_VER    L"1.7.2"
-#define APP_VER_A  "1.7.2"
+#define APP_VER    L"1.7.3"
+#define APP_VER_A  "1.7.3"
 #define SSH2_COMMIT "5a3462b"            /* libssh2-commit (master 2026-12-03) – skal passe med byg.sh */
 
 typedef unsigned long long u64;
@@ -166,6 +166,16 @@ typedef struct Settings {
     int extraHardening;            /* ACG, streng håndtagskontrol, EAF/IAF, sidekanal m.m. (gælder fra næste start) */
     int upPermMode;                         /* 0 server, 1 faste, 2 bevar fra kilde */
     unsigned upFilePerm, upDirPerm;
+    /* 1.7.3 */
+    int tls13Only;                 /* kun TLS 1.3 (FTPS, WebDAV, S3, Azure) */
+    int strictRevocation;          /* afvis certifikater, hvis tilbagekaldelsesstatus ikke kan tjekkes */
+    int blockPlain;                /* bloker ukrypterede forbindelser (FTP uden TLS, http, TFTP) */
+    int exeDownload;               /* hentede programfiler: 0 tillad, 1 advar, 2 bloker */
+    int clearHistory;              /* ryd seneste mapper ved lukning */
+    int eventLog;                  /* revisionslog til Windows' hændelseslog */
+    int autoBackup;                /* backup af data ved ændring */
+    int dateFormat;                /* 0 dd-mm-åååå, 1 åååå-mm-dd (ISO), 2 som Windows */
+    wchar_t defaultsFile[MAX_PATH];/* fælles standarder (fx \\server\it\onesftp.ini) */
 } Settings;
 extern Settings g_set;
 
@@ -288,6 +298,7 @@ int  xp_hostline_ok(const char *line, char h[512], char ty[64], char fp[256]);
 int  cfg_export_file(const wchar_t *path, int parts, const wchar_t *pw, wchar_t *sum, int cap);
 int  cfg_export_file_ex(const wchar_t *path, int parts, const wchar_t *pw, const wchar_t *only, wchar_t *sum, int cap);
 int  cfg_import_file(const wchar_t *path, int parts, const wchar_t *pw, wchar_t *sum, int cap);
+int  cfg_import_defaults(const wchar_t *path, wchar_t *sum, int cap);
 int  cfg_import_info(const wchar_t *path, wchar_t *warn, int cap, int *nsites, int *nhosts, int *npass);
 int  kh_check(const char *hostport, const char *type, const char *fp);   /* 0 ok, 1 ukendt, 2 ændret, 3 kendt med anden nøgletype */
 int  kh_types(const char *hostport, char *out, int n);
@@ -309,6 +320,38 @@ typedef struct Provider {
 extern const Provider g_providers[];
 extern const int g_nproviders;
 
+/* ---------- enterprise.c ---------- */
+void policy_apply(void);                       /* gruppepolitik/Intune: læs og lås (efter settings_load) */
+int  policy_locked(const wchar_t *key);        /* 1 = låst af organisationen */
+int  policy_locked_ctl(int ctl);               /* samme, ud fra et felt i Indstillinger */
+int  policy_count(void);                       /* antal låste indstillinger */
+int  policy_list(wchar_t *out, int cap);       /* navne på låste indstillinger (én pr. linje) */
+int  policy_string(const wchar_t *name, wchar_t *out, int cap);   /* streng-politik (DataDir, DefaultsFile, Language) */
+void defaults_load(void);                      /* fælles standarder: læs filen (kaldes af settings_load) */
+int  defaults_int(const wchar_t *sec, const wchar_t *key, int builtin, int *out);
+int  defaults_str(const wchar_t *sec, const wchar_t *key, wchar_t *out, int cap);
+int  defaults_value_ok(const wchar_t *key, int v, int builtin);   /* må standardfilen sætte denne værdi? */
+int  defaults_status(wchar_t *out, int cap);
+void defaults_reset(void);
+void defaults_sites(void);                     /* nye forbindelser fra standardfilen (én gang pr. navn) */
+void evlog_write(int cat, int lvl, const char *msg);
+int  evlog_register(int on);                   /* /registrer-haendelseslog (kræver administrator) */
+int  evlog_registered(void);
+void custom_dir_get(wchar_t *out, int cap);    /* egen datamappe (HKCU) eller politik – tom = ingen */
+int  custom_dir_set(const wchar_t *dir);       /* gem/ryd pegepind til egen datamappe */
+int  data_move(int mode, const wchar_t *dir, char *err, int errn);   /* 0 AppData, 1 bærbar, 2 egen mappe */
+int  data_mode(void);                          /* nuværende: 0 AppData, 1 bærbar, 2 egen mappe, 3 politik/test */
+void backup_after_change(void);                /* automatisk backup, hvis data er ændret */
+int  backup_take(int force, wchar_t *name, int cap);   /* 0 = taget, 1 = intet ændret, -1 = fejl */
+int  backup_list(wchar_t ***names);            /* nyeste først */
+int  backup_restore(const wchar_t *name, char *err, int errn);
+void backup_dir(wchar_t *out, int cap);
+void backup_clear(void);                      /* overskriv og slet alle backupper */
+int  glossary_count(void);
+const wchar_t *glossary_term(int i);
+const wchar_t *glossary_text(int i);
+extern int g_skipSaveOnExit;
+
 /* ---------- tls.c ---------- */
 typedef struct Tls Tls;
 int  tls_cred(CredHandle *cred);
@@ -323,6 +366,8 @@ void tls_free(Tls *t);
 int  tls_verify(Tls *t, char *problem, int pn, char *fp, int fpn, char *desc, int dn);
 const char *tls_info(Tls *t, char *out, int n);
 void tls_set13(int on);
+void tls_set_policy(int only13, int strictRev);
+int  winhttp_tls_setup(void *ses);           /* TLS-versioner til WinHTTP-sessioner; -1 = kan ikke opfyldes */
 int  winhttp_cert_revoked(void *req);
 int  cert_check(PCCERT_CONTEXT cert, const wchar_t *host, char *problem, int pn, char *fp, int fpn, char *desc, int dn);
 

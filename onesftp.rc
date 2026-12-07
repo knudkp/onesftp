@@ -15,6 +15,7 @@ IDR_HELP_DA RCDATA "sprog/hjaelp-da.txt"
 IDR_HELP_DE RCDATA "sprog/hilfe-de.txt"
 IDR_HELP_EN RCDATA "sprog/help-en.txt"
 1 RT_MANIFEST "onesftp.manifest"
+1 MESSAGETABLE "haendelseslog.bin"
 
 IDR_MENU MENU
 BEGIN
@@ -96,19 +97,19 @@ BEGIN
     POPUP "&Indstillinger"
     BEGIN
         MENUITEM "&Indstillinger...", IDM_SETTINGS
+        POPUP "S&prog"
+        BEGIN
+            MENUITEM "Dansk", IDM_LANG_DA
+            MENUITEM "Deutsch", IDM_LANG_DE
+            MENUITEM "English", IDM_LANG_EN
+            MENUITEM SEPARATOR
+            MENUITEM "&Automatisk (følg Windows)", IDM_LANG_AUTO
+        END
         MENUITEM SEPARATOR
         MENUITEM "&Eksportér indstillinger...", IDM_EXPORT
         MENUITEM "I&mportér indstillinger...", IDM_IMPORT
         MENUITEM SEPARATOR
         MENUITEM "&Bærbar tilstand (data ved siden af programmet)...", IDM_PORTABLE
-    END
-    POPUP "S&prog"
-    BEGIN
-        MENUITEM "Dansk", IDM_LANG_DA
-        MENUITEM "Deutsch", IDM_LANG_DE
-        MENUITEM "English", IDM_LANG_EN
-        MENUITEM SEPARATOR
-        MENUITEM "&Automatisk (følg Windows)", IDM_LANG_AUTO
     END
     POPUP "&Hjælp"
     BEGIN
@@ -213,83 +214,172 @@ BEGIN
     PUSHBUTTON      "Annullér", IDCANCEL, 203, 174, 50, 15
 END
 
-IDD_SETTINGS DIALOGEX 0, 0, 362, 300
+IDD_SETTINGS DIALOGEX 0, 0, 486, 312
 STYLE DS_MODALFRAME | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
 CAPTION "Indstillinger"
 FONT 9, "Segoe UI", 400, 0, 0x1
 BEGIN
-    PUSHBUTTON      "Generelt", IDC_S_PGGEN, 7, 6, 70, 16
-    PUSHBUTTON      "Sikkerhed", IDC_S_PGSEC, 80, 6, 70, 16
-    PUSHBUTTON      "Forbindelse", IDC_S_PGCON, 153, 6, 70, 16
+    /* menutræet til venstre – fyldes af koden */
+    CONTROL         "", IDC_S_TREE, "SysTreeView32", TVS_HASBUTTONS | TVS_SHOWSELALWAYS | TVS_FULLROWSELECT | TVS_TRACKSELECT | TVS_NOHSCROLL | WS_BORDER | WS_TABSTOP, 7, 7, 128, 277
 
-    /* Siderne: placeres i en rullebar rude (7,26 - 355,272) af koden. "?"-ikoner laves af koden (til venstre for felterne, x=14). */
-    LTEXT           "Editor til F4 (fx notepad.exe eller sti til Code.exe):", IDC_S_GL1, 26, 32, 300, 9
-    EDITTEXT        IDC_S_EDITOR, 26, 43, 240, 13, ES_AUTOHSCROLL
-    PUSHBUTTON      "Gennemse...", IDC_S_BROWSE, 270, 42, 56, 15
-    AUTOCHECKBOX    "Bekræft før sletning", IDC_S_CONFDEL, 26, 64, 300, 10
-    AUTOCHECKBOX    "Spørg før eksisterende filer overskrives", IDC_S_CONFOW, 26, 77, 300, 10
-    AUTOCHECKBOX    "Vis skjulte filer (fx .htaccess)", IDC_S_HIDDEN, 26, 90, 300, 10
-    AUTOCHECKBOX    "Bevar filernes tidsstempler ved overførsel", IDC_S_KEEPTIME, 26, 103, 300, 10
-    AUTOCHECKBOX    "Lokale filer slettes til papirkurven", IDC_S_RECYCLE, 26, 116, 300, 10
-    AUTOCHECKBOX    "Husk vinduets placering og størrelse", IDC_S_REMPOS, 26, 129, 300, 10
-    LTEXT           "Startmappe i venstre panel:", IDC_S_GL2, 26, 150, 300, 9
-    COMBOBOX        IDC_S_LMODE, 26, 161, 100, 60, CBS_DROPDOWNLIST | WS_TABSTOP
-    EDITTEXT        IDC_S_LDIR, 130, 161, 136, 13, ES_AUTOHSCROLL
-    PUSHBUTTON      "Gennemse...", IDC_S_LBROWSE, 270, 160, 56, 15
-    LTEXT           "Startmappe i højre panel:", IDC_S_GL3, 26, 182, 300, 9
-    COMBOBOX        IDC_S_RMODE, 26, 193, 100, 60, CBS_DROPDOWNLIST | WS_TABSTOP
-    EDITTEXT        IDC_S_RDIR, 130, 193, 136, 13, ES_AUTOHSCROLL
-    PUSHBUTTON      "Gennemse...", IDC_S_RBROWSE, 270, 192, 56, 15
+    /* Siderne: felterne står her, som om ruden lå i (7,26); koden flytter dem ind i den rullebare rude (139,7 - 479,284).
+       Hver side har overskrift + forklaring øverst (fælles felter); sidens egne felter starter i y=76.
+       "?"-ikoner laves af koden (til venstre for felterne). */
+    LTEXT           "", IDC_S_PTITLE, 26, 30, 300, 16
+    LTEXT           "", IDC_S_PDESC, 26, 49, 300, 22
 
-    AUTOCHECKBOX    "Kun stærk kryptografi (SSH: ingen SHA1, CBC eller DSA)", IDC_S_STRONG, 26, 32, 300, 10
-    AUTOCHECKBOX    "Tillad TLS 1.3 til FTPS (falder ellers tilbage til TLS 1.2)", IDC_S_TLS13, 26, 45, 300, 10
-    AUTOCHECKBOX    "Streng værtskontrol – afvis servere, der ikke er godkendt før", IDC_S_STRICT, 26, 58, 300, 10
-    AUTOCHECKBOX    "Advar før login over ukrypteret FTP eller http", IDC_S_WARNPLAIN, 26, 71, 300, 10
-    AUTOCHECKBOX    "FTP: send altid data til serverens egen IP (ikke en anden maskine)", IDC_S_PASV, 26, 84, 300, 10
-    AUTOCHECKBOX    "Marker downloadede filer som ""hentet fra internettet"" (SmartScreen)", IDC_S_MOTW, 26, 97, 300, 10
-    AUTOCHECKBOX    "Beskyt kodevinduer mod skærmoptagelse og fjernsupport", IDC_S_CAPTURE, 26, 110, 300, 10
-    AUTOCHECKBOX    "Ryd udklipsholderen 30 sek. efter ""Kopiér sti""", IDC_S_CLIP, 26, 123, 300, 10
-    AUTOCHECKBOX    "Søg efter opdateringer automatisk (én gang i døgnet)", IDC_S_UPDATE, 26, 136, 300, 10
-    AUTOCHECKBOX    "Lås OneSFTP, når Windows låses eller går i dvale", IDC_S_LOCKWIN, 26, 149, 300, 10
-    AUTOCHECKBOX    "Gem aldrig adgangskoder (spørg ved hver forbindelse)", IDC_S_NOSAVE, 26, 162, 300, 10
-    AUTOCHECKBOX    "Før overførselslog (upload, download, sletning ...)", IDC_S_XLOG, 26, 175, 200, 10
-    PUSHBUTTON      "Åbn log", IDC_S_OPENLOG, 270, 173, 56, 14
-    AUTOCHECKBOX    "Gem programmets log på disken (onesftp.log), også mellem starter", IDC_S_LOGDISK, 26, 190, 300, 10
-    AUTOCHECKBOX    "Indlæs kun programdele (DLL'er) fra Microsoft – blokerer fremmede tilføjelser", IDC_S_MSDLL, 26, 203, 300, 10
-    AUTOCHECKBOX    "Ekstra hærdning (ACG, EAF/IAF, streng håndtagskontrol, sidekanaler m.m.)", IDC_S_EXTRAHARD, 26, 216, 300, 10
-    LTEXT           "Afbryd/lås efter", IDC_S_SL1, 26, 235, 70, 9
-    EDITTEXT        IDC_S_IDLE, 102, 233, 28, 13, ES_NUMBER
-    LTEXT           "min. uden aktivitet (0 = aldrig)", IDC_S_SL2, 134, 235, 200, 9
-    LTEXT           "Rettigheder ved upload:", IDC_S_SL3, 26, 254, 84, 9
-    COMBOBOX        IDC_S_PERMMODE, 112, 252, 150, 60, CBS_DROPDOWNLIST | WS_TABSTOP
-    LTEXT           "Faste – filer:", IDC_S_SL4, 26, 272, 84, 9
-    EDITTEXT        IDC_S_FPERM, 112, 270, 30, 13, ES_AUTOHSCROLL
-    LTEXT           "mapper:", IDC_S_SL5, 148, 272, 30, 9
-    EDITTEXT        IDC_S_DPERM, 180, 270, 30, 13, ES_AUTOHSCROLL
-    LTEXT           "Master-adgangskode:", IDC_S_SL6, 26, 292, 80, 9
-    COMBOBOX        IDC_S_VLEVEL, 112, 290, 136, 60, CBS_DROPDOWNLIST | WS_TABSTOP
-    PUSHBUTTON      "Skift kode...", IDC_S_MASTERSET, 254, 289, 72, 15
-    LTEXT           "", IDC_S_MASTERST, 26, 309, 300, 28
+    /* oversigtssider (Generelt, Forbindelse, System) */
+    LTEXT           "", IDC_S_OVTEXT, 26, 76, 300, 190
 
-    LTEXT           "Åbn nye forbindelser i:", IDC_S_FL1, 26, 34, 104, 9
-    COMBOBOX        IDC_S_CONNPANEL, 132, 32, 150, 60, CBS_DROPDOWNLIST | WS_TABSTOP
-    LTEXT           "Opgiv at forbinde efter", IDC_S_FL2, 26, 55, 104, 9
-    EDITTEXT        IDC_S_TIMEOUT, 132, 53, 30, 13, ES_NUMBER
-    LTEXT           "sek. (5-120)", IDC_S_FL3, 168, 55, 150, 9
-    LTEXT           "Send livstegn efter", IDC_S_FL4, 26, 75, 104, 9
-    EDITTEXT        IDC_S_KEEPALIVE, 132, 73, 30, 13, ES_NUMBER
-    LTEXT           "sek. uden aktivitet (0 = fra)", IDC_S_FL5, 168, 75, 150, 9
-    LTEXT           "Maks. upload:", IDC_S_FL6, 26, 97, 104, 9
-    EDITTEXT        IDC_S_LIMUP, 132, 95, 44, 13, ES_NUMBER
-    LTEXT           "KB/s (0 = ubegrænset)", IDC_S_FL7, 182, 97, 150, 9
-    LTEXT           "Maks. download:", IDC_S_FL8, 26, 115, 104, 9
-    EDITTEXT        IDC_S_LIMDN, 132, 113, 44, 13, ES_NUMBER
-    LTEXT           "KB/s (0 = ubegrænset)", IDC_S_FL9, 182, 115, 150, 9
+    /* Sikkerhed – oversigt */
+    LTEXT           "", IDC_S_SECSCORE, 26, 76, 300, 12
+    CONTROL         "", IDC_S_SECLIST, "SysListView32", LVS_REPORT | LVS_SINGLESEL | LVS_NOCOLUMNHEADER | LVS_SHOWSELALWAYS | WS_BORDER | WS_TABSTOP, 26, 92, 300, 150
+    PUSHBUTTON      "Brug anbefalede sikkerhedsindstillinger", IDC_S_SECREC, 26, 248, 160, 16
 
-    PUSHBUTTON      "Eksportér...", IDC_S_EXPORT, 7, 280, 60, 15
-    PUSHBUTTON      "Importér...", IDC_S_IMPORT, 70, 280, 60, 15
-    DEFPUSHBUTTON   "OK", IDOK, 246, 280, 50, 15
-    PUSHBUTTON      "Annullér", IDCANCEL, 303, 280, 50, 15
+    /* Generelt → Filer og editor */
+    LTEXT           "Editor til F4 (fx notepad.exe eller sti til Code.exe):", IDC_S_GL1, 26, 76, 300, 9
+    EDITTEXT        IDC_S_EDITOR, 26, 87, 240, 13, ES_AUTOHSCROLL
+    PUSHBUTTON      "Gennemse...", IDC_S_BROWSE, 270, 86, 56, 15
+    AUTOCHECKBOX    "Bekræft før sletning", IDC_S_CONFDEL, 26, 108, 300, 10
+    AUTOCHECKBOX    "Spørg før eksisterende filer overskrives", IDC_S_CONFOW, 26, 121, 300, 10
+    AUTOCHECKBOX    "Bevar filernes tidsstempler ved overførsel", IDC_S_KEEPTIME, 26, 134, 300, 10
+    AUTOCHECKBOX    "Lokale filer slettes til papirkurven", IDC_S_RECYCLE, 26, 147, 300, 10
+    AUTOCHECKBOX    "Husk vinduets placering og størrelse", IDC_S_REMPOS, 26, 160, 300, 10
+
+    /* Generelt → Startmapper */
+    LTEXT           "Startmappe i venstre panel:", IDC_S_GL2, 26, 76, 300, 9
+    COMBOBOX        IDC_S_LMODE, 26, 87, 100, 60, CBS_DROPDOWNLIST | WS_TABSTOP
+    EDITTEXT        IDC_S_LDIR, 130, 87, 136, 13, ES_AUTOHSCROLL
+    PUSHBUTTON      "Gennemse...", IDC_S_LBROWSE, 270, 86, 56, 15
+    LTEXT           "Startmappe i højre panel:", IDC_S_GL3, 26, 108, 300, 9
+    COMBOBOX        IDC_S_RMODE, 26, 119, 100, 60, CBS_DROPDOWNLIST | WS_TABSTOP
+    EDITTEXT        IDC_S_RDIR, 130, 119, 136, 13, ES_AUTOHSCROLL
+    PUSHBUTTON      "Gennemse...", IDC_S_RBROWSE, 270, 118, 56, 15
+
+    /* Generelt → Visning */
+    LTEXT           "Tema:", IDC_S_VL1, 26, 78, 80, 9
+    COMBOBOX        IDC_S_THEME, 112, 76, 150, 60, CBS_DROPDOWNLIST | WS_TABSTOP
+    AUTOCHECKBOX    "Vis skjulte filer (fx .htaccess)", IDC_S_HIDDEN, 26, 98, 300, 10
+    LTEXT           "Egne farver vælges i menuen Vis → Tema → Tilpas egne farver.", IDC_S_VL2, 26, 116, 300, 18
+
+    /* Generelt → Sprog og format */
+    LTEXT           "Sprog:", IDC_S_LL1, 26, 78, 80, 9
+    COMBOBOX        IDC_S_LANG, 112, 76, 150, 60, CBS_DROPDOWNLIST | WS_TABSTOP
+    LTEXT           "Datoformat:", IDC_S_LL2, 26, 98, 80, 9
+    COMBOBOX        IDC_S_DATEFMT, 112, 96, 150, 60, CBS_DROPDOWNLIST | WS_TABSTOP
+    LTEXT           "Loggen skrives altid på dansk, så logfiler fra flere pc'er kan sammenlignes. Sproget kan også skiftes i menuen Indstillinger → Sprog.", IDC_S_LL3, 26, 118, 300, 28
+
+    /* Sikkerhed → Kryptering og servere */
+    AUTOCHECKBOX    "Kun stærk kryptografi (SSH: ingen SHA1, CBC eller DSA)", IDC_S_STRONG, 26, 76, 300, 10
+    LTEXT           "TLS-version (FTPS, WebDAV, S3, Azure):", IDC_S_TLSL, 26, 93, 150, 9
+    COMBOBOX        IDC_S_TLSVER, 176, 91, 150, 60, CBS_DROPDOWNLIST | WS_TABSTOP
+    AUTOCHECKBOX    "Streng kontrol af tilbagekaldte certifikater (afvis, hvis status ikke kan tjekkes)", IDC_S_REVOKE, 26, 110, 300, 10, BS_MULTILINE
+    AUTOCHECKBOX    "Streng værtskontrol – afvis servere, der ikke er godkendt før", IDC_S_STRICT, 26, 123, 300, 10
+    AUTOCHECKBOX    "Advar før login over ukrypteret FTP eller http", IDC_S_WARNPLAIN, 26, 136, 300, 10
+    AUTOCHECKBOX    "Bloker ukrypterede forbindelser (FTP uden TLS, http og TFTP)", IDC_S_BLOCKPLAIN, 26, 149, 300, 10
+    AUTOCHECKBOX    "FTP: send altid data til serverens egen IP (ikke en anden maskine)", IDC_S_PASV, 26, 162, 300, 10
+
+    /* Sikkerhed → Adgangskoder og låsning */
+    LTEXT           "Master-adgangskode:", IDC_S_SL6, 26, 78, 80, 9
+    COMBOBOX        IDC_S_VLEVEL, 112, 76, 136, 60, CBS_DROPDOWNLIST | WS_TABSTOP
+    PUSHBUTTON      "Skift kode...", IDC_S_MASTERSET, 254, 75, 72, 15
+    LTEXT           "", IDC_S_MASTERST, 26, 94, 300, 28
+    AUTOCHECKBOX    "Gem aldrig adgangskoder (spørg ved hver forbindelse)", IDC_S_NOSAVE, 26, 128, 300, 10
+    AUTOCHECKBOX    "Lås OneSFTP, når Windows låses eller går i dvale", IDC_S_LOCKWIN, 26, 141, 300, 10
+    LTEXT           "Afbryd/lås efter", IDC_S_SL1, 26, 159, 70, 9
+    EDITTEXT        IDC_S_IDLE, 102, 157, 28, 13, ES_NUMBER
+    LTEXT           "min. uden aktivitet (0 = aldrig)", IDC_S_SL2, 134, 159, 190, 9
+    AUTOCHECKBOX    "Ryd udklipsholderen 30 sek. efter ""Kopiér sti""", IDC_S_CLIP, 26, 177, 300, 10
+    AUTOCHECKBOX    "Beskyt kodevinduer mod skærmoptagelse og fjernsupport", IDC_S_CAPTURE, 26, 190, 300, 10
+
+    /* Sikkerhed → Beskyttelse */
+    AUTOCHECKBOX    "Marker downloadede filer som ""hentet fra internettet"" (SmartScreen)", IDC_S_MOTW, 26, 76, 300, 10
+    LTEXT           "Hentede programfiler (.exe, .ps1, .bat ...):", IDC_S_EXEL, 26, 93, 150, 9
+    COMBOBOX        IDC_S_EXEDL, 176, 91, 150, 60, CBS_DROPDOWNLIST | WS_TABSTOP
+    AUTOCHECKBOX    "Ryd historik ved lukning (seneste mapper)", IDC_S_CLEARHIST, 26, 110, 300, 10
+    AUTOCHECKBOX    "Indlæs kun programdele (DLL'er) fra Microsoft – blokerer fremmede tilføjelser", IDC_S_MSDLL, 26, 123, 300, 10
+    AUTOCHECKBOX    "Ekstra hærdning (ACG, EAF/IAF, streng håndtagskontrol, sidekanaler m.m.)", IDC_S_EXTRAHARD, 26, 136, 300, 10
+
+    /* Sikkerhed → Rettigheder */
+    LTEXT           "Rettigheder ved upload:", IDC_S_SL3, 26, 78, 84, 9
+    COMBOBOX        IDC_S_PERMMODE, 112, 76, 150, 60, CBS_DROPDOWNLIST | WS_TABSTOP
+    LTEXT           "Faste – filer:", IDC_S_SL4, 26, 97, 84, 9
+    EDITTEXT        IDC_S_FPERM, 112, 95, 30, 13, ES_AUTOHSCROLL
+    LTEXT           "mapper:", IDC_S_SL5, 148, 97, 30, 9
+    EDITTEXT        IDC_S_DPERM, 180, 95, 30, 13, ES_AUTOHSCROLL
+
+    /* Sikkerhed → Log og revision */
+    AUTOCHECKBOX    "Før overførselslog (upload, download, sletning ...)", IDC_S_XLOG, 26, 78, 200, 10
+    PUSHBUTTON      "Åbn log", IDC_S_OPENLOG, 270, 76, 56, 14
+    AUTOCHECKBOX    "Gem programmets log på disken (onesftp.log), også mellem starter", IDC_S_LOGDISK, 26, 94, 300, 10
+    AUTOCHECKBOX    "Skriv revisionslog til Windows' hændelseslog (til firmaets overvågning/SIEM)", IDC_S_EVLOG, 26, 107, 300, 10, BS_MULTILINE
+    PUSHBUTTON      "Registrér i hændelsesloggen...", IDC_S_EVREG, 26, 123, 120, 15
+    LTEXT           "", IDC_S_EVNOTE, 152, 124, 174, 28
+
+    /* Forbindelse → Tidsgrænser */
+    LTEXT           "Åbn nye forbindelser i:", IDC_S_FL1, 26, 78, 104, 9
+    COMBOBOX        IDC_S_CONNPANEL, 132, 76, 150, 60, CBS_DROPDOWNLIST | WS_TABSTOP
+    LTEXT           "Opgiv at forbinde efter", IDC_S_FL2, 26, 99, 104, 9
+    EDITTEXT        IDC_S_TIMEOUT, 132, 97, 30, 13, ES_NUMBER
+    LTEXT           "sek. (5-120)", IDC_S_FL3, 168, 99, 150, 9
+    LTEXT           "Send livstegn efter", IDC_S_FL4, 26, 119, 104, 9
+    EDITTEXT        IDC_S_KEEPALIVE, 132, 117, 30, 13, ES_NUMBER
+    LTEXT           "sek. uden aktivitet (0 = fra)", IDC_S_FL5, 168, 119, 150, 9
+
+    /* Forbindelse → Hastighed */
+    LTEXT           "Maks. upload:", IDC_S_FL6, 26, 78, 104, 9
+    EDITTEXT        IDC_S_LIMUP, 132, 76, 44, 13, ES_NUMBER
+    LTEXT           "KB/s (0 = ubegrænset)", IDC_S_FL7, 182, 78, 150, 9
+    LTEXT           "Maks. download:", IDC_S_FL8, 26, 98, 104, 9
+    EDITTEXT        IDC_S_LIMDN, 132, 96, 44, 13, ES_NUMBER
+    LTEXT           "KB/s (0 = ubegrænset)", IDC_S_FL9, 182, 98, 150, 9
+
+    /* System → Datamappe */
+    LTEXT           "Dine data (indstillinger, forbindelser og godkendte servere) ligger her:", IDC_S_DDL1, 26, 76, 300, 9
+    EDITTEXT        IDC_S_DDPATH, 26, 87, 240, 13, ES_AUTOHSCROLL | ES_READONLY
+    PUSHBUTTON      "Åbn mappen", IDC_S_DDOPEN, 270, 86, 56, 15
+    LTEXT           "Flyt data til:", IDC_S_DDL2, 26, 112, 60, 9
+    COMBOBOX        IDC_S_DDMODE, 90, 110, 236, 60, CBS_DROPDOWNLIST | WS_TABSTOP
+    EDITTEXT        IDC_S_DDDIR, 26, 128, 240, 13, ES_AUTOHSCROLL
+    PUSHBUTTON      "Gennemse...", IDC_S_DDBROWSE, 270, 127, 56, 15
+    PUSHBUTTON      "Flyt data nu...", IDC_S_DDMOVE, 26, 147, 90, 16
+    LTEXT           "Dataene flyttes med det samme, og de gamle filer overskrives og slettes bagefter, så der ikke ligger kopier af dine koder tilbage. En mappe på et netværksdrev følger dig, hvis du logger på flere pc'er – men gemte koder kan kun bruges af din Windows-bruger (eller med master-adgangskoden).", IDC_S_DDNOTE, 26, 170, 300, 44
+
+    /* System → Backup og gendannelse */
+    AUTOCHECKBOX    "Tag automatisk backup, når indstillinger eller forbindelser ændres (de 10 seneste gemmes)", IDC_S_BKAUTO, 26, 76, 300, 18, BS_MULTILINE
+    LISTBOX         IDC_S_BKLIST, 26, 98, 300, 94, LBS_NOINTEGRALHEIGHT | WS_VSCROLL | WS_TABSTOP | LBS_NOTIFY
+    PUSHBUTTON      "Tag backup nu", IDC_S_BKNOW, 26, 196, 88, 15
+    PUSHBUTTON      "Gendan valgte...", IDC_S_BKREST, 118, 196, 104, 15
+    PUSHBUTTON      "Åbn backupmappen", IDC_S_BKOPEN, 226, 196, 100, 15
+    LTEXT           "Backupperne ligger i datamappen under \\backup. Adgangskoder i dem er krypteret som i originalen. Vil du flytte alt til en anden pc, så brug Eksportér nederst.", IDC_S_BKNOTE, 26, 216, 300, 28
+
+    /* System → Opdateringer */
+    AUTOCHECKBOX    "Søg efter opdateringer automatisk (én gang i døgnet)", IDC_S_UPDATE, 26, 76, 300, 10
+    PUSHBUTTON      "Søg efter opdatering nu", IDC_S_UPNOW, 26, 92, 110, 15
+    LTEXT           "", IDC_S_UPVER, 26, 114, 300, 36
+
+    /* System → Organisation (enterprise) */
+    LTEXT           "", IDC_S_ORGSTAT, 26, 76, 300, 70
+    LTEXT           "Fælles standarder – fil på netværket (fx \\\\server\\it\\onesftp-standard.ini):", IDC_S_DEFL, 26, 152, 300, 9
+    EDITTEXT        IDC_S_DEFFILE, 26, 163, 240, 13, ES_AUTOHSCROLL
+    PUSHBUTTON      "Gennemse...", IDC_S_DEFBROWSE, 270, 162, 56, 15
+    LTEXT           "", IDC_S_DEFNOTE, 26, 181, 300, 44
+    PUSHBUTTON      "Lav standardfil ud fra mine indstillinger...", IDC_S_DEFMAKE, 26, 228, 160, 15
+
+    /* System → Ordbog */
+    LISTBOX         IDC_S_ORDLIST, 26, 76, 130, 190, LBS_NOINTEGRALHEIGHT | WS_VSCROLL | WS_TABSTOP | LBS_NOTIFY
+    LTEXT           "", IDC_S_ORDTEXT, 164, 78, 162, 186
+
+    /* Donation */
+    LTEXT           "OneSFTP er gratis og bygget på åben kildekode (MIT-licens). Programmet er lavet af Knud Kjølhede Petersen – uden reklamer, uden sporing og uden abonnement.", IDC_S_DL1, 26, 76, 300, 24
+    LTEXT           "Har du glæde af OneSFTP, må du meget gerne give en lille donation. Den er helt frivillig – programmet virker fuldt ud uden – men den hjælper med at holde OneSFTP opdateret og sikkert.", IDC_S_DL2, 26, 104, 300, 32
+    PUSHBUTTON      "Donér via PayPal...", IDC_S_DONATE, 26, 142, 110, 17
+    LTEXT           "Åbner paypal.me/knudkp i din browser.", IDC_S_DL3, 142, 146, 184, 9
+
+    PUSHBUTTON      "Eksportér...", IDC_S_EXPORT, 7, 291, 60, 15
+    PUSHBUTTON      "Importér...", IDC_S_IMPORT, 70, 291, 60, 15
+    DEFPUSHBUTTON   "OK", IDOK, 372, 291, 50, 15
+    PUSHBUTTON      "Annullér", IDCANCEL, 429, 291, 50, 15
 END
 
 IDD_LOCK DIALOGEX 0, 0, 270, 124
@@ -343,8 +433,8 @@ BEGIN
 END
 
 VS_VERSION_INFO VERSIONINFO
-FILEVERSION 1,7,2,0
-PRODUCTVERSION 1,7,2,0
+FILEVERSION 1,7,3,0
+PRODUCTVERSION 1,7,3,0
 FILEOS 0x40004
 FILETYPE 0x1
 BEGIN
@@ -354,12 +444,12 @@ BEGIN
         BEGIN
             VALUE "CompanyName", "Knud Kjølhede Petersen"
             VALUE "FileDescription", "OneSFTP – filoverførselsklient (SFTP, FTP(S), WebDAV, S3, Azure, SMB m.fl.)"
-            VALUE "FileVersion", "1.7.2"
+            VALUE "FileVersion", "1.7.3"
             VALUE "InternalName", "OneSFTP"
             VALUE "LegalCopyright", "© 2026 Knud Kjølhede Petersen"
             VALUE "OriginalFilename", "OneSFTP.exe"
             VALUE "ProductName", "OneSFTP"
-            VALUE "ProductVersion", "1.7.2"
+            VALUE "ProductVersion", "1.7.3"
         END
     END
     BLOCK "VarFileInfo"

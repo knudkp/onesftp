@@ -11,6 +11,7 @@
  */
 #define LOG_CAT LC_SECURITY
 #include "onesftp.h"
+#include <shlobj.h>
 #include <bcrypt.h>
 #include <openssl/kdf.h>
 #include <openssl/core_names.h>
@@ -771,6 +772,7 @@ void vault_reset_all(void)
         fpath(files[i], p);
         wipe_file(p);                                   /* overskriv før sletning */
     }
+    backup_clear();                                     /* også backupperne */
 }
 
 /* ---------------- bærbar tilstand: flyt alle data ---------------- */
@@ -816,23 +818,68 @@ int portable_target_has_data(int on)
    (bærbar + master-adgangskode: kun AES-256-GCM, så de kan bruges på andre pc'er).
    wipeOld=1: de gamle filer overskrives og slettes bagefter. Fra bærbar tilbage slettes OneSFTP-data
    altid – ellers ville programmet stadig starte bærbart. */
+static int data_move_ex(int mode, const wchar_t *dir, int wipe, char *err, int errn);
 int portable_switch(int on, int wipeOld, char *err, int errn)
 {
+    if (!!on == !!portable_active()) { err[0] = 0; return 0; }
+    return data_move_ex(on ? 1 : 0, NULL, on ? wipeOld : 1, err, errn);
+}
+
+int data_move(int mode, const wchar_t *dir, char *err, int errn) { return data_move_ex(mode, dir, 1, err, errn); }
+
+/* flyt alle data: 0 = AppData, 1 = bærbar (ved siden af programmet), 2 = en mappe brugeren vælger.
+   Data læses med den nuværende beskyttelse og skrives med den nye (bærbar bruger kun master-nøglen).
+   De gamle filer overskrives og slettes bagefter, så der ikke ligger kopier af koder tilbage. */
+static int data_move_ex(int mode, const wchar_t *dir, int wipe, char *err, int errn)
+{
     err[0] = 0;
-    if (!!on == !!portable_active()) return 0;
+    if (policy_locked(L"DataDir")) { scpy(err, "Datamappen er fastsat af din organisation.", (size_t)errn); return -1; }
     if (vault_enabled() && !g_haveKey) {
         scpy(err, "Lås master-adgangskoden op først – ellers kan dine gemte koder ikke flyttes.", (size_t)errn);
         return -1;
     }
     wchar_t from[MAX_PATH], to[MAX_PATH];
     app_dir(from, MAX_PATH);
-    if (on) portable_dir(to, MAX_PATH);
-    else appdata_dir(to, MAX_PATH);
-    if (!to[0] || !_wcsicmp(from, to)) { scpy(err, "Mappen kunne ikke findes.", (size_t)errn); return -1; }
+    if (mode == 1) portable_dir(to, MAX_PATH);
+    else if (mode == 2) {
+        if (!dir || wcslen(dir) < 3 || wcslen(dir) > MAX_PATH - 40) { scpy(err, "Vælg en mappe.", (size_t)errn); return -1; }
+        wchar_t full[MAX_PATH];
+        if (!GetFullPathNameW(dir, MAX_PATH, full, NULL)) { scpy(err, "Mappen er ugyldig.", (size_t)errn); return -1; }
+        size_t l = wcslen(full);
+        while (l > 3 && full[l - 1] == L'\\') full[--l] = 0;
+        wcpy(to, full, MAX_PATH);
+        wchar_t pd[MAX_PATH];
+        portable_dir(pd, MAX_PATH);
+        if (!_wcsicmp(to, pd)) mode = 1;                    /* den bærbare mappe: brug bærbar tilstand */
+    } else appdata_dir(to, MAX_PATH);
+    if (!to[0] || !_wcsicmp(from, to)) { scpy(err, mode == 2 ? "Dine data ligger allerede i den mappe." : "Mappen kunne ikke findes.", (size_t)errn); return -1; }
+    {                                                      /* ikke inde i den nuværende datamappe (fx backup) */
+        size_t fl = wcslen(from);
+        if (!_wcsnicmp(to, from, fl) && to[fl] == L'\\') { scpy(err, "Vælg en mappe uden for den nuværende datamappe.", (size_t)errn); return -1; }
+    }
+    if (mode == 2) {
+        WIN32_FIND_DATAW fd;
+        wchar_t pat[MAX_PATH];
+        _snwprintf(pat, MAX_PATH, L"%s\\settings.ini", to);
+        HANDLE f = FindFirstFileW(pat, &fd);
+        if (f != INVALID_HANDLE_VALUE) {
+            FindClose(f);
+            scpy(err, "Der ligger allerede OneSFTP-data i mappen. Vælg en tom mappe (eller slet de gamle filer først).", (size_t)errn);
+            return -1;
+        }
+        SHCreateDirectoryExW(NULL, to, NULL);
+    }
     int created = CreateDirectoryW(to, NULL);
     if (!created && GetLastError() != ERROR_ALREADY_EXISTS) {
-        snprintf(err, (size_t)errn, "Mappen kan ikke oprettes: %ls. Ligger programmet et sted, hvor du ikke må skrive (fx under Programmer)?", to);
+        snprintf(err, (size_t)errn, "Mappen kan ikke oprettes: %ls. Har du lov til at skrive dér (fx ikke under Programmer)?", to);
         return -1;
+    }
+    {
+        DWORD a = GetFileAttributesW(to);
+        if (a == INVALID_FILE_ATTRIBUTES || (a & FILE_ATTRIBUTE_REPARSE_POINT)) {
+            scpy(err, "Mappen må ikke være en genvej (junction/symbolsk link).", (size_t)errn);
+            return -1;
+        }
     }
     wchar_t t[MAX_PATH];
     _snwprintf(t, MAX_PATH, L"%s\\skrivetest.tmp", to);
@@ -869,22 +916,53 @@ int portable_switch(int on, int wipeOld, char *err, int errn)
         scpy(err, "Dine data kunne ikke skrives i den nye mappe. Intet er ændret.", (size_t)errn);
         return -1;
     }
+    if (custom_dir_set(mode == 2 ? to : NULL)) {           /* pegepinden til den nye mappe */
+        dir_files(to, NULL);
+        if (created) RemoveDirectoryW(to);
+        app_dir_override(NULL);
+        scpy(err, "Den nye placering kunne ikke gemmes. Intet er ændret.", (size_t)errn);
+        return -1;
+    }
     log_reopen();                                          /* programmets log fortsætter i den nye mappe */
+    {                                                      /* backupper flytter med */
+        wchar_t ob[MAX_PATH], nb[MAX_PATH];
+        _snwprintf(ob, MAX_PATH, L"%s\\backup", from);
+        _snwprintf(nb, MAX_PATH, L"%s\\backup", to);
+        if (GetFileAttributesW(ob) != INVALID_FILE_ATTRIBUTES && !MoveFileExW(ob, nb, MOVEFILE_COPY_ALLOWED)) {
+            wchar_t pat[MAX_PATH];                         /* kan de ikke flyttes, slettes de (de indeholder koder) */
+            _snwprintf(pat, MAX_PATH, L"%s\\*", ob);
+            WIN32_FIND_DATAW fd;
+            HANDLE f = FindFirstFileW(pat, &fd);
+            if (f != INVALID_HANDLE_VALUE) {
+                do {
+                    if (!(fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) || fd.cFileName[0] == L'.') continue;
+                    wchar_t sub[MAX_PATH];
+                    _snwprintf(sub, MAX_PATH, L"%s\\%s", ob, fd.cFileName);
+                    dir_files(sub, NULL);
+                    RemoveDirectoryW(sub);
+                } while (FindNextFileW(f, &fd));
+                FindClose(f);
+            }
+            RemoveDirectoryW(ob);
+        }
+    }
     int warn = 0;
-    if (!on || wipeOld) {
-        dir_files(from, NULL);
-        if (!RemoveDirectoryW(from) && !on) {              /* fx andre filer i mappen: omdøb, så den ikke bruges */
+    if (wipe) dir_files(from, NULL);
+    if (wipe && !RemoveDirectoryW(from) && mode != 1) {            /* fx andre filer i mappen: omdøb, så den ikke bruges */
+        wchar_t pd[MAX_PATH];
+        portable_dir(pd, MAX_PATH);
+        if (!_wcsicmp(from, pd)) {
             wchar_t ren[MAX_PATH];
             _snwprintf(ren, MAX_PATH, L"%s (ikke i brug)", from);
             if (!MoveFileW(from, ren)) warn = 1;
         }
     }
     if (warn) {
-        app_dir_override(to);                              /* resten af denne kørsel bruger AppData */
+        app_dir_override(to);                              /* resten af denne kørsel bruger den nye mappe */
         snprintf(err, (size_t)errn, "Data er flyttet, men mappen %ls kunne ikke fjernes. Slet eller omdøb den selv – "
                  "ellers starter OneSFTP bærbart næste gang.", from);
     } else app_dir_override(NULL);
-    applog("%s: data flyttet fra %ls til %ls%s", on ? "Bærbar tilstand slået til" : "Bærbar tilstand slået fra", from, to,
-           (!on || wipeOld) ? " (de gamle filer er overskrevet og slettet)" : "");
+    static const char *const MN[] = {"AppData", "bærbar (ved siden af programmet)", "egen mappe"};
+    applog("Datamappe skiftet til %s: data flyttet fra %ls til %ls%s", MN[mode], from, to, wipe ? " (de gamle filer er overskrevet og slettet)" : "");
     return warn ? 1 : 0;
 }

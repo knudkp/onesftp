@@ -1,0 +1,312 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- OneSFTP – skabelon til gruppepolitik/Intune. Lavet af tools/lav-admx.py. Værdierne skrives til
+     HKLM/HKCU\Software\Policies\OneSFTP og låser de tilsvarende felter i OneSFTP. -->
+<policyDefinitions xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" revision="1.0" schemaVersion="1.0" xmlns="http://schemas.microsoft.com/GroupPolicy/2006/07/PolicyDefinitions">
+  <policyNamespaces>
+    <target prefix="onesftp" namespace="KnudKjolhedePetersen.Policies.OneSFTP" />
+    <using prefix="windows" namespace="Microsoft.Policies.Windows" />
+  </policyNamespaces>
+  <resources minRequiredRevision="1.0" />
+  <supportedOn>
+    <definitions>
+      <definition name="SUPPORTED_Win10" displayName="$(string.SUPPORTED_Win10)" />
+    </definitions>
+  </supportedOn>
+  <categories>
+    <category name="CatOneSFTP" displayName="$(string.CatOneSFTP)" />
+    <category name="CatSec" displayName="$(string.CatSec)">
+      <parentCategory ref="CatOneSFTP" />
+    </category>
+    <category name="CatGen" displayName="$(string.CatGen)">
+      <parentCategory ref="CatOneSFTP" />
+    </category>
+    <category name="CatCon" displayName="$(string.CatCon)">
+      <parentCategory ref="CatOneSFTP" />
+    </category>
+    <category name="CatSys" displayName="$(string.CatSys)">
+      <parentCategory ref="CatOneSFTP" />
+    </category>
+  </categories>
+  <policies>
+    <policy name="StrongCrypto" class="Both" displayName="$(string.StrongCrypto)" explainText="$(string.StrongCrypto_Help)" key="Software\Policies\OneSFTP" valueName="StrongCrypto">
+      <parentCategory ref="CatSec" />
+      <supportedOn ref="SUPPORTED_Win10" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="AllowTls13" class="Both" displayName="$(string.AllowTls13)" explainText="$(string.AllowTls13_Help)" key="Software\Policies\OneSFTP" valueName="AllowTls13">
+      <parentCategory ref="CatSec" />
+      <supportedOn ref="SUPPORTED_Win10" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="Tls13Only" class="Both" displayName="$(string.Tls13Only)" explainText="$(string.Tls13Only_Help)" key="Software\Policies\OneSFTP" valueName="Tls13Only">
+      <parentCategory ref="CatSec" />
+      <supportedOn ref="SUPPORTED_Win10" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="StrictRevocation" class="Both" displayName="$(string.StrictRevocation)" explainText="$(string.StrictRevocation_Help)" key="Software\Policies\OneSFTP" valueName="StrictRevocation">
+      <parentCategory ref="CatSec" />
+      <supportedOn ref="SUPPORTED_Win10" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="StrictHost" class="Both" displayName="$(string.StrictHost)" explainText="$(string.StrictHost_Help)" key="Software\Policies\OneSFTP" valueName="StrictHost">
+      <parentCategory ref="CatSec" />
+      <supportedOn ref="SUPPORTED_Win10" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="WarnPlain" class="Both" displayName="$(string.WarnPlain)" explainText="$(string.WarnPlain_Help)" key="Software\Policies\OneSFTP" valueName="WarnPlain">
+      <parentCategory ref="CatSec" />
+      <supportedOn ref="SUPPORTED_Win10" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="BlockPlain" class="Both" displayName="$(string.BlockPlain)" explainText="$(string.BlockPlain_Help)" key="Software\Policies\OneSFTP" valueName="BlockPlain">
+      <parentCategory ref="CatSec" />
+      <supportedOn ref="SUPPORTED_Win10" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="PasvControlIp" class="Both" displayName="$(string.PasvControlIp)" explainText="$(string.PasvControlIp_Help)" key="Software\Policies\OneSFTP" valueName="PasvControlIp">
+      <parentCategory ref="CatSec" />
+      <supportedOn ref="SUPPORTED_Win10" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="MarkOfTheWeb" class="Both" displayName="$(string.MarkOfTheWeb)" explainText="$(string.MarkOfTheWeb_Help)" key="Software\Policies\OneSFTP" valueName="MarkOfTheWeb">
+      <parentCategory ref="CatSec" />
+      <supportedOn ref="SUPPORTED_Win10" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="ExeDownload" class="Both" displayName="$(string.ExeDownload)" explainText="$(string.ExeDownload_Help)" key="Software\Policies\OneSFTP" presentation="$(presentation.ExeDownload)">
+      <parentCategory ref="CatSec" />
+      <supportedOn ref="SUPPORTED_Win10" />
+      <elements>
+        <enum id="ExeDownload" valueName="ExeDownload" required="true">
+          <item displayName="$(string.ExeDownload_0)"><value><decimal value="0" /></value></item>
+          <item displayName="$(string.ExeDownload_1)"><value><decimal value="1" /></value></item>
+          <item displayName="$(string.ExeDownload_2)"><value><decimal value="2" /></value></item>
+        </enum>
+      </elements>
+    </policy>
+    <policy name="ClearHistory" class="Both" displayName="$(string.ClearHistory)" explainText="$(string.ClearHistory_Help)" key="Software\Policies\OneSFTP" valueName="ClearHistory">
+      <parentCategory ref="CatSec" />
+      <supportedOn ref="SUPPORTED_Win10" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="NeverSavePass" class="Both" displayName="$(string.NeverSavePass)" explainText="$(string.NeverSavePass_Help)" key="Software\Policies\OneSFTP" valueName="NeverSavePass">
+      <parentCategory ref="CatSec" />
+      <supportedOn ref="SUPPORTED_Win10" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="LockOnWinLock" class="Both" displayName="$(string.LockOnWinLock)" explainText="$(string.LockOnWinLock_Help)" key="Software\Policies\OneSFTP" valueName="LockOnWinLock">
+      <parentCategory ref="CatSec" />
+      <supportedOn ref="SUPPORTED_Win10" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="IdleMinutes" class="Both" displayName="$(string.IdleMinutes)" explainText="$(string.IdleMinutes_Help)" key="Software\Policies\OneSFTP" presentation="$(presentation.IdleMinutes)">
+      <parentCategory ref="CatSec" />
+      <supportedOn ref="SUPPORTED_Win10" />
+      <elements>
+        <decimal id="IdleMinutes" valueName="IdleMinutes" minValue="0" maxValue="1440" required="true" />
+      </elements>
+    </policy>
+    <policy name="CaptureProtect" class="Both" displayName="$(string.CaptureProtect)" explainText="$(string.CaptureProtect_Help)" key="Software\Policies\OneSFTP" valueName="CaptureProtect">
+      <parentCategory ref="CatSec" />
+      <supportedOn ref="SUPPORTED_Win10" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="ClipboardClear" class="Both" displayName="$(string.ClipboardClear)" explainText="$(string.ClipboardClear_Help)" key="Software\Policies\OneSFTP" valueName="ClipboardClear">
+      <parentCategory ref="CatSec" />
+      <supportedOn ref="SUPPORTED_Win10" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="MicrosoftDllsOnly" class="Both" displayName="$(string.MicrosoftDllsOnly)" explainText="$(string.MicrosoftDllsOnly_Help)" key="Software\Policies\OneSFTP" valueName="MicrosoftDllsOnly">
+      <parentCategory ref="CatSec" />
+      <supportedOn ref="SUPPORTED_Win10" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="ExtraHardening" class="Both" displayName="$(string.ExtraHardening)" explainText="$(string.ExtraHardening_Help)" key="Software\Policies\OneSFTP" valueName="ExtraHardening">
+      <parentCategory ref="CatSec" />
+      <supportedOn ref="SUPPORTED_Win10" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="TransferLog" class="Both" displayName="$(string.TransferLog)" explainText="$(string.TransferLog_Help)" key="Software\Policies\OneSFTP" valueName="TransferLog">
+      <parentCategory ref="CatSec" />
+      <supportedOn ref="SUPPORTED_Win10" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="LogToDisk" class="Both" displayName="$(string.LogToDisk)" explainText="$(string.LogToDisk_Help)" key="Software\Policies\OneSFTP" valueName="LogToDisk">
+      <parentCategory ref="CatSec" />
+      <supportedOn ref="SUPPORTED_Win10" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="EventLog" class="Both" displayName="$(string.EventLog)" explainText="$(string.EventLog_Help)" key="Software\Policies\OneSFTP" valueName="EventLog">
+      <parentCategory ref="CatSec" />
+      <supportedOn ref="SUPPORTED_Win10" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="UploadPermMode" class="Both" displayName="$(string.UploadPermMode)" explainText="$(string.UploadPermMode_Help)" key="Software\Policies\OneSFTP" presentation="$(presentation.UploadPermMode)">
+      <parentCategory ref="CatSec" />
+      <supportedOn ref="SUPPORTED_Win10" />
+      <elements>
+        <enum id="UploadPermMode" valueName="UploadPermMode" required="true">
+          <item displayName="$(string.UploadPermMode_0)"><value><decimal value="0" /></value></item>
+          <item displayName="$(string.UploadPermMode_1)"><value><decimal value="1" /></value></item>
+          <item displayName="$(string.UploadPermMode_2)"><value><decimal value="2" /></value></item>
+        </enum>
+      </elements>
+    </policy>
+    <policy name="UpdateCheck" class="Both" displayName="$(string.UpdateCheck)" explainText="$(string.UpdateCheck_Help)" key="Software\Policies\OneSFTP" valueName="UpdateCheck">
+      <parentCategory ref="CatSys" />
+      <supportedOn ref="SUPPORTED_Win10" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="AutoBackup" class="Both" displayName="$(string.AutoBackup)" explainText="$(string.AutoBackup_Help)" key="Software\Policies\OneSFTP" valueName="AutoBackup">
+      <parentCategory ref="CatSys" />
+      <supportedOn ref="SUPPORTED_Win10" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="DataDir" class="Both" displayName="$(string.DataDir)" explainText="$(string.DataDir_Help)" key="Software\Policies\OneSFTP" presentation="$(presentation.DataDir)">
+      <parentCategory ref="CatSys" />
+      <supportedOn ref="SUPPORTED_Win10" />
+      <elements>
+        <text id="DataDir" valueName="DataDir" required="true" expandable="true" maxLength="259" />
+      </elements>
+    </policy>
+    <policy name="DefaultsFile" class="Both" displayName="$(string.DefaultsFile)" explainText="$(string.DefaultsFile_Help)" key="Software\Policies\OneSFTP" presentation="$(presentation.DefaultsFile)">
+      <parentCategory ref="CatSys" />
+      <supportedOn ref="SUPPORTED_Win10" />
+      <elements>
+        <text id="DefaultsFile" valueName="DefaultsFile" required="true" expandable="true" maxLength="259" />
+      </elements>
+    </policy>
+    <policy name="Language" class="Both" displayName="$(string.Language)" explainText="$(string.Language_Help)" key="Software\Policies\OneSFTP" presentation="$(presentation.Language)">
+      <parentCategory ref="CatGen" />
+      <supportedOn ref="SUPPORTED_Win10" />
+      <elements>
+        <enum id="Language" valueName="Language" required="true">
+          <item displayName="$(string.Language_auto)"><value><string>auto</string></value></item>
+          <item displayName="$(string.Language_da)"><value><string>da</string></value></item>
+          <item displayName="$(string.Language_de)"><value><string>de</string></value></item>
+          <item displayName="$(string.Language_en)"><value><string>en</string></value></item>
+        </enum>
+      </elements>
+    </policy>
+    <policy name="Editor" class="Both" displayName="$(string.Editor)" explainText="$(string.Editor_Help)" key="Software\Policies\OneSFTP" presentation="$(presentation.Editor)">
+      <parentCategory ref="CatGen" />
+      <supportedOn ref="SUPPORTED_Win10" />
+      <elements>
+        <text id="Editor" valueName="Editor" required="true" maxLength="259" />
+      </elements>
+    </policy>
+    <policy name="Theme" class="Both" displayName="$(string.Theme)" explainText="$(string.Theme_Help)" key="Software\Policies\OneSFTP" presentation="$(presentation.Theme)">
+      <parentCategory ref="CatGen" />
+      <supportedOn ref="SUPPORTED_Win10" />
+      <elements>
+        <enum id="Theme" valueName="Theme" required="true">
+          <item displayName="$(string.Theme_0)"><value><decimal value="0" /></value></item>
+          <item displayName="$(string.Theme_1)"><value><decimal value="1" /></value></item>
+          <item displayName="$(string.Theme_2)"><value><decimal value="2" /></value></item>
+          <item displayName="$(string.Theme_3)"><value><decimal value="3" /></value></item>
+        </enum>
+      </elements>
+    </policy>
+    <policy name="DateFormat" class="Both" displayName="$(string.DateFormat)" explainText="$(string.DateFormat_Help)" key="Software\Policies\OneSFTP" presentation="$(presentation.DateFormat)">
+      <parentCategory ref="CatGen" />
+      <supportedOn ref="SUPPORTED_Win10" />
+      <elements>
+        <enum id="DateFormat" valueName="DateFormat" required="true">
+          <item displayName="$(string.DateFormat_0)"><value><decimal value="0" /></value></item>
+          <item displayName="$(string.DateFormat_1)"><value><decimal value="1" /></value></item>
+          <item displayName="$(string.DateFormat_2)"><value><decimal value="2" /></value></item>
+        </enum>
+      </elements>
+    </policy>
+    <policy name="ConfirmDelete" class="Both" displayName="$(string.ConfirmDelete)" explainText="$(string.ConfirmDelete_Help)" key="Software\Policies\OneSFTP" valueName="ConfirmDelete">
+      <parentCategory ref="CatGen" />
+      <supportedOn ref="SUPPORTED_Win10" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="ConfirmOverwrite" class="Both" displayName="$(string.ConfirmOverwrite)" explainText="$(string.ConfirmOverwrite_Help)" key="Software\Policies\OneSFTP" valueName="ConfirmOverwrite">
+      <parentCategory ref="CatGen" />
+      <supportedOn ref="SUPPORTED_Win10" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="ShowHidden" class="Both" displayName="$(string.ShowHidden)" explainText="$(string.ShowHidden_Help)" key="Software\Policies\OneSFTP" valueName="ShowHidden">
+      <parentCategory ref="CatGen" />
+      <supportedOn ref="SUPPORTED_Win10" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="KeepTime" class="Both" displayName="$(string.KeepTime)" explainText="$(string.KeepTime_Help)" key="Software\Policies\OneSFTP" valueName="KeepTime">
+      <parentCategory ref="CatGen" />
+      <supportedOn ref="SUPPORTED_Win10" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="Recycle" class="Both" displayName="$(string.Recycle)" explainText="$(string.Recycle_Help)" key="Software\Policies\OneSFTP" valueName="Recycle">
+      <parentCategory ref="CatGen" />
+      <supportedOn ref="SUPPORTED_Win10" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="ConnPanel" class="Both" displayName="$(string.ConnPanel)" explainText="$(string.ConnPanel_Help)" key="Software\Policies\OneSFTP" presentation="$(presentation.ConnPanel)">
+      <parentCategory ref="CatCon" />
+      <supportedOn ref="SUPPORTED_Win10" />
+      <elements>
+        <enum id="ConnPanel" valueName="ConnPanel" required="true">
+          <item displayName="$(string.ConnPanel_0)"><value><decimal value="0" /></value></item>
+          <item displayName="$(string.ConnPanel_1)"><value><decimal value="1" /></value></item>
+          <item displayName="$(string.ConnPanel_2)"><value><decimal value="2" /></value></item>
+        </enum>
+      </elements>
+    </policy>
+    <policy name="ConnTimeout" class="Both" displayName="$(string.ConnTimeout)" explainText="$(string.ConnTimeout_Help)" key="Software\Policies\OneSFTP" presentation="$(presentation.ConnTimeout)">
+      <parentCategory ref="CatCon" />
+      <supportedOn ref="SUPPORTED_Win10" />
+      <elements>
+        <decimal id="ConnTimeout" valueName="ConnTimeout" minValue="5" maxValue="120" required="true" />
+      </elements>
+    </policy>
+    <policy name="KeepaliveSec" class="Both" displayName="$(string.KeepaliveSec)" explainText="$(string.KeepaliveSec_Help)" key="Software\Policies\OneSFTP" presentation="$(presentation.KeepaliveSec)">
+      <parentCategory ref="CatCon" />
+      <supportedOn ref="SUPPORTED_Win10" />
+      <elements>
+        <decimal id="KeepaliveSec" valueName="KeepaliveSec" minValue="0" maxValue="3600" required="true" />
+      </elements>
+    </policy>
+    <policy name="LimitUpKB" class="Both" displayName="$(string.LimitUpKB)" explainText="$(string.LimitUpKB_Help)" key="Software\Policies\OneSFTP" presentation="$(presentation.LimitUpKB)">
+      <parentCategory ref="CatCon" />
+      <supportedOn ref="SUPPORTED_Win10" />
+      <elements>
+        <decimal id="LimitUpKB" valueName="LimitUpKB" minValue="0" maxValue="1000000" required="true" />
+      </elements>
+    </policy>
+    <policy name="LimitDownKB" class="Both" displayName="$(string.LimitDownKB)" explainText="$(string.LimitDownKB_Help)" key="Software\Policies\OneSFTP" presentation="$(presentation.LimitDownKB)">
+      <parentCategory ref="CatCon" />
+      <supportedOn ref="SUPPORTED_Win10" />
+      <elements>
+        <decimal id="LimitDownKB" valueName="LimitDownKB" minValue="0" maxValue="1000000" required="true" />
+      </elements>
+    </policy>
+  </policies>
+</policyDefinitions>

@@ -6,6 +6,7 @@ VERBINDUNGEN
   Ctrl+Shift+F         Verbindung trennen
   Ctrl+Shift+L         Sperren: alle Verbindungen trennen und Master-Passwort vergessen
   Alt+F1 / Alt+F2      Laufwerk, Verknüpfung, Netzwerkpfad oder Verbindung wählen (links/rechts)
+                       – ebenso die Laufwerksschaltfläche links neben dem Pfad
   Sitzung → Importieren  Verbindungen aus Total Commander, WinSCP, FileZilla, PuTTY,
                        KiTTY, OpenSSH, Cyberduck und MobaXterm holen (Sie wählen aus)
 
@@ -91,7 +92,7 @@ DESIGN (Ansicht → Design)
   sie zurück. Abbrechen macht alles rückgängig. Die Farben werden gespeichert und beim
   Export der Einstellungen mitgenommen.
 
-SPRACHE (Menü Sprache)
+SPRACHE (Einstellungen → Sprache)
   Dansk, Deutsch oder English. Der Wechsel erfolgt sofort – Menüs, Schaltflächen,
   Spalten, Meldungen, Hilfe und „Technik und Sicherheit“. „Automatisch (wie Windows)“
   unten im Menü folgt der Windows-Sprache (Dänisch, Deutsch – sonst Englisch); das
@@ -120,7 +121,12 @@ SPALTEN
   Lokale Attribute: r=schreibgeschützt a=Archiv h=versteckt s=System c=komprimiert
   e=verschlüsselt l=Link. Auf Servern werden die Unix-Rechte als Zahl gezeigt (z. B. 0644).
 
-EINSTELLUNGEN (drei Registerkarten: Allgemein, Sicherheit und Verbindung)
+EINSTELLUNGEN (Menübaum links: Allgemein, Sicherheit, Verbindung, System und Spende)
+  Die Gruppenpunkte sind Übersichten; jeder Unterpunkt zeigt nur seine eigenen Einstellungen.
+  Sicherheit zeigt, wie viele der empfohlenen Schutzmaßnahmen aktiv sind, mit einer Schalt-
+  fläche, die alle setzt. System: Datenordner, Sicherung und Wiederherstellung, Updates,
+  Organisation (zentrale Verwaltung und gemeinsame Standards) und ein Glossar. Von Ihrer
+  Organisation gesperrte Felder (Gruppenrichtlinie/Intune) sind ausgegraut.
   Vor jeder Einstellung steht ein kleines ?-Symbol. Halten Sie die Maus über das Symbol
   oder das Feld, um zu sehen, was die Einstellung bewirkt – klicken Sie auf das Symbol,
   um die Erklärung in einem Fenster zu erhalten.
@@ -133,7 +139,7 @@ EINSTELLUNGEN (drei Registerkarten: Allgemein, Sicherheit und Verbindung)
 EXPORT UND IMPORT VON EINSTELLUNGEN (Menü Einstellungen oder Schaltflächen in den Einstellungen)
   Exportieren speichert eine Datei – standardmäßig settings.ini unter Dokumente – z. B.
   als Sicherung oder um OneSFTP auf einen anderen PC zu übertragen. Sie wählen aus:
-    - Einstellungen (alle drei Registerkarten, Design, Farben und Spalten – nicht die
+    - Einstellungen (alle Seiten, Design, Farben und Spalten – nicht die
       Fensterposition)
     - Verbindungen aus dem Site Manager (Server, Benutzer, Port, Ordner und Notizen)
     - Genehmigte Server (Fingerabdrücke), damit Sie sie nicht erneut genehmigen müssen

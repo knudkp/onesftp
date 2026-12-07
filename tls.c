@@ -47,8 +47,22 @@ static void sserr(SECURITY_STATUS ss, char *err, int errn)
     else snprintf(err, errn, "TLS-fejl 0x%08lX", (unsigned long)ss);
 }
 
-static int g_allow13 = 1;
+static int g_allow13 = 1, g_only13, g_strictRev;
 void tls_set13(int on) { g_allow13 = on; }
+void tls_set_policy(int only13, int strictRev) { g_only13 = only13; g_strictRev = strictRev; if (only13) g_allow13 = 1; }
+
+/* TLS-versioner til WinHTTP (WebDAV, S3, Azure, HTTP): som FTPS. Kun TLS 1.3, hvis det er valgt –
+   kan Windows ikke det, afvises forbindelsen hellere end at bruge en ældre version. */
+int winhttp_tls_setup(void *ses)
+{
+    DWORD prot = g_only13 ? WINHTTP_FLAG_SECURE_PROTOCOL_TLS1_3
+                          : (g_allow13 ? WINHTTP_FLAG_SECURE_PROTOCOL_TLS1_2 | WINHTTP_FLAG_SECURE_PROTOCOL_TLS1_3
+                                       : WINHTTP_FLAG_SECURE_PROTOCOL_TLS1_2);
+    if (WinHttpSetOption((HINTERNET)ses, WINHTTP_OPTION_SECURE_PROTOCOLS, &prot, sizeof prot)) return 0;
+    if (g_only13) return -1;
+    prot = WINHTTP_FLAG_SECURE_PROTOCOL_TLS1_2;                 /* ældre Windows uden TLS 1.3 i WinHTTP */
+    return WinHttpSetOption((HINTERNET)ses, WINHTTP_OPTION_SECURE_PROTOCOLS, &prot, sizeof prot) ? 0 : 0;
+}
 
 /* TLS 1.3 (+1.2) via SCH_CREDENTIALS på Windows 10/11 – ellers TLS 1.2 via den ældre struktur.
    TLS 1.0/1.1 og SSL er altid slået fra. */
@@ -65,8 +79,13 @@ int tls_cred(CredHandle *cred)
         sc.dwFlags = SCH_CRED_MANUAL_CRED_VALIDATION | SCH_CRED_NO_DEFAULT_CREDS | SCH_USE_STRONG_CRYPTO;
         sc.cTlsParameters = 1;
         sc.pTlsParameters = &tp;
+        if (g_only13) tp.grbitDisabledProtocols |= SP_PROT_TLS1_2_CLIENT;     /* kun TLS 1.3 */
         if (AcquireCredentialsHandleW(NULL, (LPWSTR)UNISP_NAME_W, SECPKG_CRED_OUTBOUND, NULL, &sc, NULL, NULL, cred, &ts) == SEC_E_OK)
             return 0;
+        if (g_only13) {
+            applogx(LC_SECURITY, LOG_ERR, "TLS 1.3 er ikke tilgængelig på denne pc, og \"Kun TLS 1.3\" er valgt – forbindelsen afvises");
+            return -1;
+        }
         applog("TLS 1.3 er ikke tilgængelig her – bruger TLS 1.2");
     }
     SCHANNEL_CRED sc;
@@ -317,6 +336,13 @@ int cert_check(PCCERT_CONTEXT cert, const wchar_t *host, char *problem, int pn, 
     }
     if (chain->TrustStatus.dwErrorStatus & CERT_TRUST_IS_REVOKED) {   /* tilbagekaldt: kan ALDRIG godkendes */
         snprintf(problem, pn, "Certifikatet er tilbagekaldt af udstederen");
+        CertFreeCertificateChain(chain);
+        return 2;
+    }
+    if (g_strictRev && (chain->TrustStatus.dwErrorStatus & (CERT_TRUST_REVOCATION_STATUS_UNKNOWN | CERT_TRUST_IS_OFFLINE_REVOCATION))) {
+        /* streng kontrol (Indstillinger → Sikkerhed): ukendt status godtages ikke */
+        snprintf(problem, pn, "Det kunne ikke kontrolleres, om certifikatet er tilbagekaldt (udstederens OCSP/CRL svarer ikke), "
+                              "og streng kontrol er slået til");
         CertFreeCertificateChain(chain);
         return 2;
     }

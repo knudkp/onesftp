@@ -212,8 +212,22 @@ void fmt_time(i64 t, wchar_t *out, int cap)
     __time64_t tt = t;
     struct tm *tm = _localtime64(&tt);
     if (!tm) { out[0] = 0; return; }
-    _snwprintf(out, cap, L"%02d-%02d-%04d %02d:%02d", tm->tm_mday, tm->tm_mon + 1,
-               tm->tm_year + 1900, tm->tm_hour, tm->tm_min);
+    if (g_set.dateFormat == 1)                        /* ISO 8601 */
+        _snwprintf(out, cap, L"%04d-%02d-%02d %02d:%02d", tm->tm_year + 1900, tm->tm_mon + 1, tm->tm_mday, tm->tm_hour, tm->tm_min);
+    else if (g_set.dateFormat == 2) {                 /* som Windows (kort dato + tid) */
+        SYSTEMTIME st = {0};
+        st.wYear = (WORD)(tm->tm_year + 1900);
+        st.wMonth = (WORD)(tm->tm_mon + 1);
+        st.wDay = (WORD)tm->tm_mday;
+        st.wHour = (WORD)tm->tm_hour;
+        st.wMinute = (WORD)tm->tm_min;
+        wchar_t d[64] = L"", t[32] = L"";
+        GetDateFormatEx(LOCALE_NAME_USER_DEFAULT, DATE_SHORTDATE, &st, NULL, d, 64, NULL);
+        GetTimeFormatEx(LOCALE_NAME_USER_DEFAULT, TIME_NOSECONDS, &st, NULL, t, 32);
+        _snwprintf(out, cap, L"%s %s", d, t);
+    } else
+        _snwprintf(out, cap, L"%02d-%02d-%04d %02d:%02d", tm->tm_mday, tm->tm_mon + 1,
+                   tm->tm_year + 1900, tm->tm_hour, tm->tm_min);
     out[cap - 1] = 0;
 }
 
@@ -771,6 +785,7 @@ void applogx(int cat, int lvl, const char *fmt, ...)
         fflush(g_logfile);
     }
     LeaveCriticalSection(&g_logcs);
+    evlog_write(cat, lvl, buf);                       /* revisionslog til Windows (hvis slået til) */
 }
 
 /* indlæs de seneste linjer fra en logfil (historik fra tidligere starter) */
