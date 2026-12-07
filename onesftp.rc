@@ -343,8 +343,8 @@ BEGIN
 END
 
 VS_VERSION_INFO VERSIONINFO
-FILEVERSION 1,7,0,0
-PRODUCTVERSION 1,7,0,0
+FILEVERSION 1,7,1,0
+PRODUCTVERSION 1,7,1,0
 FILEOS 0x40004
 FILETYPE 0x1
 BEGIN
@@ -354,12 +354,12 @@ BEGIN
         BEGIN
             VALUE "CompanyName", "Knud Kjølhede Petersen"
             VALUE "FileDescription", "OneSFTP – filoverførselsklient (SFTP, FTP(S), WebDAV, S3, Azure, SMB m.fl.)"
-            VALUE "FileVersion", "1.7.0"
+            VALUE "FileVersion", "1.7.1"
             VALUE "InternalName", "OneSFTP"
             VALUE "LegalCopyright", "© 2026 Knud Kjølhede Petersen"
             VALUE "OriginalFilename", "OneSFTP.exe"
             VALUE "ProductName", "OneSFTP"
-            VALUE "ProductVersion", "1.7.0"
+            VALUE "ProductVersion", "1.7.1"
         END
     END
     BLOCK "VarFileInfo"

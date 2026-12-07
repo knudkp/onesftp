@@ -123,13 +123,17 @@ clang -O2 -fstack-protector-strong -D_FORTIFY_SOURCE=2 -mguard=cf -municode -mwi
 llvm-strip OneSFTP.exe
 rm -rf onesftp_res.o loadcfg.o delaylib
 
-echo "== Kontrollerer beskyttelsen i OneSFTP.exe =="
-if llvm-readobj --coff-load-config OneSFTP.exe | grep -q "CF_INSTRUMENTED" &&
-   llvm-readobj --coff-debug-directory OneSFTP.exe | grep -q "CET_COMPAT"; then
-    echo "   OK – Control Flow Guard og CET-skyggestak er med"
-else
-    echo "FEJL: CFG eller CET mangler i OneSFTP.exe"
+echo "== Kontrollerer beskyttelsen i OneSFTP.exe (cfgtjek) =="
+# cfgtjek kontrollerer CFG, CET, ASLR/DEP og at Windows' TLS-callbacks står i CFG-tabellen.
+# (Mangler de, går programmet ned med 0xC0000409 ved start – det skete i den første 1.7.0.)
+clang -O2 cfgtjek.c -o cfgtjek.exe
+if ! ./cfgtjek.exe OneSFTP.exe; then
+    echo
+    echo "FEJL: OneSFTP.exe består ikke kontrollen og må ikke bruges."
+    echo "      Opdatér MSYS2 (pacman -Syu) og byg igen."
+    rm -f cfgtjek.exe
     exit 1
 fi
+rm -f cfgtjek.exe
 ls -la OneSFTP.exe
 echo "== Færdig =="

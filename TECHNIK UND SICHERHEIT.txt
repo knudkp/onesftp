@@ -1,4 +1,4 @@
-OneSFTP 1.7.0 – Technik und Sicherheit
+OneSFTP 1.7.1 – Technik und Sicherheit
 ======================================
 Für alle, die genau wissen möchten, was das Programm kann, was es tut
 und wie es Sie schützt. Derselbe Text steht im Programm unter
@@ -73,6 +73,7 @@ Inhalt
     sites.c      Verbindungen, Einstellungen, genehmigte Server
     keyconv.c    Umwandlung von SSH-Schlüsseldateien
     loadcfg.S    „Load Config“ für Windows (CFG-Tabellen, DLL-Suche)
+    cfgtjek.c    Prüfung der fertigen exe-Datei (CFG, CET, TLS)
     export.c     Export und Import von Einstellungen und Verbindungen
     importapp.c  Import aus Total Commander, WinSCP, FileZilla u. a.
     dnd.c        Ziehen und Ablegen (OLE)
@@ -228,7 +229,14 @@ Exportdateien
   zusätzlich verzögert und nur aus System32 geladen (winhttp, crypt32,
   mpr, netapi32, secur32, uxtheme, bcrypt, dwmapi, wtsapi32).
 - Control Flow Guard (CFG): Das ganze Programm – auch OpenSSL und
-  libssh2 – ist mit -mguard=cf kompiliert. Bei jedem indirekten Aufruf
+  libssh2 – ist mit -mguard=cf kompiliert. Dasselbe gilt für die Teile
+  der C-Laufzeit von mingw, die Windows selbst aufruft (TLS-Callbacks,
+  Initialisierung und Aufräumen beim Beenden): Sie werden mit CFG aus
+  dem Quellcode von mingw-w64 11.0.1 erstellt und stehen daher in der
+  CFG-Tabelle. Das Programm cfgtjek prüft jede fertige exe-Datei
+  (CFG-Tabelle, TLS-Callbacks, CET, ASLR/DEP) vor der Veröffentlichung.
+  (Im ersten 1.7.0 fehlten die TLS-Callbacks in der Tabelle, sodass
+  Windows das Programm beim Start mit 0xC0000409 beendete.) Bei jedem indirekten Aufruf
   prüft Windows, dass das Ziel eine echte Funktion ist, sodass ein
   Angreifer nicht mitten in den Code springen kann (z. B. nach einem
   Speicherfehler).
@@ -529,7 +537,8 @@ Erstellen
 - Das Programm lässt sich erstellen, ohne Quellcode herunterzuladen
   (kilde\byg.sh in MSYS2 CLANG64). Der libssh2- und der OpenSSL-
   Quellcode werden vor jedem Build gegen SHA-256 geprüft, und byg.sh
-  prüft danach, dass CFG und CET in der exe-Datei sind. Über OneSFTP
+  prüft die exe-Datei danach mit cfgtjek (CFG-Tabelle, TLS-Callbacks,
+  CET, ASLR/DEP). Über OneSFTP
   zeigt die SHA-256 der exe-Datei, damit Sie sie mit der
   veröffentlichten vergleichen können.
 - Die exe-Datei ist nicht codesigniert, daher warnt Windows SmartScreen

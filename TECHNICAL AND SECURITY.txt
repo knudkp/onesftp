@@ -1,4 +1,4 @@
-OneSFTP 1.7.0 – technology and security
+OneSFTP 1.7.1 – technology and security
 =======================================
 For you who want to know exactly what the program can do, what it
 does, and how it protects you. The same text is in the program under
@@ -72,6 +72,7 @@ Contents
     sites.c      connections, settings, approved servers
     keyconv.c    conversion of SSH key files
     loadcfg.S    Windows' "load config" (CFG tables, DLL search)
+    cfgtjek.c    check of the finished exe file (CFG, CET, TLS)
     export.c     export and import of settings and connections
     importapp.c  import from Total Commander, WinSCP, FileZilla and more
     dnd.c        drag and drop (OLE)
@@ -217,7 +218,14 @@ Export files
   delay-loaded and only from System32 (winhttp, crypt32, mpr,
   netapi32, secur32, uxtheme, bcrypt, dwmapi, wtsapi32).
 - Control Flow Guard (CFG): the whole program – including OpenSSL and
-  libssh2 – is compiled with -mguard=cf. On every indirect call,
+  libssh2 – is compiled with -mguard=cf. The same applies to the parts
+  of mingw's C runtime that Windows calls itself (TLS callbacks,
+  initialisation and clean-up at exit): they are built with CFG from the
+  mingw-w64 11.0.1 source, so they are in the CFG table. The cfgtjek
+  program checks every finished exe file (CFG table, TLS callbacks,
+  CET, ASLR/DEP) before release. (In the first 1.7.0 the TLS callbacks
+  were missing from the table, so Windows stopped the program at start
+  with 0xC0000409.) On every indirect call,
   Windows checks that the target is a real function, so an attacker
   cannot jump into the middle of the code (e.g. after a memory bug).
 - CET shadow stack (Intel CET / AMD shadow stack): the exe file is
@@ -494,8 +502,9 @@ Fuzz testing
 Building
 - The program can be built without downloading source code
   (kilde\byg.sh in MSYS2 CLANG64). The libssh2 and OpenSSL source code
-  is checked against SHA-256 before every build, and byg.sh checks
-  afterwards that CFG and CET are in the exe file. About OneSFTP shows
+  is checked against SHA-256 before every build, and byg.sh checks the
+  exe file afterwards with cfgtjek (CFG table, TLS callbacks, CET,
+  ASLR/DEP). About OneSFTP shows
   the exe file's SHA-256, so you can compare it with the published one.
 - The exe file is not code-signed, so Windows SmartScreen warns the
   first time. Free signing only exists via the SignPath Foundation

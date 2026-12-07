@@ -1,4 +1,4 @@
-OneSFTP 1.7.0 – filoverførselsklient til Windows 11
+OneSFTP 1.7.1 – filoverførselsklient til Windows 11
 ====================================================
 SFTP · SCP · FTP · FTPES · FTPS · WebDAV · Amazon S3 (+ R2, B2, Wasabi,
 DigitalOcean Spaces, MinIO) · Azure Blob · Windows-deling (SMB) ·
@@ -9,6 +9,16 @@ OneSFTP er en filoverførselsklient med to paneler i stil med WinSCP og
 Total Commander – samme tastatur, samme arbejdsgang. Skrevet i ren C
 (Win32) og leveret som én selvstændig OneSFTP.exe uden installation og
 uden DLL'er.
+
+
+NYT I 1.7.1
+-----------
+- Rettet: 1.7.0 startede ikke på Windows (Windows stoppede den med
+  0xC0000409). Årsagen var, at nogle dele af C-runtime'en ikke stod i
+  Control Flow Guard-tabellen. De bygges nu med CFG, og hver exe-fil
+  kontrolleres med det nye værktøj cfgtjek, før den udgives.
+- Går OneSFTP ned, vises en besked med fejlkoden (gemmes også i
+  onesftp-nedbrud.txt i datamappen).
 
 
 NYT I 1.7.0 (SIKKERHED)
@@ -611,16 +621,18 @@ SELV BYGGE PROGRAMMET (MSYS2 CLANG64)
   et byg under et minut.
 - Intet kildekode hentes fra GitHub eller andre steder. Alle filer
   kontrolleres mod kilde/libssh2.sha256 og kilde/openssl.sha256 før
-  hvert byg, og byg.sh tjekker bagefter, at CFG og CET er med i
-  OneSFTP.exe.
+  hvert byg, og byg.sh tjekker bagefter OneSFTP.exe med cfgtjek (CFG,
+  TLS-callbacks, CET, ASLR/DEP) og stopper, hvis noget mangler.
 - libssh2-udgaven er commit 5a3462b (3. dec. 2026) fra libssh2's
   hovedgren med alle kendte sikkerhedsrettelser. Licens:
   kilde/libssh2/COPYING.
 - OpenSSL-udgaven er 3.5.9 (LTS, git-tag openssl-3.5.9, commit
   45e844fa). Licens: Apache 2.0 – kilde/openssl/LICENSE.txt.
 - Den færdige OneSFTP.exe i pakken er bygget med clang 18 og mingw-w64
-  11 (msvcrt) på Linux; byg.sh i CLANG64 bruger Windows' UCRT. Begge
-  dele er kun runtime-biblioteket – sikkerhedsfunktionerne er de samme.
+  11 (msvcrt) på Linux, hvor de runtime-dele, Windows kalder direkte,
+  er bygget med CFG fra mingw-w64 11.0.1's kildekode. byg.sh i CLANG64
+  bruger MSYS2's runtime (UCRT); cfgtjek stopper bygget, hvis den ikke
+  er i orden.
 
 
 Ved fair brug overvej en donation: paypal.me/knudkp

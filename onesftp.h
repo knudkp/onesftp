@@ -40,8 +40,8 @@
 #include "resource.h"
 
 #define APP_NAME   L"OneSFTP"
-#define APP_VER    L"1.7.0"
-#define APP_VER_A  "1.7.0"
+#define APP_VER    L"1.7.1"
+#define APP_VER_A  "1.7.1"
 #define SSH2_COMMIT "5a3462b"            /* libssh2-commit (master 2026-12-03) – skal passe med byg.sh */
 
 typedef unsigned long long u64;

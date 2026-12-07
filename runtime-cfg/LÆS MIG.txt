@@ -1,0 +1,16 @@
+Kildekoden til de fire mingw-w64-runtime-filer (mingw-w64 11.0.1, git-tag v11.0.1),
+som den færdige OneSFTP.exe bygger med Control Flow Guard-tabeller:
+
+  ucrtexe.c  – opstart (C-initialisering, ugyldig-parameter-håndtering)
+  tlssup.c   – TLS-callbacks (kaldes af Windows ved start og ved hver ny tråd)
+  gccmain.c  – konstruktører/destruktører (atexit)
+  misc.c     – gdtoa (atexit-oprydning)
+
+Oversat med:
+  clang --target=x86_64-w64-mingw32 -O2 -std=gnu99 -D_CRTBLD -D_WIN32_WINNT=0x0f00
+        -D__MSVCRT_VERSION__=0x700 -D__USE_MINGW_ANSI_STDIO=0 -mguard=cf-nochecks
+        -D_SYSCRT=1 -DCRTDLL=1 (kun ucrtexe/tlssup/gccmain)  -I<mingw-w64-crt>/include
+
+og linket med -nostartfiles i stedet for mingw's GCC-byggede udgaver. Licens: se
+filhovederne (public domain / mingw-w64's ZPL-licens). byg.sh i MSYS2 CLANG64 bruger
+MSYS2's egen runtime og kontrollerer resultatet med cfgtjek.
