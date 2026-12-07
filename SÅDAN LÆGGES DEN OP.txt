@@ -1,0 +1,20 @@
+Sådan lægger du OneSFTP op på GitHub
+====================================
+Mappen er et færdigt Git-repo, der allerede peger på
+https://github.com/knudkp/onesftp  (gren: main)
+
+Med Git GUI:
+- Pak onesftp-repo.zip ud, fx til C:\Kode\onesftp
+- Start Git GUI -> "Open Existing Repository" -> vælg mappen
+- Tryk Ctrl+P (Push) -> Enter
+- Første gang: log ind på GitHub som knudkp i vinduet, der dukker op
+
+Med Zed:
+- File -> Open Folder -> vælg mappen
+- Ctrl+Shift+P -> skriv  git: push  -> Enter
+
+Bliver push afvist ("rejected" / "fetch first"), er der allerede filer
+i repoet på GitHub (README eller licens). Sig det til Claude.
+
+Bagefter: på github.com/knudkp/onesftp -> fanen Actions kan du se
+bygget køre. Under Security -> Code scanning kommer CodeQL og Scorecard.
