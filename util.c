@@ -774,8 +774,36 @@ static void lf_write(const LogEnt *e)
     }
 }
 
+/* Udfylder et færdigformateret felt (tal eller tekst) til bredden w.
+   zero: fyld med 0 efter et eventuelt fortegn/0x; minus: venstrestil. */
+static void fmt_pad(char *dst, size_t cap, const char *body, int w, int minus, int zero)
+{
+    size_t bl = strlen(body), o = 0;
+    if (!cap) return;
+    size_t fill = (w > 0 && (size_t)w > bl) ? (size_t)w - bl : 0;
+    if (fill > cap - 1) fill = cap - 1;
+    if (minus) {
+        for (size_t i = 0; i < bl && o + 1 < cap; i++) dst[o++] = body[i];
+        for (size_t i = 0; i < fill && o + 1 < cap; i++) dst[o++] = ' ';
+    } else if (zero) {
+        size_t pre = 0;                                  /* fortegn og 0x/0X skal stå før nullerne */
+        if (body[0] == '-' || body[0] == '+' || body[0] == ' ') pre = 1;
+        if (body[pre] == '0' && (body[pre + 1] == 'x' || body[pre + 1] == 'X')) pre += 2;
+        for (size_t i = 0; i < pre && o + 1 < cap; i++) dst[o++] = body[i];
+        for (size_t i = 0; i < fill && o + 1 < cap; i++) dst[o++] = '0';
+        for (size_t i = pre; i < bl && o + 1 < cap; i++) dst[o++] = body[i];
+    } else {
+        for (size_t i = 0; i < fill && o + 1 < cap; i++) dst[o++] = ' ';
+        for (size_t i = 0; i < bl && o + 1 < cap; i++) dst[o++] = body[i];
+    }
+    dst[o] = 0;
+}
+
 /* printf til loggen: som vsnprintf, men %ls (bred tekst) bliver altid til UTF-8.
-   (Windows' egen printf laver %ls om til ANSI-tegnsættet, så æøå blev til ?.) */
+   (Windows' egen printf laver %ls om til ANSI-tegnsættet, så æøå blev til ?.)
+   Formatteksten kan komme fra en oversættelse, så den bruges ALDRIG direkte som
+   format: hver %-kode læses ud (flag, bredde, præcision, længde, type), værdien
+   hentes med den rigtige type, og der formateres kun med faste formater. */
 int log_vfmt(char *out, size_t cap, const char *fmt, va_list ap)
 {
     size_t o = 0;
@@ -784,17 +812,33 @@ int log_vfmt(char *out, size_t cap, const char *fmt, va_list ap)
     for (const char *p = fmt; *p && o + 1 < cap;) {
         if (*p != '%') { out[o++] = *p++; continue; }
         if (p[1] == '%') { out[o++] = '%'; p += 2; continue; }
-        char spec[32];
-        size_t sl = 0;
-        spec[sl++] = *p++;
-        while (*p && strchr("-+ #0123456789.*", *p) && sl < 20) {
-            if (*p == '*') {                               /* bredde/præcision som argument */
-                int v = va_arg(ap, int);
-                sl += (size_t)snprintf(spec + sl, sizeof spec - sl, "%d", v);
-                p++;
-            } else spec[sl++] = *p++;
+        p++;
+        int minus = 0, plus = 0, space = 0, hash = 0, zero = 0, w = -1, prec = -1;
+        for (;; p++) {
+            if (*p == '-') minus = 1;
+            else if (*p == '+') plus = 1;
+            else if (*p == ' ') space = 1;
+            else if (*p == '#') hash = 1;
+            else if (*p == '0') zero = 1;
+            else break;
         }
-        int lng = 0, sz = 0;                               /* 1 = l, 2 = ll/I64, 3 = z */
+        if (*p == '*') {                                   /* bredde som argument */
+            w = va_arg(ap, int);
+            if (w < 0) { minus = 1; w = -w; }
+            p++;
+        } else if (isdigit((unsigned char)*p)) {
+            w = 0;
+            while (isdigit((unsigned char)*p)) { if (w < 10000) w = w * 10 + (*p - '0'); p++; }
+        }
+        if (*p == '.') {
+            p++;
+            prec = 0;
+            if (*p == '*') { prec = va_arg(ap, int); p++; }
+            else while (isdigit((unsigned char)*p)) { if (prec < 10000) prec = prec * 10 + (*p - '0'); p++; }
+        }
+        if (w > 4096) w = 4096;                            /* et felt kan ikke fylde mere end bufferen */
+        if (prec > 4096) prec = 4096;
+        int lng = 0, sz = 0;                               /* 1 = l, 2 = ll/I64 */
         for (;;) {
             if (*p == 'l') { lng++; p++; }
             else if (*p == 'h') p++;
@@ -803,38 +847,70 @@ int log_vfmt(char *out, size_t cap, const char *fmt, va_list ap)
             else break;
         }
         char conv = *p ? *p++ : 0;
-        char tmp[1024];
-        tmp[0] = 0;
+        char tmp[1024], body[512];
+        tmp[0] = body[0] = 0;
         if (conv == 's') {
-            spec[sl++] = 's';
-            spec[sl] = 0;
+            char *u = NULL;
+            const char *a;
             if (lng) {
-                const wchar_t *w = va_arg(ap, const wchar_t *);
-                char *u = w ? w2u(w) : xstrdup("(null)");
-                snprintf(tmp, sizeof tmp, spec, u ? u : "");
-                free(u);
+                const wchar_t *wv = va_arg(ap, const wchar_t *);
+                u = wv ? w2u(wv) : NULL;
+                a = wv ? (u ? u : "") : "(null)";
             } else {
-                const char *a = va_arg(ap, const char *);
-                snprintf(tmp, sizeof tmp, spec, a ? a : "(null)");
+                a = va_arg(ap, const char *);
+                if (!a) a = "(null)";
             }
+            if (prec >= 0) snprintf(body, sizeof body, "%.*s", prec, a);
+            else snprintf(body, sizeof body, "%s", a);
+            free(u);
+            fmt_pad(tmp, sizeof tmp, body, w, minus, 0);
         } else if (conv == 'c') {
-            spec[sl++] = 'c';
-            spec[sl] = 0;
-            snprintf(tmp, sizeof tmp, spec, va_arg(ap, int));
-        } else if (strchr("diuxXo", conv) && conv) {
-            if (lng >= 2 || sz) { spec[sl++] = 'l'; spec[sl++] = 'l'; }
-            else if (lng == 1) spec[sl++] = 'l';
-            spec[sl++] = conv;
-            spec[sl] = 0;
-            if (lng >= 2 || sz) snprintf(tmp, sizeof tmp, spec, va_arg(ap, long long));
-            else if (lng == 1) snprintf(tmp, sizeof tmp, spec, va_arg(ap, long));
-            else snprintf(tmp, sizeof tmp, spec, va_arg(ap, int));
+            body[0] = (char)va_arg(ap, int);
+            body[1] = 0;
+            fmt_pad(tmp, sizeof tmp, body, w, minus, 0);
+        } else if (conv && strchr("diuxXo", conv)) {
+            int sgn = conv == 'd' || conv == 'i';
+            long long sv = 0;
+            unsigned long long uv = 0;
+            if (lng >= 2 || sz) { if (sgn) sv = va_arg(ap, long long); else uv = va_arg(ap, unsigned long long); }
+            else if (lng == 1) { if (sgn) sv = va_arg(ap, long); else uv = va_arg(ap, unsigned long); }
+            else { if (sgn) sv = va_arg(ap, int); else uv = va_arg(ap, unsigned int); }
+            char dig[32];
+            int neg = sgn && sv < 0;
+            if (sgn) uv = neg ? 0ULL - (unsigned long long)sv : (unsigned long long)sv;
+            if (conv == 'x') snprintf(dig, sizeof dig, "%llx", uv);
+            else if (conv == 'X') snprintf(dig, sizeof dig, "%llX", uv);
+            else if (conv == 'o') snprintf(dig, sizeof dig, "%llo", uv);
+            else snprintf(dig, sizeof dig, "%llu", uv);
+            if (prec == 0 && uv == 0) dig[0] = 0;          /* som printf: %.0d af 0 er tom */
+            size_t bo = 0, dl = strlen(dig);
+            if (neg) body[bo++] = '-';
+            else if (sgn && plus) body[bo++] = '+';
+            else if (sgn && space) body[bo++] = ' ';
+            if (hash && uv && (conv == 'x' || conv == 'X')) { body[bo++] = '0'; body[bo++] = conv; }
+            if (hash && conv == 'o' && dig[0] != '0') body[bo++] = '0';
+            for (int k = (int)dl; k < prec && bo + 1 < sizeof body; k++) body[bo++] = '0';
+            for (size_t k = 0; k < dl && bo + 1 < sizeof body; k++) body[bo++] = dig[k];
+            body[bo] = 0;
+            fmt_pad(tmp, sizeof tmp, body, w, minus, zero && prec < 0);
         } else if (conv && strchr("fFeEgGaA", conv)) {
-            spec[sl++] = conv;
-            spec[sl] = 0;
-            snprintf(tmp, sizeof tmp, spec, va_arg(ap, double));
+            double v = va_arg(ap, double);
+            int pr = prec < 0 ? 6 : prec;
+            if (pr > 60) pr = 60;
+            if (conv == 'e') snprintf(body, sizeof body, "%.*e", pr, v);
+            else if (conv == 'E') snprintf(body, sizeof body, "%.*E", pr, v);
+            else if (conv == 'g' || conv == 'a') snprintf(body, sizeof body, "%.*g", pr, v);
+            else if (conv == 'G' || conv == 'A') snprintf(body, sizeof body, "%.*G", pr, v);
+            else snprintf(body, sizeof body, "%.*f", pr, v);
+            if (body[0] != '-' && (plus || space)) {         /* fortegn sat foran */
+                memmove(body + 1, body, strlen(body) + 1 < sizeof body - 1 ? strlen(body) + 1 : sizeof body - 2);
+                body[0] = plus ? '+' : ' ';
+                body[sizeof body - 1] = 0;
+            }
+            fmt_pad(tmp, sizeof tmp, body, w, minus, zero);
         } else if (conv == 'p') {
-            snprintf(tmp, sizeof tmp, "%p", va_arg(ap, void *));
+            snprintf(body, sizeof body, "%p", va_arg(ap, void *));
+            fmt_pad(tmp, sizeof tmp, body, w, minus, 0);
         } else break;                                      /* ukendt: stop her */
         size_t tl = strlen(tmp);
         if (o + tl >= cap) tl = cap - o - 1;
