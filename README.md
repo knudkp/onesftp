@@ -11,9 +11,21 @@ OneSFTP er en filoverførselsklient med to paneler i stil med WinSCP og Total Co
 
 ## Hent / Download
 
-* Færdig udgave: [knuds.net/knudepunktet](https://knuds.net/knudepunktet) (onesftp.zip)
-* Hvert byg herfra ligger også under *Actions* → seneste kørsel → *Artifacts* (OneSFTP.exe + SHA-256).
+* **[Seneste udgivelse (Releases)](https://github.com/knudkp/onesftp/releases/latest)** – `OneSFTP.exe` + SHA-256, bygget automatisk af GitHub Actions fra koden her.
+* Også på [knuds.net/knudepunktet](https://knuds.net/knudepunktet) (onesftp.zip med samme exe-fil).
 * Om OneSFTP viser exe-filens SHA-256, så du kan sammenligne.
+* [Code signing policy](CODE_SIGNING_POLICY.md) – Free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by [SignPath Foundation](https://signpath.org/) (once accepted).
+
+## Det kan OneSFTP
+
+* To paneler med lokale filer og servere – samme taster som WinSCP og Total Commander (F5 kopiér, F6 flyt, F7 mappe, F8 slet, F3/F4 vis/rediger).
+* Forbindelser til SFTP, SCP, FTP, FTPES, FTPS, WebDAV, Amazon S3 og kompatible, Azure Blob, Windows-delinger, HTTP/HTTPS (læsning) og TFTP.
+* Site Manager med gemte forbindelser, SSH-nøgler (OpenSSH, PEM, PuTTY .ppk) og import fra WinSCP, FileZilla og PuTTY.
+* Synkronisering og sammenligning af mapper, overførselskø med genoptagelse, hastighedsbegrænsning.
+* Drevvælger med alle drevtyper, også netværksdrev.
+* Master-adgangskode (kun koder eller hele programmet), bærbar tilstand, automatisk backup og gendannelse.
+* Til firmaer: central styring med gruppepolitik/Intune (ADMX i mappen `admx`), revisionslog til Windows' hændelseslog og fælles standarder fra netværket.
+* Lyst, mørkt og høj kontrast-tema; dansk, tysk og engelsk.
 
 ## Sikkerhed i korte træk
 
@@ -44,6 +56,10 @@ MIT – se [LICENSE](LICENSE). Indbygget tredjepartskode: libssh2 (BSD-3-Clause)
 OneSFTP is a two-panel file transfer client for Windows 11 in the style of WinSCP and Total Commander, written in plain C (Win32) and shipped as a single exe file without installation. UI in Danish, German and English.
 
 **Security highlights:** quantum-safe SSH key exchange (ML-KEM hybrids) via OpenSSL 3.5 LTS, Argon2id-protected master password, TLS via Windows Schannel with revocation checks, Control Flow Guard, CET shadow stack, ACG, strict handle checks, DLLs only from System32 and only Microsoft-signed, fuzz-tested parsers, automatic CodeQL analysis and OpenSSF Scorecard on every change, PuTTY .ppk keys (v2/v3) supported directly, no telemetry. The only automatic network access is an optional daily update check – see the [privacy policy](CODE_SIGNING_POLICY.md#privacy-policy).
+
+**Download:** [latest release](https://github.com/knudkp/onesftp/releases/latest) (`OneSFTP.exe` + SHA-256, built by GitHub Actions from this repository).
+
+**Features:** two panels (local and remote) with WinSCP/Total Commander keys; SFTP, SCP, FTP, FTPES, FTPS, WebDAV, S3-compatible, Azure Blob, SMB, HTTP/HTTPS (read) and TFTP; Site Manager with SSH keys (OpenSSH, PEM, PuTTY .ppk) and import from WinSCP, FileZilla and PuTTY; folder sync and compare, resumable transfer queue, speed limits; drive selector incl. network drives; master password, portable mode, automatic backup; for companies: Group Policy/Intune management (ADMX), audit log to the Windows event log and shared defaults from the network.
 
 **Build:** install MSYS2, open *MSYS2 CLANG64*, run `./byg.sh`. All third-party source is verified by SHA-256 before every build. The same build runs in GitHub Actions.
 

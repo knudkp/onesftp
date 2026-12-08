@@ -8,6 +8,7 @@ on:
     tags: ['v*']
   pull_request:
   workflow_dispatch:
+  workflow_call:          # bruges af "Udgiv OneSFTP" (udgiv.yml)
 
 permissions:
   contents: read

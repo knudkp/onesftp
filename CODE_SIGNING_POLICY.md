@@ -6,7 +6,7 @@ Free code signing provided by [SignPath.io](https://about.signpath.io/), certifi
 
 ## Scope
 
-Only `OneSFTP.exe`, built by the GitHub Actions workflow `.github/workflows/byg.yml` from this public repository, is signed. Third-party source code (libssh2, OpenSSL) is compiled from source in the same build; no third-party binaries are signed.
+Only `OneSFTP.exe`, built by the GitHub Actions workflow `.github/workflows/byg.yml` from this public repository, is signed. Releases are published on [GitHub Releases](https://github.com/knudkp/onesftp/releases) by the workflow `.github/workflows/udgiv.yml`. Third-party source code (libssh2, OpenSSL) is compiled from source in the same build; no third-party binaries are signed.
 
 ## Team roles
 
@@ -21,7 +21,7 @@ Every signing request is approved manually by an approver. All team members use 
 
 This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it.
 
-The only automatic network access is the optional update check: at most once a day OneSFTP downloads the small text file `https://knuds.net/knudepunktet/versioner/onesftp-version.txt` over HTTPS. No personal data is sent. It can be turned off under *Settings → Security → "Check for updates automatically"*. Certificate revocation checks (OCSP/CRL) are made by Windows to the issuer of a server certificate only when the user connects to that server.
+The only automatic network access is the optional update check: at most once a day OneSFTP downloads the small text file `https://knuds.net/knudepunktet/versioner/onesftp-version.txt` over HTTPS. No personal data is sent. It can be turned off under *Settings → System → Updates*. Optional company features (shared defaults file on a network share, audit log to the local Windows event log) are only active when the user or the organisation turns them on. Certificate revocation checks (OCSP/CRL) are made by Windows to the issuer of a server certificate only when the user connects to that server.
 
 ## Build integrity
 
