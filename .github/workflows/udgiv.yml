@@ -15,7 +15,27 @@ permissions:
   contents: read
 
 jobs:
+  tjek:                      # stopper med det samme, hvis versionen ikke passer
+    runs-on: ubuntu-latest
+    steps:
+      - name: Hent kildekoden
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Kontrollér versionen
+        env:
+          VER: ${{ inputs.version }}
+        run: |
+          echo "$VER" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' || { echo "Ugyldig version: $VER"; exit 1; }
+          HAR=$(awk '$1=="#define" && $2=="APP_VER_A" {gsub(/"/, "", $3); print $3}' onesftp.h)
+          [ "$HAR" = "$VER" ] || { echo "onesftp.h har version '$HAR', ikke $VER"; exit 1; }
+          if git ls-remote --exit-code --tags "https://github.com/${GITHUB_REPOSITORY}" "refs/tags/v$VER" >/dev/null; then
+            echo "Version $VER er allerede udgivet"; exit 1
+          fi
+
   byg:
+    needs: tjek
     uses: ./.github/workflows/byg.yml
 
   udgiv:
@@ -28,16 +48,6 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-
-      - name: Kontrollér versionen
-        env:
-          VER: ${{ inputs.version }}
-        run: |
-          echo "$VER" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' || { echo "Ugyldig version: $VER"; exit 1; }
-          grep -q "#define APP_VER_A \"$VER\"" onesftp.h || { echo "onesftp.h har ikke version $VER"; exit 1; }
-          if git ls-remote --exit-code --tags "https://github.com/${GITHUB_REPOSITORY}" "refs/tags/v$VER" >/dev/null; then
-            echo "Version $VER er allerede udgivet"; exit 1
-          fi
 
       - name: Hent den byggede OneSFTP.exe
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
