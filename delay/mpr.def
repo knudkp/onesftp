@@ -3,3 +3,7 @@ EXPORTS
     WNetAddConnection2W
     WNetCancelConnection2W
     WNetGetConnectionW
+    WNetOpenEnumW
+    WNetEnumResourceW
+    WNetCloseEnum
+    WNetRestoreSingleConnectionW
