@@ -53,6 +53,36 @@ jobs:
             OneSFTP.exe.sha256
           if-no-files-found: error
 
+      # Programmets egne selvtest: hemmelighedsboksen (DPAPI/Argon2id), indstillinger
+      # og import, loggen, import fra andre programmer, sprog, bærbar tilstand og
+      # central styring. Hver test skriver en log og afslutter med 0 = OK.
+      - name: Kør selvtestene
+        timeout-minutes: 15
+        env:
+          MSYS2_ARG_CONV_EXCL: '*'          # "/vaulttest" må ikke laves om til en sti
+        run: |
+          mkdir -p testlog
+          FEJL=0
+          for t in vaulttest cfgtest logtest importtest langtest portabletest enterprisetest; do
+            L="$(cygpath -w "$PWD/testlog/$t.log")"
+            if timeout 300 ./OneSFTP.exe "/$t" "$L"; then
+              echo "$t: $(grep -a 'TEST RESULTAT' "testlog/$t.log" | tail -1)"
+            else
+              echo "!! $t fejlede:"
+              grep -a 'FEJL' "testlog/$t.log" | tail -20 || true
+              FEJL=1
+            fi
+          done
+          exit $FEJL
+
+      - name: Gem testloggene, hvis en test fejlede
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: testlog
+          path: testlog/
+          if-no-files-found: ignore
+
       # Når SignPath Foundation har godkendt projektet, tilføjes her et trin med
       # signpath/github-action-submit-signing-request, som sender OneSFTP.exe til
       # signering (kræver SIGNPATH_API_TOKEN som hemmelighed i repoet).

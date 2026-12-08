@@ -120,7 +120,9 @@ for d in winhttp crypt32 mpr netapi32 secur32 uxtheme bcrypt dwmapi wtsapi32; do
     DL="$DL -l${d}_dl -Wl,--delayload=$d.dll"
 done
 
+# -Wall -Wextra: compilerens advarsler er slået til (og holdes på nul)
 clang -O2 -fstack-protector-strong -D_FORTIFY_SOURCE=2 -mguard=cf -municode -mwindows -static \
+    -Wall -Wextra -Wno-unused-parameter -Wno-missing-field-initializers -Wno-unknown-pragmas \
     -I"$LIB/include" -I"$OSSL/include" \
     util.c local.c sites.c ini.c tls.c vault.c theme.c proto_ftp.c proto_ssh.c proto_dav.c proto_s3.c proto_azure.c proto_smb.c proto_tftp.c keyconv.c ppk.c enterprise.c glossary.c update.c export.c dnd.c logwin.c about.c tech.c importapp.c jobs.c dialogs.c colors.c lang.c ui.c onesftp_res.o loadcfg.o \
     -o OneSFTP.exe -L"$LIB/lib" -lssh2 -L"$OSSL/lib" -lcrypto $DL \

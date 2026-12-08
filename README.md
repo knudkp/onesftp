@@ -67,6 +67,8 @@ OneSFTP is a two-panel file transfer client for Windows 11 in the style of WinSC
 
 **Code signing:** see the [Code signing policy](CODE_SIGNING_POLICY.md). Free code signing provided by SignPath.io, certificate by SignPath Foundation (once accepted).
 
+**Contributing / security:** see [CONTRIBUTING.md](CONTRIBUTING.md) (incl. test policy) and [SECURITY.md](SECURITY.md) (private vulnerability reporting, response within 14 days). Bidrag og sikkerhedshuller: samme to filer (dansk og engelsk).
+
 **License:** MIT. Bundled: libssh2 (BSD-3-Clause), OpenSSL (Apache-2.0).
 
 © 2026 Knud Kjølhede Petersen · [Støt udviklingen / Support development](https://paypal.me/knudkp)
