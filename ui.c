@@ -3651,6 +3651,18 @@ static int run_test(const wchar_t *url, const wchar_t *logpath)
     return t_ok ? 0 : 1;
 }
 
+/* Testhjælp: læs en værdi fra sites.ini med programmets egen INI-læser.
+   (Windows' GetPrivateProfileString forstår ikke UTF-8-BOM, som sites.ini gemmes med –
+   så den første sektion bliver usynlig for den. Wine forstår BOM, rigtig Windows gør ikke.) */
+static void t_sites_get(const wchar_t *path, const wchar_t *sec, const wchar_t *key, wchar_t *out, int cap)
+{
+    out[0] = 0;
+    Ini *x = ini_load(path, NULL);
+    const wchar_t *v = x ? ini_get(x, sec, key) : NULL;
+    if (v) wcpy(out, v, cap);
+    ini_free(x);
+}
+
 /* Selvtest af master-adgangskoden i en midlertidig profilmappe */
 static int run_vaulttest(const wchar_t *logpath)
 {
@@ -3671,7 +3683,7 @@ static int run_vaulttest(const wchar_t *logpath)
     wcpy(s.user, L"knud", 128);
     wcpy(s.pass, PW, 256);
     site_save(&s);
-    GetPrivateProfileStringW(L"Testserver", L"Pass", L"", raw, 2048, ini);
+    t_sites_get(ini, L"Testserver", L"Pass", raw, 2048);
     CHECK(raw[0] == L'*' && !wcsstr(raw, L"Hemmelig"), "uden master: kode gemt med DPAPI");
     CHECK(!vault_enabled(), "ingen master-adgangskode fra start");
     DWORD t0 = GetTickCount();
@@ -3690,7 +3702,7 @@ static int run_vaulttest(const wchar_t *logpath)
         Kdf weak = {1, 1, 1024, 1};
         CHECK(!kdf_valid(&weak), "for svage Argon2id-parametre afvises");
     }
-    GetPrivateProfileStringW(L"Testserver", L"Pass", L"", raw, 2048, ini);
+    t_sites_get(ini, L"Testserver", L"Pass", raw, 2048);
     CHECK(raw[0] == L'#', "kode krypteret om med master-adgangskode");
     site_load(L"Testserver", &t);
     CHECK(!wcscmp(t.pass, PW), "kode læses korrekt (oplåst)");
@@ -3745,7 +3757,7 @@ static int run_vaulttest(const wchar_t *logpath)
         CHECK(memcmp(head, "ONESFTP-ENC1", 12) != 0, "sites.ini er ukrypteret igen (koder stadig beskyttet)");
     }
     CHECK(vault_remove() == 0 && !vault_enabled(), "master-adgangskode fjernet");
-    GetPrivateProfileStringW(L"Testserver", L"Pass", L"", raw, 2048, ini);
+    t_sites_get(ini, L"Testserver", L"Pass", raw, 2048);
     site_load(L"Testserver", &t);
     CHECK(raw[0] == L'*' && !wcscmp(t.pass, PW), "kode tilbage på DPAPI og intakt");
     {                                                   /* boks fra OneSFTP 1.6 (PBKDF2) opgraderes ved første oplåsning */
@@ -4266,7 +4278,7 @@ static int run_portabletest(const wchar_t *logpath)
     CHECK(g_set.theme == TH_DARK, "indstillingerne er flyttet med");
     CHECK(vault_set(L"Lang-USB-master-2026") == 0, "master-adgangskode sat i bærbar tilstand");
     _snwprintf(p, MAX_PATH, L"%s\\sites.ini", pd);
-    GetPrivateProfileStringW(L"Webhotel", L"Pass", L"", raw, 2048, p);
+    t_sites_get(p, L"Webhotel", L"Pass", raw, 2048);
     CHECK(raw[0] == L'!' && !wcsstr(raw, L"Usb-kode"), "bærbar: koden er kun krypteret med master-adgangskoden (virker på alle pc'er)");
     vault_lock();
     site_load(L"Webhotel", &t);
@@ -4292,7 +4304,7 @@ static int run_portabletest(const wchar_t *logpath)
     CHECK(kh_check("ssh.example.dk:22", "ssh-ed25519", "SHA256:usb") == 0, "godkendte servere er intakte");
     vault_remove();
     site_load(L"Webhotel", &t);
-    GetPrivateProfileStringW(L"Webhotel", L"Pass", L"", raw, 2048, p);
+    t_sites_get(p, L"Webhotel", L"Pass", raw, 2048);
     CHECK(raw[0] == L'*' && !wcscmp(t.pass, PW), "uden master-adgangskode: tilbage på DPAPI");
     /* egen datamappe (fx et netværksdrev) og tilbage igen */
     {
