@@ -645,7 +645,7 @@ int backup_take(int force, wchar_t *name, int cap)
         _snwprintf(s2, MAX_PATH, L"%s\\sites.ini", data);
         if (GetFileAttributesW(s1) == INVALID_FILE_ATTRIBUTES && GetFileAttributesW(s2) == INVALID_FILE_ATTRIBUTES) { list_free(v, n); return 1; }
     }
-    CreateDirectoryW(bd, NULL);
+    mkdir_own(bd);
     SYSTEMTIME st;
     GetLocalTime(&st);
     wchar_t nm[40];
@@ -655,7 +655,7 @@ int backup_take(int force, wchar_t *name, int cap)
         _snwprintf(nm, 40, L"%04d-%02d-%02d_%02d%02d%02d-%d", st.wYear, st.wMonth, st.wDay, st.wHour, st.wMinute, st.wSecond, k);
         _snwprintf(dst, MAX_PATH, L"%s\\%s", bd, nm);
     }
-    if (!CreateDirectoryW(dst, NULL)) { list_free(v, n); return -1; }
+    if (!mkdir_own(dst)) { list_free(v, n); return -1; }      /* backupperne kan kun læses af brugeren */
     wchar_t pat[MAX_PATH], a[MAX_PATH], b[MAX_PATH];
     _snwprintf(pat, MAX_PATH, L"%s\\*", data);
     WIN32_FIND_DATAW fd;

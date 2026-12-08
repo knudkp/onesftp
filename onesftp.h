@@ -200,6 +200,7 @@ void w2ub(const wchar_t *s, char *out, int cap);
 void scpy(char *d, const char *s, size_t n);
 int sappendf(char *b, size_t cap, size_t *o, const char *fmt, ...);   /* sikker tilføjelse; -1 = afkortet */
 FILE *wfopen_own(const wchar_t *path, const wchar_t *mode, int priv);    /* "wb"/"ab"; priv=1: kun brugeren */
+int mkdir_own(const wchar_t *dir);                                      /* mappe kun for brugeren */
 void wcpy(wchar_t *d, const wchar_t *s, size_t n);
 char *xstrdup(const char *s);
 int  b64enc(const unsigned char *in, int n, char *out, int nopad);

@@ -93,13 +93,24 @@ static BOOL CALLBACK own_sd_init(PINIT_ONCE o, PVOID p, PVOID *c)
     if (GetTokenInformation(tok, TokenUser, buf, sizeof buf, &n) &&
         ConvertSidToStringSidW(((TOKEN_USER *)buf)->User.Sid, &sid)) {
         wchar_t sddl[256];
-        _snwprintf(sddl, 256, L"D:P(A;;FA;;;%s)(A;;FA;;;SY)(A;;FA;;;BA)", sid);
+        _snwprintf(sddl, 256, L"D:P(A;OICI;FA;;;%s)(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)", sid);
         sddl[255] = 0;
         if (!ConvertStringSecurityDescriptorToSecurityDescriptorW(sddl, SDDL_REVISION_1, &g_ownSd, NULL)) g_ownSd = NULL;
         LocalFree(sid);
     }
     CloseHandle(tok);
     return TRUE;
+}
+
+/* Opretter en mappe med samme kun-brugeren-rettigheder; filer, der kopieres ind, arver dem. */
+int mkdir_own(const wchar_t *dir)
+{
+    InitOnceExecuteOnce(&g_sdOnce, own_sd_init, NULL, NULL);
+    SECURITY_ATTRIBUTES sa = {sizeof sa, g_ownSd, FALSE};
+    if (CreateDirectoryW(dir, g_ownSd ? &sa : NULL)) return 1;
+    DWORD e = GetLastError();
+    if (g_ownSd && e != ERROR_ALREADY_EXISTS && e != ERROR_PATH_NOT_FOUND) return CreateDirectoryW(dir, NULL) != 0;
+    return 0;
 }
 
 /* Åbner en fil til skrivning ("wb" = ny/tom, "ab" = tilføj). priv=1: en NY fil får kun-brugeren-
