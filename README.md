@@ -12,6 +12,7 @@ OneSFTP er en filoverførselsklient med to paneler i stil med WinSCP og Total Co
 ## Hent / Download
 
 * **[Seneste udgivelse (Releases)](https://github.com/knudkp/onesftp/releases/latest)** – `OneSFTP.exe` + SHA-256, bygget automatisk af GitHub Actions fra koden her.
+* Fra 1.7.4 har hver udgivelse også et fødselsbevis (`OneSFTP.exe.sigstore.json`), der beviser, at exe-filen er bygget af GitHub fra præcis denne kode. Efterprøv med `gh attestation verify OneSFTP.exe --repo knudkp/onesftp`.
 * Også på [knuds.net/knudepunktet](https://knuds.net/knudepunktet) (onesftp.zip med samme exe-fil).
 * Om OneSFTP viser exe-filens SHA-256, så du kan sammenligne.
 * [Code signing policy](CODE_SIGNING_POLICY.md) – Free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by [SignPath Foundation](https://signpath.org/) (once accepted).
@@ -58,7 +59,7 @@ OneSFTP is a two-panel file transfer client for Windows 11 in the style of WinSC
 
 **Security highlights:** quantum-safe SSH key exchange (ML-KEM hybrids) via OpenSSL 3.5 LTS, Argon2id-protected master password, TLS via Windows Schannel with revocation checks, Control Flow Guard, CET shadow stack, ACG, strict handle checks, DLLs only from System32 and only Microsoft-signed, parsers fuzz-tested automatically on every change, own files readable only by the user, automatic CodeQL analysis and OpenSSF Scorecard on every change, PuTTY .ppk keys (v2/v3) supported directly, no telemetry. The only automatic network access is an optional daily update check – see the [privacy policy](CODE_SIGNING_POLICY.md#privacy-policy).
 
-**Download:** [latest release](https://github.com/knudkp/onesftp/releases/latest) (`OneSFTP.exe` + SHA-256, built by GitHub Actions from this repository).
+**Download:** [latest release](https://github.com/knudkp/onesftp/releases/latest) (`OneSFTP.exe` + SHA-256, built by GitHub Actions from this repository; from 1.7.4 also a signed build-provenance attestation – verify with `gh attestation verify OneSFTP.exe --repo knudkp/onesftp`).
 
 **Features:** two panels (local and remote) with WinSCP/Total Commander keys; SFTP, SCP, FTP, FTPES, FTPS, WebDAV, S3-compatible, Azure Blob, SMB, HTTP/HTTPS (read) and TFTP; Site Manager with SSH keys (OpenSSH, PEM, PuTTY .ppk) and import from WinSCP, FileZilla and PuTTY; folder sync and compare, resumable transfer queue, speed limits; drive selector incl. network drives; master password, portable mode, automatic backup; for companies: Group Policy/Intune management (ADMX), audit log to the Windows event log and shared defaults from the network.
 

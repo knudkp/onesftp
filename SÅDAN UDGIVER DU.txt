@@ -4,7 +4,11 @@ Sådan udgiver du en ny version af OneSFTP på GitHub
 2. Gå til github.com/knudkp/onesftp → fanen Actions.
 3. Vælg "Udgiv OneSFTP" i venstre side → knappen "Run workflow".
 4. Skriv versionen, fx 1.7.3 → "Run workflow".
-5. Efter ca. 5 minutter ligger den under Releases med OneSFTP.exe og SHA-256.
+5. Efter ca. 5 minutter ligger den under Releases med OneSFTP.exe, SHA-256 og
+   fødselsbeviset OneSFTP.exe.sigstore.json (beviser, at GitHub har bygget filen
+   fra koden – efterprøv med: gh attestation verify OneSFTP.exe --repo knudkp/onesftp).
+6. Hent OneSFTP.exe fra udgivelsen og læg den i onesftp.zip til knuds.net, så
+   knuds.net og GitHub udleverer præcis samme fil (samme SHA-256).
 
 Versionen skal passe med programmet (onesftp.h) – ellers stopper den af sig selv.
 Når SignPath har godkendt projektet, bliver exe-filen signeret i samme trin.

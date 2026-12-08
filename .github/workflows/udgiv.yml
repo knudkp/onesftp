@@ -43,6 +43,8 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write          # kun dette job må oprette udgivelsen
+      id-token: write          # til fødselsbeviset: GitHub bekræfter, at det er dette workflow
+      attestations: write      # gemmer fødselsbeviset hos GitHub
     steps:
       - name: Hent kildekoden
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -54,6 +56,23 @@ jobs:
         with:
           name: OneSFTP
           path: udgivelse
+
+      - name: Kontrollér SHA-256 fra byggeriet
+        run: cd udgivelse && sha256sum -c OneSFTP.exe.sha256
+
+      # Fødselsbevis (build provenance): et Sigstore-signeret bevis for, at netop denne
+      # OneSFTP.exe er bygget af GitHub Actions fra dette repo og denne commit.
+      # Kan efterprøves af alle:  gh attestation verify OneSFTP.exe --repo knudkp/onesftp
+      - name: Lav fødselsbevis for OneSFTP.exe
+        id: bevis
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: udgivelse/OneSFTP.exe
+
+      - name: Læg fødselsbeviset ved udgivelsen
+        env:
+          BUNDLE: ${{ steps.bevis.outputs.bundle-path }}
+        run: cp "$BUNDLE" udgivelse/OneSFTP.exe.sigstore.json
 
       - name: Lav udgivelsesnoter
         env:
@@ -74,6 +93,9 @@ jobs:
             echo "SHA-256 af \`OneSFTP.exe\`: \`$SHA\`"
             echo "Bygget automatisk af GitHub Actions fra commit \`${GITHUB_SHA}\`."
             echo
+            echo "Fødselsbevis (Sigstore): \`OneSFTP.exe.sigstore.json\`. Efterprøv med"
+            echo "\`gh attestation verify OneSFTP.exe --repo ${GITHUB_REPOSITORY}\`"
+            echo
             echo "[Code signing policy](https://github.com/${GITHUB_REPOSITORY}/blob/main/CODE_SIGNING_POLICY.md) · "
             echo "Free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by [SignPath Foundation](https://signpath.org/) (once accepted)."
           } > noter.md
@@ -85,5 +107,6 @@ jobs:
           VER: ${{ inputs.version }}
         run: |
           gh release create "v$VER" udgivelse/OneSFTP.exe udgivelse/OneSFTP.exe.sha256 \
+            udgivelse/OneSFTP.exe.sigstore.json \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "OneSFTP $VER" --notes-file udgivelse/noter.md
