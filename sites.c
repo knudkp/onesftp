@@ -652,6 +652,7 @@ void settings_load(void)
     g_set.winW = gpi(S, L"WinW", 0, ini);
     g_set.winH = gpi(S, L"WinH", 0, ini);
     g_set.maximized = gpi(S, L"Max", 0, ini);
+    g_set.splitPm = gpi(S, L"Split", 500, ini);
     g_set.theme = gpi(S, L"Theme", 0, ini);
     g_set.themeBase = gpi(S, L"ThemeBase", 0, ini) == 1;
     {
@@ -759,6 +760,7 @@ void settings_load(void)
 #define CLAMP(v, lo, hi, def) do { if ((v) < (lo) || (v) > (hi)) (v) = (def); } while (0)
     CLAMP(g_set.exeDownload, 0, 2, 1);
     CLAMP(g_set.dateFormat, 0, 2, 0);
+    CLAMP(g_set.splitPm, 150, 850, 500);
     CLAMP(g_set.theme, 0, 3, 0);
     CLAMP(g_set.upPermMode, 0, 2, 0);
     CLAMP(g_set.idleMin, 0, 1440, 60);
@@ -804,6 +806,7 @@ void settings_write(const wchar_t *ini, int portable)
     wint(L"SortR", g_set.sortCol[1], ini);
     wint(L"SortDescL", g_set.sortDesc[0], ini);
     wint(L"SortDescR", g_set.sortDesc[1], ini);
+    wint(L"Split", g_set.splitPm, ini);
     if (!portable) {
         WritePrivateProfileStringW(L"Settings", L"LastLeft", g_set.lastLocal[0], ini);
         WritePrivateProfileStringW(L"Settings", L"LastRight", g_set.lastLocal[1], ini);
@@ -941,7 +944,8 @@ int kh_types(const char *hostport, char *out, int n)
     for (char *line = strtok_r(t, "\r\n", &ctx); line; line = strtok_r(NULL, "\r\n", &ctx)) {
         char h[512], ty[64];
         if (sscanf(line, "%511s %63s", h, ty) != 2 || _stricmp(h, hostport) || !strcmp(ty, "x509")) continue;
-        if ((int)(strlen(out) + strlen(ty) + 2) < n) { if (out[0]) strcat(out, " "); strcat(out, ty); }
+        size_t o = strlen(out);
+        if (n > 0 && o + strlen(ty) + 2 < (size_t)n) sappendf(out, (size_t)n, &o, "%s%s", o ? " " : "", ty);
     }
     free(t);
     LeaveCriticalSection(kh_cs());
@@ -971,9 +975,14 @@ void kh_add(const char *hostport, const char *type, const char *fp)
     for (char *line = strtok_r(t, "\r\n", &ctx); line; line = strtok_r(NULL, "\r\n", &ctx)) {
         char h[512], ty[64];
         if (sscanf(line, "%511s %63s", h, ty) == 2 && !_stricmp(h, hostport) && !strcmp(ty, type)) continue;
-        o += (size_t)snprintf(out + o, cap - o, "%s\n", line);
+        sappendf(out, cap, &o, "%s\n", line);
     }
-    o += (size_t)snprintf(out + o, cap - o, "%s %s %s\n", hostport, type, fp);
+    if (sappendf(out, cap, &o, "%s %s %s\n", hostport, type, fp)) {   /* kan ikke ske, men aldrig en halv linje */
+        free(out);
+        free(t);
+        LeaveCriticalSection(kh_cs());
+        return;
+    }
     sfile_write(f, out, o, vault_full());
     free(out);
     free(t);

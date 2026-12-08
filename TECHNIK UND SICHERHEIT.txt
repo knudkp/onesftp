@@ -488,6 +488,14 @@ Mit „Das ganze Programm“ sind sites.ini, known_hosts.txt und das
 und onesftp.log existiert nicht. Temporäre Kopien von F3/F4 liegen in
 %TEMP% und werden beim Schließen von OneSFTP gelöscht.
 
+Dateirechte (1.7.3): OneSFTP legt seine eigenen Dateien (Einstellungen,
+Protokoll, bekannte Server, Sicherungen) mit einer geschützten
+Zugriffsliste an, die nur Ihnen, SYSTEM und den Administratoren Zugriff
+gibt – die Rechte des Ordners werden NICHT geerbt. Andere Benutzer am PC
+können sie nicht lesen, auch nicht, wenn der Datenordner auf einem
+Netzlaufwerk oder in einem freigegebenen Ordner liegt. Exporte an einen
+selbst gewählten Ort erben die Rechte des Ordners.
+
 
 13. QUALITÄTSSICHERUNG
 ----------------------
@@ -518,6 +526,9 @@ Eingebaute Selbsttests (kann jeder ausführen, siehe LÆS MIG.txt)
   werden, Hilfe und dieser Text in allen drei Sprachen.
 
 Fuzz-Tests
+- Ab 1.7.3 laufen alle 15 Fuzz-Ziele bei jeder Änderung automatisch auf
+  GitHub (je 30 Sekunden) und einmal pro Woche je 3 Minuten
+  (kilde\fuzz\ci.sh und .github/workflows/fuzz.yml).
 - Alle Parser für Daten von außen wurden mit libFuzzer,
   AddressSanitizer und UndefinedBehaviorSanitizer getestet. Der Test
   führt den WÖRTLICHEN Code aus dem Programm aus (er wird automatisch

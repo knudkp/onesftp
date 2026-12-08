@@ -1,5 +1,12 @@
 name: OneSFTP CodeQL
+# Kun den kode, der ender i OneSFTP.exe, analyseres:
+#  - openssl/libssh2 analyseres af de projekter selv
+#  - delay/ er lister over Windows-funktioner
+#  - cfgtjek.c er byggets kontrolværktøj (læser bevidst den fil, man giver det)
+#  - fuzz/ er testkode, der kun kører på Linux under sanitizere
 paths-ignore:
   - openssl
   - libssh2
   - delay
+  - cfgtjek.c
+  - fuzz

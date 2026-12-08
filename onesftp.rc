@@ -81,6 +81,13 @@ BEGIN
         MENUITEM "Sortér efter &tid\tCtrl+F5", IDM_SORT_TIME
         MENUITEM "Sortér efter s&tørrelse\tCtrl+F6", IDM_SORT_SIZE
         MENUITEM SEPARATOR
+        POPUP "Skille&linje"
+        BEGIN
+            MENUITEM "&Lige store paneler\tCtrl+Alt+0", IDM_SPLIT_EQUAL
+            MENUITEM "Flyt til &venstre\tCtrl+Alt+←", IDM_SPLIT_LEFT
+            MENUITEM "Flyt til &højre\tCtrl+Alt+→", IDM_SPLIT_RIGHT
+        END
+        MENUITEM SEPARATOR
         POPUP "T&ema"
         BEGIN
             MENUITEM "&Lyst tema (standard)", IDM_THEME_LIGHT

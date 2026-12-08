@@ -483,7 +483,7 @@ static char *read_file(const wchar_t *p, DWORD *len)
 static int volatile_line(const wchar_t *l)
 {
     static const wchar_t *const K[] = {L"WinX=", L"WinY=", L"WinW=", L"WinH=", L"Max=", L"LastLeft=", L"LastRight=",
-                                       L"SortL=", L"SortR=", L"SortDescL=", L"SortDescR="};
+                                       L"SortL=", L"SortR=", L"SortDescL=", L"SortDescR=", L"Split="};
     for (size_t i = 0; i < sizeof K / sizeof K[0]; i++) if (!wcsncmp(l, K[i], wcslen(K[i]))) return 1;
     return l[0] == L'C' && l[1] == L'o' && l[2] == L'l' && iswdigit(l[3]);   /* Col00= ... Col16= */
 }

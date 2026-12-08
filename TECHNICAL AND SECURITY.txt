@@ -459,6 +459,13 @@ log are encrypted (they start with ONESFTP-ENC1), and onesftp.log does
 not exist. Temporary copies from F3/F4 are kept in %TEMP% and deleted
 when OneSFTP closes.
 
+File permissions (1.7.3): OneSFTP creates its own files (settings, log,
+known servers, backups) with a protected access list that only grants
+access to you, SYSTEM and administrators – it does NOT inherit the
+folder's permissions. Other users on the PC cannot read them, even when
+the data folder is on a network drive or in a shared folder. Exports to
+a place you choose yourself inherit the folder's permissions.
+
 
 13. QUALITY ASSURANCE
 ---------------------
@@ -487,6 +494,9 @@ Built-in self-tests (can be run by anyone, see LÆS MIG.txt)
   this text in all three languages.
 
 Fuzz testing
+- From 1.7.3 all 15 fuzz targets run automatically on GitHub on every
+  change (30 seconds each) and once a week for 3 minutes each
+  (kilde\fuzz\ci.sh and .github/workflows/fuzz.yml).
 - All parsers of external data have been tested with libFuzzer,
   AddressSanitizer and UndefinedBehaviorSanitizer. The test runs the
   VERBATIM code from the program (it is copied out of the source files

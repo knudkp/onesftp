@@ -68,10 +68,11 @@ static void wr_raw(Wr *w, const void *d, size_t n)
     if (w->n + n > w->cap) {
         size_t nc = (w->cap ? w->cap * 2 : 256);
         while (nc < w->n + n) nc *= 2;
-        unsigned char *nb = malloc(nc);
+        unsigned char *nb = malloc(nc), *old = w->b;
         if (!nb) { w->bad = 1; return; }
-        if (w->b) { memcpy(nb, w->b, w->n); SecureZeroMemory(w->b, w->cap); free(w->b); }
+        if (old) memcpy(nb, old, w->n);
         w->b = nb;
+        if (old) { SecureZeroMemory(old, w->cap); free(old); }   /* nøgledata ryddes før frigivelse */
         w->cap = nc;
     }
     memcpy(w->b + w->n, d, n);

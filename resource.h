@@ -71,6 +71,9 @@
 #define IDM_LANG_DE        1081
 #define IDM_LANG_EN        1082
 #define IDM_LANG_AUTO      1083
+#define IDM_SPLIT_EQUAL    1084   /* skillelinjen mellem panelerne */
+#define IDM_SPLIT_LEFT     1085
+#define IDM_SPLIT_RIGHT    1086
 #define IDR_LANG_DE        901
 #define IDR_LANG_EN        902
 #define IDR_TECH_DE        903

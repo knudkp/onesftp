@@ -44,6 +44,16 @@ NYT I 1.7.3
   hændelseslog (til SIEM) og fælles standarder fra en fil på netværket,
   som aldrig kan svække sikkerheden.
 - Ny side: Donation.
+- Skillelinjen mellem de to paneler kan nu flyttes: træk i den med musen
+  (dobbeltklik = lige store), eller brug Vis → Skillelinje og Ctrl+Alt+←/→
+  (Ctrl+Alt+0 = lige store). Placeringen huskes.
+- Sikkerhed: OneSFTP's egne filer (indstillinger, log, godkendte servere,
+  backup) oprettes nu, så kun du, SYSTEM og administratorer kan læse dem –
+  også når datamappen ligger på et netværksdrev eller i en delt mappe.
+- Sikkerhed: hele koden er gennemgået med CodeQL, og alle 28 fund er rettet
+  (fx afkortning af meget lange FTP- og Azure-svar, der nu sker sikkert).
+- Fuzz-testen kører nu automatisk på GitHub ved hver ændring og en gang om
+  ugen i længere tid.
 
 
 NYT I 1.7.2

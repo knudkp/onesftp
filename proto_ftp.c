@@ -87,11 +87,7 @@ static int get_reply(Conn *c)
         for (;;) {
             if (read_line(c, line, sizeof line)) return -1;
             applog("< %s", line);
-            if (rl + strlen(line) + 2 < sizeof f->reply) {
-                strcat(f->reply, "\n");
-                strcat(f->reply, line);
-                rl = strlen(f->reply);
-            }
+            sappendf(f->reply, sizeof f->reply, &rl, "\n%s", line);   /* for langt svar afkortes sikkert */
             if (atoi(line) == code && strlen(line) >= 4 && line[3] == ' ') break;
             if (atoi(line) == code && strlen(line) == 3) break;
         }

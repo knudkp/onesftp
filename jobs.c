@@ -86,7 +86,7 @@ void xlog(const char *action, const Conn *c, const char *a, const char *b, u64 s
     char line[3000];
     snprintf(line, sizeof line, "%04d-%02d-%02d %02d:%02d:%02d\t%-9s\t%s\t%s\t%s%s%s\t%llu", st.wYear, st.wMonth, st.wDay,
              st.wHour, st.wMinute, st.wSecond, action, ok ? "OK" : "FEJL", who, a ? a : "", b ? " -> " : "", b ? b : "", size);
-    FILE *f = _wfopen(p, L"ab");
+    FILE *f = wfopen_own(p, L"ab", 1);
     if (f) {
         if (isnew) fputs("\xEF\xBB\xBF", f);
         if (vault_full()) {                    /* hele programmet krypteret: også loggen */

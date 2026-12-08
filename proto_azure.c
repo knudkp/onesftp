@@ -79,12 +79,13 @@ static HINTERNET az_open(Conn *c, const char *verb, const char *cont, const char
     else snprintf(path, sizeof path, "/%s%s%s", cont, blob[0] ? "/" : "", eb);
     if (!cont[0]) snprintf(path, sizeof path, a->emu ? "/%s/" : "/", a->account);
     char query[3000] = "";
-    int qo = 0;
+    size_t qo = 0;
+    int trunc = 0;
     for (int i = 0; i < nq; i++) {
         char ev[2100];
         az_enc(qv[i], ev, sizeof ev);
         for (char *p = ev; *p; p++) if (*p == '/') { memmove(p + 3, p + 1, strlen(p)); p[0] = '%'; p[1] = '2'; p[2] = 'F'; }
-        qo += snprintf(query + qo, sizeof query - qo, "%s%s=%s", i ? "&" : "", qk[i], ev);
+        trunc |= sappendf(query, sizeof query, &qo, "%s%s=%s", i ? "&" : "", qk[i], ev);
     }
     SYSTEMTIME st;
     GetSystemTime(&st);
@@ -109,9 +110,11 @@ static HINTERNET az_open(Conn *c, const char *verb, const char *cont, const char
     for (int i = 0; i < nl; i++) { strcat(canonh, lines[i]); strcat(canonh, "\n"); }
     /* kanonisk ressource */
     char res[6000];
-    int ro = snprintf(res, sizeof res, "/%s%s", a->account, path);
+    size_t ro = 0;
+    trunc |= sappendf(res, sizeof res, &ro, "/%s%s", a->account, path);
     /* parametre sorteret efter navn (vi giver dem allerede i alfabetisk orden) */
-    for (int i = 0; i < nq; i++) ro += snprintf(res + ro, sizeof res - ro, "\n%s:%s", qk[i], qv[i]);
+    for (int i = 0; i < nq; i++) trunc |= sappendf(res, sizeof res, &ro, "\n%s:%s", qk[i], qv[i]);
+    if (trunc) { conn_err(c, "Azure: stien eller forespørgslen er for lang"); return NULL; }
     char lenstr[32] = "";
     if (has_len && clen) snprintf(lenstr, sizeof lenstr, "%llu", clen);
     char sts[9000];
@@ -132,8 +135,9 @@ static HINTERNET az_open(Conn *c, const char *verb, const char *cont, const char
     DWORD dis = WINHTTP_DISABLE_REDIRECTS;
     WinHttpSetOption(r, WINHTTP_OPTION_DISABLE_FEATURE, &dis, sizeof dis);
     char hdr[4000];
-    int ho = snprintf(hdr, sizeof hdr, "x-ms-date: %s\r\nx-ms-version: %s\r\nAuthorization: SharedKey %s:%s\r\n", date, AZ_VERSION,
-                      a->account, sig64);
+    size_t ho = 0;
+    int htr = sappendf(hdr, sizeof hdr, &ho, "x-ms-date: %s\r\nx-ms-version: %s\r\nAuthorization: SharedKey %s:%s\r\n", date,
+                       AZ_VERSION, a->account, sig64);
     if (extra_ms) {
         char ex[2000];
         scpy(ex, extra_ms, sizeof ex);
@@ -141,9 +145,10 @@ static HINTERNET az_open(Conn *c, const char *verb, const char *cont, const char
             char *colon = strchr(l, ':');
             if (!colon) continue;
             *colon = 0;
-            ho += snprintf(hdr + ho, sizeof hdr - ho, "%s: %s\r\n", l, colon + 1);
+            htr |= sappendf(hdr, sizeof hdr, &ho, "%s: %s\r\n", l, colon + 1);
         }
     }
+    if (htr) { WinHttpCloseHandle(r); conn_err(c, "Azure: for mange eller for lange headere"); return NULL; }
     wchar_t *wh = u2w(hdr);
     WinHttpAddRequestHeaders(r, wh, (DWORD)-1, WINHTTP_ADDREQ_FLAG_ADD | WINHTTP_ADDREQ_FLAG_REPLACE);
     free(wh);

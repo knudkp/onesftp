@@ -33,7 +33,8 @@ OneSFTP er en filoverførselsklient med to paneler i stil med WinSCP og Total Co
 * Master-adgangskode med Argon2id (256 MiB) og AES-256-GCM; ellers Windows DPAPI
 * TLS via Windows Schannel (1.2/1.3) med kontrol af tilbagekaldte certifikater
 * Control Flow Guard, CET-skyggestak, ACG, streng håndtagskontrol, DLL'er kun fra System32 og kun signeret af Microsoft
-* Alle fortolkere af data udefra er fuzz-testet (libFuzzer + ASan/UBSan)
+* Alle fortolkere af data udefra er fuzz-testet (libFuzzer + ASan/UBSan) – automatisk ved hver ændring
+* OneSFTP's egne filer (indstillinger, log, godkendte servere) kan kun læses af brugeren selv
 * Automatisk, uafhængig kontrol ved hver ændring: CodeQL-kodeanalyse og OpenSSF Scorecard (se *Security*-fanen)
 * Nøgler: OpenSSH, PEM og PuTTY .ppk (v2 og v3 med Argon2) – konverteres i hukommelsen, intet skrives til disk
 * Ingen telemetri. Den eneste automatiske netværksadgang er et valgfrit opdateringstjek (se [Code signing policy](CODE_SIGNING_POLICY.md#privacy-policy)).
@@ -55,7 +56,7 @@ MIT – se [LICENSE](LICENSE). Indbygget tredjepartskode: libssh2 (BSD-3-Clause)
 
 OneSFTP is a two-panel file transfer client for Windows 11 in the style of WinSCP and Total Commander, written in plain C (Win32) and shipped as a single exe file without installation. UI in Danish, German and English.
 
-**Security highlights:** quantum-safe SSH key exchange (ML-KEM hybrids) via OpenSSL 3.5 LTS, Argon2id-protected master password, TLS via Windows Schannel with revocation checks, Control Flow Guard, CET shadow stack, ACG, strict handle checks, DLLs only from System32 and only Microsoft-signed, fuzz-tested parsers, automatic CodeQL analysis and OpenSSF Scorecard on every change, PuTTY .ppk keys (v2/v3) supported directly, no telemetry. The only automatic network access is an optional daily update check – see the [privacy policy](CODE_SIGNING_POLICY.md#privacy-policy).
+**Security highlights:** quantum-safe SSH key exchange (ML-KEM hybrids) via OpenSSL 3.5 LTS, Argon2id-protected master password, TLS via Windows Schannel with revocation checks, Control Flow Guard, CET shadow stack, ACG, strict handle checks, DLLs only from System32 and only Microsoft-signed, parsers fuzz-tested automatically on every change, own files readable only by the user, automatic CodeQL analysis and OpenSSF Scorecard on every change, PuTTY .ppk keys (v2/v3) supported directly, no telemetry. The only automatic network access is an optional daily update check – see the [privacy policy](CODE_SIGNING_POLICY.md#privacy-policy).
 
 **Download:** [latest release](https://github.com/knudkp/onesftp/releases/latest) (`OneSFTP.exe` + SHA-256, built by GitHub Actions from this repository).
 

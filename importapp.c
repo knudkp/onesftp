@@ -172,7 +172,7 @@ int tc_decrypt(const char *hex, char *out, int cap)
     for (int i = 0; i < n; i++) {
         unsigned v;
         if (!isxdigit((unsigned char)hex[2 * i]) || !isxdigit((unsigned char)hex[2 * i + 1])) return -1;
-        sscanf(hex + 2 * i, "%2x", &v);
+        if (sscanf(hex + 2 * i, "%2x", &v) != 1) return -1;
         b[i] = (unsigned char)v;
     }
     int len = n - 4;

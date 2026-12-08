@@ -4,6 +4,9 @@
  */
 #include "onesftp.h"
 #include <bcrypt.h>
+#include <sddl.h>
+#include <io.h>
+#include <fcntl.h>
 #include <ctype.h>
 
 volatile LONG g_cancel = 0;
@@ -56,6 +59,78 @@ void scpy(char *d, const char *s, size_t n)
     if (l >= n) l = n - 1;
     memmove(d, s, l);
     d[l] = 0;
+}
+
+/* Tilføj formateret tekst til b[cap] fra position *o. Stopper sikkert, når bufferen er fuld:
+   så peger *o på det afsluttende nul, og der returneres -1 (teksten er afkortet). */
+int sappendf(char *b, size_t cap, size_t *o, const char *fmt, ...)
+{
+    if (!cap || *o >= cap) return -1;
+    va_list ap;
+    va_start(ap, fmt);
+    int n = vsnprintf(b + *o, cap - *o, fmt, ap);
+    va_end(ap);
+    if (n < 0) { b[*o] = 0; return -1; }
+    if ((size_t)n >= cap - *o) { *o = cap - 1; return -1; }
+    *o += (size_t)n;
+    return 0;
+}
+
+/* Sikkerhedsbeskrivelse til OneSFTP's egne filer: kun den aktuelle bruger, SYSTEM og
+   administratorer har adgang, og filen arver IKKE mappens rettigheder (beskyttet DACL).
+   Så kan andre brugere på pc'en eller netværksdrevet ikke læse log, indstillinger osv. */
+static INIT_ONCE g_sdOnce = INIT_ONCE_STATIC_INIT;
+static PSECURITY_DESCRIPTOR g_ownSd;
+
+static BOOL CALLBACK own_sd_init(PINIT_ONCE o, PVOID p, PVOID *c)
+{
+    (void)o; (void)p; (void)c;
+    HANDLE tok;
+    if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &tok)) return TRUE;
+    BYTE buf[sizeof(TOKEN_USER) + SECURITY_MAX_SID_SIZE];
+    DWORD n = 0;
+    wchar_t *sid = NULL;
+    if (GetTokenInformation(tok, TokenUser, buf, sizeof buf, &n) &&
+        ConvertSidToStringSidW(((TOKEN_USER *)buf)->User.Sid, &sid)) {
+        wchar_t sddl[256];
+        _snwprintf(sddl, 256, L"D:P(A;;FA;;;%s)(A;;FA;;;SY)(A;;FA;;;BA)", sid);
+        sddl[255] = 0;
+        if (!ConvertStringSecurityDescriptorToSecurityDescriptorW(sddl, SDDL_REVISION_1, &g_ownSd, NULL)) g_ownSd = NULL;
+        LocalFree(sid);
+    }
+    CloseHandle(tok);
+    return TRUE;
+}
+
+/* Åbner en fil til skrivning ("wb" = ny/tom, "ab" = tilføj). priv=1: en NY fil får kun-brugeren-
+   rettigheder (se ovenfor); priv=0: filen arver mappens rettigheder (fx en eksport, brugeren
+   selv har valgt placering til). Andre programmer må læse med, mens filen er åben, men ikke
+   skrive i den eller slette den. */
+FILE *wfopen_own(const wchar_t *path, const wchar_t *mode, int priv)
+{
+    int app = mode[0] == L'a';
+    if (mode[0] != L'w' && !app) return NULL;
+    SECURITY_ATTRIBUTES sa = {sizeof sa, NULL, FALSE};
+    if (priv) {
+        InitOnceExecuteOnce(&g_sdOnce, own_sd_init, NULL, NULL);
+        sa.lpSecurityDescriptor = g_ownSd;
+    }
+    DWORD disp = app ? OPEN_ALWAYS : CREATE_ALWAYS;
+    HANDLE h = CreateFileW(path, GENERIC_WRITE, FILE_SHARE_READ, &sa, disp, FILE_ATTRIBUTE_NORMAL, NULL);
+    if (h == INVALID_HANDLE_VALUE && sa.lpSecurityDescriptor) {
+        DWORD e = GetLastError();          /* fx et netværksdrev, der ikke tager imod rettigheder */
+        if (e == ERROR_PRIVILEGE_NOT_HELD || e == ERROR_INVALID_SECURITY_DESCR || e == ERROR_NOT_SUPPORTED ||
+            e == ERROR_INVALID_PARAMETER) {
+            sa.lpSecurityDescriptor = NULL;
+            h = CreateFileW(path, GENERIC_WRITE, FILE_SHARE_READ, &sa, disp, FILE_ATTRIBUTE_NORMAL, NULL);
+        }
+    }
+    if (h == INVALID_HANDLE_VALUE) return NULL;
+    int fd = _open_osfhandle((intptr_t)h, _O_WRONLY | _O_BINARY | (app ? _O_APPEND : 0));
+    if (fd < 0) { CloseHandle(h); return NULL; }
+    FILE *f = _wfdopen(fd, app ? L"ab" : L"wb");
+    if (!f) _close(fd);
+    return f;
 }
 
 void wcpy(wchar_t *d, const wchar_t *s, size_t n)
@@ -564,8 +639,9 @@ int parse_ls_line(const char *line, RFile *f, int epoch)
         if (strchr(tok[m + 2], ':') && tl[m + 2] <= 5) {
             int h = atoi(tok[m + 2]), mi = atoi(strchr(tok[m + 2], ':') + 1);
             time_t now = time(NULL);
-            struct tm *tn = localtime(&now);
-            int y = tn->tm_year + 1900;
+            struct tm tn;
+            if (localtime_s(&tn, &now)) tn.tm_year = 70;         /* kan ikke ske */
+            int y = tn.tm_year + 1900;
             i64 t = mk_local(y, mo, d, h, mi);
             if (t > (i64)now + 2 * 86400) t = mk_local(y - 1, mo, d, h, mi);
             f->mtime = t;
@@ -682,7 +758,7 @@ static void lf_write(const LogEnt *e)
         wcscpy(old + wcslen(old) - 4, L"-gammel.log");
         fclose(g_lf);
         MoveFileExW(p, old, MOVEFILE_REPLACE_EXISTING);
-        g_lf = _wfopen(p, L"ab");
+        g_lf = wfopen_own(p, L"ab", 1);
         if (g_lf) fputs("\xEF\xBB\xBF", g_lf);
     }
 }
@@ -867,7 +943,7 @@ void log_disk(int on)
         } else for (int i = 0; i < n; i++) free(hist[i].msg);
         free(hist);
         int isnew = GetFileAttributesW(p) == INVALID_FILE_ATTRIBUTES;
-        g_lf = _wfopen(p, L"ab");
+        g_lf = wfopen_own(p, L"ab", 1);
         if (g_lf) {
             if (isnew) fputs("\xEF\xBB\xBF", g_lf);
             for (int i = sess; i < g_len; i++) lf_write(&g_le[i]);
@@ -893,7 +969,7 @@ void log_reopen(void)
         wchar_t p[MAX_PATH];
         log_path(p, MAX_PATH);
         int isnew = GetFileAttributesW(p) == INVALID_FILE_ATTRIBUTES;
-        g_lf = _wfopen(p, L"ab");
+        g_lf = wfopen_own(p, L"ab", 1);
         if (g_lf && isnew) fputs("\xEF\xBB\xBF", g_lf);
     }
     LeaveCriticalSection(&g_logcs);
@@ -904,12 +980,13 @@ char *log_get(void)
     EnterCriticalSection(&g_logcs);
     size_t tot = 1;
     for (int i = 0; i < g_len; i++) tot += strlen(g_le[i].msg) + 64;
-    char *r = malloc(tot), *o = r;
-    *o = 0;
+    char *r = malloc(tot);
+    size_t o = 0;
+    if (r) r[0] = 0;
     for (int i = 0; i < g_len && r; i++) {
         SYSTEMTIME st;
         FileTimeToSystemTime(&g_le[i].ft, &st);
-        o += sprintf(o, "%02d:%02d:%02d  %s\r\n", st.wHour, st.wMinute, st.wSecond, g_le[i].msg);
+        if (sappendf(r, tot, &o, "%02d:%02d:%02d  %s\r\n", st.wHour, st.wMinute, st.wSecond, g_le[i].msg)) break;
     }
     LeaveCriticalSection(&g_logcs);
     return r ? r : xstrdup("");
@@ -927,7 +1004,7 @@ void log_clear(void)
     g_gen++;
     if (g_lf) {
         fclose(g_lf);
-        g_lf = _wfopen(p, L"wb");
+        g_lf = wfopen_own(p, L"wb", 1);
         if (g_lf) { fputs("\xEF\xBB\xBF", g_lf); fflush(g_lf); }
         DeleteFileW(old);
     }

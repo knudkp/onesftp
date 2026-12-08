@@ -49,7 +49,7 @@ int sfile_write(const wchar_t *path, const char *data, size_t len, int encrypt)
 {
     wchar_t tmp[MAX_PATH + 8];
     _snwprintf(tmp, MAX_PATH + 8, L"%s.ny", path);
-    FILE *f = _wfopen(tmp, L"wb");
+    FILE *f = wfopen_own(tmp, L"wb", 1);
     if (!f) return -1;
     int ok = 1;
     if (encrypt) {

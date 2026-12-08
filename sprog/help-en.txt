@@ -59,6 +59,8 @@ OTHER
   Ctrl+S               Synchronize active panel → other panel (with preview)
   Ctrl+T               Run a command on the server (SSH) or a raw FTP command
   Ctrl+Alt+H           Show/hide hidden files
+  Ctrl+Alt+← / →       Move the splitter between the panels (or drag it)
+  Ctrl+Alt+0           Equal panels (or double-click the splitter)
   Ctrl+F3..F6          Sort by name / extension / time / size
   Ctrl+L               Log – everything the program does (see LOG below)
   Esc                  Cancel the current action

@@ -59,6 +59,8 @@ ANDET
   Ctrl+S               Synkronisér aktivt panel → andet panel (med forhåndsvisning)
   Ctrl+T               Kør kommando på serveren (SSH) eller rå FTP-kommando
   Ctrl+Alt+H           Vis/skjul skjulte filer
+  Ctrl+Alt+← / →       Flyt skillelinjen mellem panelerne (træk også med musen)
+  Ctrl+Alt+0           Lige store paneler (eller dobbeltklik på skillelinjen)
   Ctrl+F3..F6          Sortér efter navn / endelse / tid / størrelse
   Ctrl+L               Log – alt, hvad programmet gør (se LOG nedenfor)
   Esc                  Afbryd igangværende handling

@@ -4,6 +4,8 @@ Testene kører OneSFTP's egne fortolkere (trukket ordret ud af kilden i
 mappen over af extract.py) med libFuzzer, AddressSanitizer og
 UndefinedBehaviorSanitizer. Kræver Linux eller WSL med clang.
 
+- Alt på én gang:  ./ci.sh [sekunder pr. mål]   (standard 60)
+  Det samme kører GitHub automatisk ved hver ændring (fuzz.yml).
 - Generér:  python3 gen.py
 - Byg (F = -g -O1 -fsanitize=fuzzer,address,undefined):
     clang $F -DT=1 fuzz.c -o fz1      (T=1..9, se nedenfor)

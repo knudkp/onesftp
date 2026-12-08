@@ -23,6 +23,7 @@ typedef unsigned char BYTE;
 #define _mkgmtime64 timegm
 #define _mktime64 mktime
 #define SecureZeroMemory(p, n) memset((p), 0, (n))
+#define localtime_s(tm, t) (localtime_r((t), (tm)) ? 0 : 1)   /* Windows-udgaven har omvendt rækkefølge */
 #define NET_BODY_MAX ((size_t)64 << 20)
 typedef struct Conn Conn;
 static void applog(const char *f, ...) { (void)f; }

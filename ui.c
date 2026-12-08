@@ -75,6 +75,7 @@ static void ui_relang(void);
 static void cmd_portable(void);
 static void save_columns(Panel *p);
 static void layout(void);
+static void split_set(int pm);
 static void panel_drivebtn(struct Panel *p);
 static void submit(Job *j);
 
@@ -2111,6 +2112,9 @@ static void do_command(int id)
     case IDM_SYNC: cmd_sync(); break;
     case IDM_CMD: cmd_exec(); break;
     case IDM_SWAP: cmd_swap(); break;
+    case IDM_SPLIT_EQUAL: split_set(500); break;
+    case IDM_SPLIT_LEFT: split_set(g_set.splitPm - 50); break;
+    case IDM_SPLIT_RIGHT: split_set(g_set.splitPm + 50); break;
     case IDM_TARGET_EQ:
         if (OP()->conn == p->conn && p->conn->islocal) panel_load(OP(), p->path, NULL);
         else MessageBeep(MB_ICONWARNING);
@@ -2278,7 +2282,12 @@ static int handle_key(HWND hw, UINT vk)
         return 0;
     }
     if (ctrl && alt) {
-        if (vk == 'H') { do_command(IDM_HIDDEN); return 1; }
+        switch (vk) {
+        case 'H': do_command(IDM_HIDDEN); return 1;
+        case '0': case VK_NUMPAD0: do_command(IDM_SPLIT_EQUAL); return 1;
+        case VK_LEFT: do_command(IDM_SPLIT_LEFT); return 1;
+        case VK_RIGHT: do_command(IDM_SPLIT_RIGHT); return 1;
+        }
         return 0;
     }
     if (ctrl) {
@@ -2393,6 +2402,59 @@ static void apply_fonts(void)
     for (int i = 0; i < 8; i++) SendMessageW(g_hFbar[i], WM_SETFONT, (WPARAM)g_font, TRUE);
 }
 
+/* ---- skillelinjen mellem panelerne (træk med musen, dobbeltklik = lige store) ---- */
+#define SPLIT_W 6                         /* bredde i 96-dpi-punkter */
+#define SPLIT_MIN 200                     /* mindste panelbredde */
+static RECT g_splitRc;
+static int g_splitDrag, g_splitOff;
+
+static int split_total(int cw)            /* plads til de to paneler tilsammen */
+{
+    return cw - 2 * S(4) - S(SPLIT_W);
+}
+
+static int split_left_width(int cw)
+{
+    int tot = split_total(cw), mn = S(SPLIT_MIN);
+    if (tot < 2 * mn) return tot / 2;
+    int lw = (int)((long long)tot * g_set.splitPm / 1000);
+    if (lw < mn) lw = mn;
+    if (lw > tot - mn) lw = tot - mn;
+    return lw;
+}
+
+static void split_set(int pm)
+{
+    if (pm < 150) pm = 150;
+    if (pm > 850) pm = 850;
+    if (pm == g_set.splitPm) return;
+    g_set.splitPm = pm;
+    layout();
+    RedrawWindow(g_hwndMain, NULL, NULL, RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN);
+}
+
+static void split_drag_to(int x)          /* x = skillelinjens nye venstre kant (klientkoordinater) */
+{
+    RECT r;
+    GetClientRect(g_hwndMain, &r);
+    int tot = split_total(r.right);
+    if (tot <= 0) return;
+    split_set((int)((long long)(x - S(4)) * 1000 / tot));
+}
+
+static void split_paint(HDC dc)            /* tre små prikker midt på linjen, så den kan findes */
+{
+    if (g_splitRc.right <= g_splitRc.left) return;
+    COLORREF c = TH_OWN() ? g_th.line : GetSysColor(COLOR_BTNSHADOW);
+    HBRUSH b = theme_brush(c);
+    int d = S(2) > 1 ? S(2) : 2, cx = (g_splitRc.left + g_splitRc.right) / 2;
+    int cy = (g_splitRc.top + g_splitRc.bottom) / 2;
+    for (int k = -1; k <= 1; k++) {
+        RECT q = {cx - d / 2, cy + k * S(6) - d / 2, cx - d / 2 + d, cy + k * S(6) - d / 2 + d};
+        FillRect(dc, &q, b);
+    }
+}
+
 static void layout(void)
 {
     RECT r;
@@ -2405,9 +2467,15 @@ static void layout(void)
     SendMessageW(g_hStatus, SB_SETPARTS, 2, (LPARAM)parts);
     int fh = S(28), ph = S(24), ih = S(20), gap = S(4);
     int top = gap, bottom = r.bottom - sh - fh - gap;
-    int w = (r.right - 3 * gap) / 2;
+    int lw = split_left_width(r.right), sw = S(SPLIT_W);
+    g_splitRc.left = gap + lw;
+    g_splitRc.right = gap + lw + sw;
+    g_splitRc.top = top;
+    g_splitRc.bottom = bottom;
+    InvalidateRect(g_hwndMain, &g_splitRc, TRUE);
     for (int i = 0; i < 2; i++) {
-        int x = gap + i * (w + gap);
+        int x = i ? g_splitRc.right : gap;
+        int w = i ? r.right - gap - g_splitRc.right : lw;
         int dw = S(78);
         MoveWindow(P[i].hDrive, x, top, dw, ph, TRUE);
         MoveWindow(P[i].hPath, x + dw + S(2), top, w - dw - S(2), ph, TRUE);
@@ -2921,6 +2989,58 @@ static LRESULT CALLBACK wnd_proc(HWND h, UINT m, WPARAM w, LPARAM l)
     case WM_SIZE:
         layout();
         return 0;
+    case WM_SETCURSOR:
+        if ((HWND)w == h && LOWORD(l) == HTCLIENT) {
+            POINT pt;
+            GetCursorPos(&pt);
+            ScreenToClient(h, &pt);
+            if (g_splitDrag || PtInRect(&g_splitRc, pt)) {
+                SetCursor(LoadCursor(NULL, IDC_SIZEWE));
+                return TRUE;
+            }
+        }
+        break;
+    case WM_LBUTTONDOWN: {
+        POINT pt = {(short)LOWORD(l), (short)HIWORD(l)};
+        if (PtInRect(&g_splitRc, pt)) {
+            g_splitDrag = 1;
+            g_splitOff = pt.x - g_splitRc.left;
+            SetCapture(h);
+            return 0;
+        }
+        break;
+    }
+    case WM_MOUSEMOVE:
+        if (g_splitDrag) {
+            split_drag_to((short)LOWORD(l) - g_splitOff);
+            UpdateWindow(h);
+            return 0;
+        }
+        break;
+    case WM_LBUTTONUP:
+        if (g_splitDrag) {
+            ReleaseCapture();
+            return 0;
+        }
+        break;
+    case WM_CAPTURECHANGED:
+        g_splitDrag = 0;
+        break;
+    case WM_LBUTTONDBLCLK: {
+        POINT pt = {(short)LOWORD(l), (short)HIWORD(l)};
+        if (PtInRect(&g_splitRc, pt)) {
+            split_set(500);
+            return 0;
+        }
+        break;
+    }
+    case WM_PAINT: {
+        PAINTSTRUCT ps;
+        HDC dc = BeginPaint(h, &ps);
+        split_paint(dc);
+        EndPaint(h, &ps);
+        return 0;
+    }
     case WM_GETMINMAXINFO: {
         MINMAXINFO *mm = (MINMAXINFO *)l;
         mm->ptMinTrackSize.x = S(640);
@@ -3175,7 +3295,7 @@ static char *t_read(const wchar_t *path, size_t *n)
 static int run_test(const wchar_t *url, const wchar_t *logpath)
 {
     g_testmode = 1;
-    g_logfile = _wfopen(logpath, L"wb");
+    g_logfile = wfopen_own(logpath, L"wb", 1);
     g_set.confirmOverwrite = 0;
     g_set.keepTime = 1;
     g_set.showHidden = 1;
@@ -3535,7 +3655,7 @@ static int run_test(const wchar_t *url, const wchar_t *logpath)
 static int run_vaulttest(const wchar_t *logpath)
 {
     g_testmode = 1;
-    g_logfile = _wfopen(logpath, L"wb");
+    g_logfile = wfopen_own(logpath, L"wb", 1);
     wchar_t tmp[MAX_PATH], home[MAX_PATH], ini[MAX_PATH], raw[2048];
     GetTempPathW(MAX_PATH, tmp);
     _snwprintf(home, MAX_PATH, L"%sonesftp_vt_%lu", tmp, (unsigned long)GetCurrentProcessId());
@@ -3676,7 +3796,7 @@ static void t_home(const wchar_t *home)
 static int run_cfgtest(const wchar_t *logpath)
 {
     g_testmode = 1;
-    g_logfile = _wfopen(logpath, L"wb");
+    g_logfile = wfopen_own(logpath, L"wb", 1);
     applog("=== OneSFTP %s eksport/import-test ===", APP_VER_A);
     wchar_t tmp[MAX_PATH], A[MAX_PATH], B[MAX_PATH], f1[MAX_PATH], f2[MAX_PATH], f3[MAX_PATH], sum[1600];
     GetTempPathW(MAX_PATH, tmp);
@@ -3719,7 +3839,7 @@ static int run_cfgtest(const wchar_t *logpath)
     {                                                    /* en ødelagt linje må ikke komme med */
         wchar_t kh[MAX_PATH];
         _snwprintf(kh, MAX_PATH, L"%s\\known_hosts.txt", A);
-        FILE *fk = _wfopen(kh, L"ab");
+        FILE *fk = wfopen_own(kh, L"ab", 1);
         if (fk) { fputs("ond;vært ssh-rsa $(rm -rf)\n", fk); fclose(fk); }
     }
     CHECK(vault_set(L"MasterA-123") == 0, "pc A: master-adgangskode sat");
@@ -3899,7 +4019,7 @@ static const char *t_lastmsg(char *buf, size_t cap, int *lvl, int *cat)
 static int run_logtest(const wchar_t *logpath)
 {
     g_testmode = 1;
-    g_logfile = _wfopen(logpath, L"wb");
+    g_logfile = wfopen_own(logpath, L"wb", 1);
     applog("=== OneSFTP %s log-test ===", APP_VER_A);
     wchar_t tmp[MAX_PATH], H[MAX_PATH], lp[MAX_PATH], f1[MAX_PATH], f2[MAX_PATH];
     GetTempPathW(MAX_PATH, tmp);
@@ -3991,7 +4111,7 @@ static void t_rawfile(const wchar_t *path, char *out, size_t n)
 static int run_enterprisetest(const wchar_t *logpath)
 {
     g_testmode = 1;
-    g_logfile = _wfopen(logpath, L"wb");
+    g_logfile = wfopen_own(logpath, L"wb", 1);
     applog("=== OneSFTP %s enterprise-test ===", APP_VER_A);
     wchar_t tmp[MAX_PATH], H[MAX_PATH], ini[MAX_PATH], def[MAX_PATH];
     GetTempPathW(MAX_PATH, tmp);
@@ -4105,7 +4225,7 @@ static int run_enterprisetest(const wchar_t *logpath)
 static int run_portabletest(const wchar_t *logpath)
 {
     g_testmode = 1;
-    g_logfile = _wfopen(logpath, L"wb");
+    g_logfile = wfopen_own(logpath, L"wb", 1);
     applog("=== OneSFTP %s bærbar-test ===", APP_VER_A);
     wchar_t tmp[MAX_PATH], H[MAX_PATH], ex[MAX_PATH], ad[MAX_PATH], pd[MAX_PATH], p[MAX_PATH], raw[2048];
     GetTempPathW(MAX_PATH, tmp);
@@ -4220,7 +4340,7 @@ static int run_portabletest(const wchar_t *logpath)
 static int run_langtest(const wchar_t *logpath)
 {
     g_testmode = 1;
-    g_logfile = _wfopen(logpath, L"wb");
+    g_logfile = wfopen_own(logpath, L"wb", 1);
     applog("=== OneSFTP %s sprog-test ===", APP_VER_A);
     wchar_t tmp[MAX_PATH], H[MAX_PATH];
     GetTempPathW(MAX_PATH, tmp);
@@ -4328,7 +4448,7 @@ static void wscp_encrypt(const char *user, const char *host, const char *pw, cha
 static int run_importtest(const wchar_t *logpath)
 {
     g_testmode = 1;
-    g_logfile = _wfopen(logpath, L"wb");
+    g_logfile = wfopen_own(logpath, L"wb", 1);
     applog("=== OneSFTP %s import-test ===", APP_VER_A);
     wchar_t tmp[MAX_PATH], H[MAX_PATH], f[MAX_PATH];
     GetTempPathW(MAX_PATH, tmp);
@@ -4461,7 +4581,7 @@ static int run_importtest(const wchar_t *logpath)
         char base[2048], deep[2048];
         w2ub(H, base, sizeof base);
         scpy(deep, base, sizeof deep);
-        for (int i = 0; strlen(deep) < 300; i++) { strcat(deep, "\\en-ret-lang-mappe-nummer-"); char t[8]; sprintf(t, "%02d", i); strcat(deep, t); g_localOps.mkdir(&g_localConn, deep); }
+        for (int i = 0; strlen(deep) < 300; i++) { strcat(deep, "\\en-ret-lang-mappe-nummer-"); char t[16]; snprintf(t, sizeof t, "%02d", i); strcat(deep, t); g_localOps.mkdir(&g_localConn, deep); }
         char fp[2100];
         path_join(fp, sizeof fp, deep, "fil med langt navn.txt", '\\');
         void *w = g_localOps.open_write(&g_localConn, fp, 5, 0);
@@ -4771,6 +4891,7 @@ int WINAPI wWinMain(HINSTANCE hi, HINSTANCE prev, PWSTR cmdline, int show)
     WNDCLASSEXW wc;
     memset(&wc, 0, sizeof wc);
     wc.cbSize = sizeof wc;
+    wc.style = CS_DBLCLKS;                  /* dobbeltklik på skillelinjen */
     wc.lpfnWndProc = wnd_proc;
     wc.hInstance = hi;
     wc.hIcon = LoadIconW(hi, MAKEINTRESOURCEW(IDI_APP));

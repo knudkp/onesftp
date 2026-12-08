@@ -60,6 +60,8 @@ SONSTIGES
   Ctrl+S               Aktives Panel → anderes Panel synchronisieren (mit Vorschau)
   Ctrl+T               Befehl auf dem Server ausführen (SSH) oder roher FTP-Befehl
   Ctrl+Alt+H           Versteckte Dateien ein-/ausblenden
+  Ctrl+Alt+← / →       Trennlinie zwischen den Bereichen verschieben (oder ziehen)
+  Ctrl+Alt+0           Gleich große Bereiche (oder Doppelklick auf die Trennlinie)
   Ctrl+F3..F6          Nach Name / Endung / Zeit / Größe sortieren
   Ctrl+L               Protokoll – alles, was das Programm tut (siehe PROTOKOLL unten)
   Esc                  Laufende Aktion abbrechen

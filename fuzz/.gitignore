@@ -1,0 +1,7 @@
+# Dannes af gen*.py og ci.sh
+*.inc
+kc/keyconv.c
+ud/
+k[0-9]*/
+fz[0-9]*
+!fz[0-9]*.c

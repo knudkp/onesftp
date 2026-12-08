@@ -174,7 +174,7 @@ int log_export_file(const wchar_t *path, int csv, int onlyShown)
 
 static int log_export_now(const wchar_t *path, int csv, int onlyShown)
 {
-    FILE *f = _wfopen(path, L"wb");
+    FILE *f = wfopen_own(path, L"wb", 0);      /* brugeren har valgt stedet: arv mappens rettigheder */
     if (!f) return -1;
     fputs("\xEF\xBB\xBF", f);
     if (csv) fputs("\"Dato\";\"Tid\";\"Niveau\";\"Kategori\";\"Hændelse\"\r\n", f);

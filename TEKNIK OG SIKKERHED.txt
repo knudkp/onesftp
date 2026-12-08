@@ -456,6 +456,13 @@ Koderne i en backup er krypteret præcis som i originalen. Gendannelse tager
 først en backup af de nuværende data, så den kan fortrydes, og OneSFTP
 genstarter uden at gemme de gamle værdier oven i.
 
+Filrettigheder (1.7.3): OneSFTP opretter sine egne filer (indstillinger,
+log, godkendte servere, backup) med en beskyttet adgangsliste, der kun
+giver adgang til dig selv, SYSTEM og administratorer – den arver IKKE
+mappens rettigheder. Så kan andre brugere på pc'en ikke læse dem, heller
+ikke hvis datamappen ligger på et netværksdrev eller i en delt mappe.
+Eksporter til et sted, du selv vælger, arver derimod mappens rettigheder.
+
 
 13. KVALITETSSIKRING
 --------------------
@@ -484,6 +491,9 @@ Indbyggede selvtests (kan køres af alle, se LÆS MIG.txt)
   alle tre sprog.
 
 Fuzz-test
+- Fra 1.7.3 kører alle 15 fuzz-mål automatisk på GitHub ved hver ændring
+  (30 sekunder hver) og en gang om ugen i 3 minutter hver
+  (kilde\fuzz\ci.sh og .github/workflows/fuzz.yml).
 - Alle fortolkere af data udefra er testet med libFuzzer, AddressSanitizer
   og UndefinedBehaviorSanitizer. Testen kører den ORDRETTE kode fra
   programmet (den kopieres automatisk ud af kildefilerne).
