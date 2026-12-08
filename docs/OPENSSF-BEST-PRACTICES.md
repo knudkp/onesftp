@@ -4,7 +4,7 @@
 
 Punkter mærket **(Knud)** handler om dig selv – læs dem, og ret dem, hvis de ikke passer.
 
-Project: **OneSFTP** – <https://github.com/knudkp/onesftp>
+Project: **OneSFTP** – <https://github.com/knudkp/onesftp> · Badge: **passing** (project 17791, <https://www.bestpractices.dev/projects/17791>)
 
 ---
 

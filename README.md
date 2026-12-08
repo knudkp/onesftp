@@ -1,5 +1,11 @@
 # OneSFTP
 
+[![OpenSSF Best Practices](https://www.bestpractices.dev/projects/17791/badge)](https://www.bestpractices.dev/projects/17791)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/knudkp/onesftp/badge)](https://scorecard.dev/viewer/?uri=github.com/knudkp/onesftp)
+[![Byg OneSFTP](https://github.com/knudkp/onesftp/actions/workflows/byg.yml/badge.svg)](https://github.com/knudkp/onesftp/actions/workflows/byg.yml)
+[![Fuzz-test](https://github.com/knudkp/onesftp/actions/workflows/fuzz.yml/badge.svg)](https://github.com/knudkp/onesftp/actions/workflows/fuzz.yml)
+[![CodeQL](https://github.com/knudkp/onesftp/actions/workflows/codeql.yml/badge.svg)](https://github.com/knudkp/onesftp/actions/workflows/codeql.yml)
+
 **Sikker filoverførsel til Windows 11 – én exe-fil, ingen installation.**
 *Secure file transfer for Windows 11 – one exe file, no installation.* (English below)
 
