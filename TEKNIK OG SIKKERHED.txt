@@ -1,4 +1,4 @@
-OneSFTP 1.7.4 – teknik og sikkerhed
+OneSFTP 1.8.0 – teknik og sikkerhed
 ===================================
 Til dig, der vil vide præcis, hvad programmet kan, hvad det gør, og
 hvordan det beskytter dig. Den samme tekst ligger i programmet under
@@ -20,6 +20,8 @@ Indhold
  13. Kvalitetssikring
  14. Kendte begrænsninger
  15. Firmaer: central styring, revision og standarder
+ 16. Arkiver som mapper (zip, 7z, rar, tar …)
+ 17. Skærmlås og farvede knapper
 
 
 1. KORT FORTALT
@@ -568,7 +570,7 @@ En værdi dér vinder over alt andet og låser feltet (gråt, "Låst af din
 organisation") i Indstillinger, i menuerne (sprog, tema, skjulte filer,
 bærbar tilstand) og ved import. Tal holdes inden for de gyldige grænser.
 ADMX/ADML-skabeloner (dansk og engelsk) og en vejledning ligger i
-kilde\admx. 40 indstillinger kan styres.
+kilde\admx. 43 indstillinger kan styres.
 
 Fælles standarder: en standardfil (samme format som en eksport uden
 adgangskoder) på en netværksdeling. Rækkefølgen er OneSFTP's egen standard
@@ -611,3 +613,93 @@ Drevvælgeren viser lokale drev, USB/SD, CD/DVD, RAM-diske og netværksdrev
 – også gemte netværksdrev, der ikke er forbundet (læst fra Windows' egen
 liste uden at spørge netværket). Et sådant drev forbindes med Windows'
 WNetRestoreSingleConnection, som selv spørger om kode.
+
+
+16. ARKIVER SOM MAPPER (ZIP, 7Z, RAR, TAR …)
+-------------------------------------------
+Som i Total Commander går Enter ind i et arkiv, og det vises som en mappe –
+både lokalt, på alle slags servere og i arkiver inde i arkiver (højst 3
+niveauer). Shift+Enter åbner filen med Windows i stedet, Ctrl+PgDn går ind
+i en fil med en anden endelse (.docx, .jar, .apk). Kopiér, flyt, slet,
+omdøb, ny mappe og F4-redigering virker som i en mappe. Alt+F5 pakker de
+markerede filer i et nyt arkiv.
+
+Formater: læses: zip, 7z, rar (4 og 5), tar, iso9660, cab, cpio, lha, ar
+samt gzip, bzip2, xz, lzma, zstd og compress (.Z). Kan ændres og laves nyt:
+zip, 7z og tar (ukomprimeret eller med gzip, bzip2, xz, lzma eller zstd).
+Krypterede zip-filer (AES og den gamle ZipCrypto) kan læses – du spørges
+om koden. Krypterede arkiver kan ikke ændres.
+
+Biblioteker (bygget ind i exe-filen, låst og kontrolleret som OpenSSL):
+libarchive 3.8.11 (commit 03036ffa), zlib 1.4 (99623ef7), bzip2 1.0.8
+(6a8690fc), xz 5.8.5 (4ff438ec – fra det signerede git-tag, ikke fra en
+udpakningspakke, efter bagdøren i 2024) og zstd 1.6.0 (916e8e70). Hver
+git-tag er kontrolleret mod udviklerens signatur, og bygget kontrollerer
+SHA-256 af alle filer (libarchive.sha256 osv.) før hvert byg. Test- og
+dokumentationsmapper er fjernet. libarchive bygges uden eksterne
+programmer, uden XML og uden OpenSSL (Windows' CNG bruges til AES).
+
+Sandkasse: OneSFTP læser og skriver aldrig selv et arkivs indhold. Al
+arkiv-kode kører i en separat hjælpeproces (OneSFTP.exe /arkiv-arbejder):
+- en AppContainer uden rettigheder: intet netværk, ingen adgang til dine
+  filer, dit register eller andre programmer. Kan Windows ikke starte en
+  AppContainer, bruges lav integritet med fratagne rettigheder. Kan ingen
+  af delene startes, åbnes arkivet ikke.
+- et job-objekt: højst 1 proces (den kan ikke starte andre programmer),
+  højst 1,5 GB hukommelse, ingen udklipsholder eller skrivebord, og den
+  dræbes, når OneSFTP lukker.
+- Windows' afbødninger: ingen dynamisk kode (ACG), streng kontrol af
+  håndtag, DLL'er kun fra System32, CFG og DEP/ASLR.
+- den får kun et skrivebeskyttet håndtag til arkivet (og ved gem et
+  håndtag til den nye fil) – ikke engang filnavnet.
+Alt, hvad hjælpeprocessen sender tilbage, behandles som fjendtligt:
+rammer har en fast største størrelse, og en ukendt ramme stopper den.
+Stier renses: ".." afvises, drevbogstaver, \ og dobbelte / fjernes,
+kontroltegn afvises, højst 1000 bytes og 64 niveauer. Poster med farlige
+navne, symbolske links, hårde links og enheder vises ikke (men bevares
+uændret, hvis arkivet gemmes). Højst 1 mio. poster. Udpakning stoppes, hvis
+en fil fylder mere end oplyst (ZIP-bombe), og en fil med ukendt størrelse
+højst 2000 gange arkivets størrelse. Filer pakket ud af et arkiv, der er
+hentet fra nettet, får "hentet fra internettet"-mærket (Mark of the Web)
+videre, og reglerne for programfiler (.exe, .ps1 …) gælder også dem.
+
+Gem: ændringer samles under ét job og skrives til en ny fil ved siden af
+originalen. Den nye fil læses igen og skal have præcis det forventede
+antal poster; først da erstatter den originalen (ReplaceFile, som bevarer
+originalens rettigheder). Er originalen ændret af et andet program i
+mellemtiden, gemmes intet. På en server hentes arkivet til en privat
+midlertidig mappe (kun din bruger har adgang), og ved gem uploades det
+under et midlertidigt navn, originalen omdøbes, den nye får det rigtige
+navn, og den gamle slettes – fejler et trin, rulles der tilbage. Er
+arkivet ændret på serveren, siden det blev hentet, gemmes intet. ODF- og
+EPUB-filer bevarer "mimetype" først og ukomprimeret. Arkiver over 500 MB
+giver en advarsel, fordi hele arkivet skrives igen ved hver ændring.
+Nye arkiver overskriver aldrig en eksisterende fil.
+
+Kvalitetssikring: selvtesten /archivetest kører ved hvert byg på rigtig
+Windows (alle skrivbare formater: åbn, udpak, tilføj, overskriv, omdøb,
+slet, gem, nye arkiver, arkiv i arkiv, krypteret zip, ødelagt arkiv,
+farlige navne). Protokol-selvtesten åbner, ændrer og gemmer et arkiv på
+serveren. Fuzz-mål 17 kører navne og poster fra hjælpeprocessen gennem
+OneSFTP's egen kode med AddressSanitizer.
+
+
+17. SKÆRMLÅS OG FARVEDE KNAPPER
+-------------------------------
+Ctrl+Alt+L (Session → Skærmlås) skjuler alt i OneSFTP – paneler, menuer,
+åbne vinduer og titellinjens servernavn – mens overførsler kører videre.
+Låseskærmen viser kun, hvor langt overførslen er. Der låses op med
+Windows Hello (fingeraftryk, ansigt eller pinkode – det sikreste, intet
+gemmes i OneSFTP), master-adgangskoden eller en låsekode (mindst 6 tegn,
+gemt som Argon2id-hash, aldrig selve koden). Forkerte forsøg giver
+voksende ventetid (op til 5 minutter) og logges som sikkerhedshændelse.
+Skærmlåsen kan slås til automatisk efter et antal minutter uden brug og
+når Windows låses (Win+L) – i stedet for at afbryde alt. Programmet kan
+ikke lukkes, mens det er låst. Alle tre valg kan styres centralt
+(WinLockMode, ScreenLockMinutes, ScreenLockAuth).
+
+Vis → Farvede knapper: "Forbind / Site Manager" i menuen og Site
+Managers Forbind-knap kan være grønne, og "Afbryd forbindelse" (menuen og
+en ny knap i Site Manager, som afbryder alle åbne forbindelser) røde – med
+en svag, åndende glød. Gløden følger Windows' indstilling for animationer,
+og i høj kontrast bruges systemets farver.

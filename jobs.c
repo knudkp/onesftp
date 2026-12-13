@@ -42,13 +42,18 @@ void xlog(const char *action, const Conn *c, const char *a, const char *b, u64 s
             {"SLET-MAPPE", "Mappe slettet", "Sletning af mappe", LC_FILE}, {"OMDØB", "Omdøbt", "Omdøbning", LC_FILE},
             {"NY-FIL", "Ny fil oprettet", "Oprettelse af fil", LC_FILE}, {"CHMOD", "Rettigheder ændret", "Ændring af rettigheder", LC_FILE},
             {"KOMMANDO", "Kommando kørt på serveren", "Kommando på serveren", LC_CONN},
+            {"UDPAK", "Udpakket", "Udpakning", LC_XFER}, {"NYT-ARKIV", "Nyt arkiv oprettet", "Oprettelse af arkiv", LC_FILE}, {"PAK", "Pakket i arkiv", "Pakning i arkiv", LC_XFER},
         };
         const char *txt = action, *ftxt = action;
         int cat = LC_FILE;
         for (size_t i = 0; i < sizeof A / sizeof A[0]; i++)
             if (!strcmp(A[i].act, action)) { txt = A[i].txt; ftxt = A[i].ftxt; cat = A[i].cat; }
         char where[400] = "";
-        if (c && !c->islocal) {
+        if (c && c->isarchive) {
+            wchar_t t[600];
+            arc_title((Conn *)c, t, 600);
+            snprintf(where, sizeof where, " [arkiv %ls]", t);
+        } else if (c && !c->islocal) {
             char h[256];
             w2ub(c->site.host, h, sizeof h);
             snprintf(where, sizeof where, " [%ls %s]", g_protoSchemes[c->site.proto], h);
@@ -66,7 +71,11 @@ void xlog(const char *action, const Conn *c, const char *a, const char *b, u64 s
     wchar_t p[MAX_PATH];
     xlog_path(p, MAX_PATH);
     char who[400] = "lokal";
-    if (c && !c->islocal) {
+    if (c && c->isarchive) {
+        wchar_t t[600];
+        arc_title((Conn *)c, t, 600);
+        snprintf(who, sizeof who, "arkiv:%ls", t);
+    } else if (c && !c->islocal) {
         char u[128], h[256];
         w2ub(c->site.user, u, sizeof u);
         w2ub(c->site.host, h, sizeof h);
@@ -118,6 +127,7 @@ static int do_list(Conn *c, const char *path, RList *l)
 static void set_motw(Conn *src, const char *localpath, const char *remotepath)
 {
     if (!g_set.motw) return;
+    if (src->isarchive && !src->arcnet) return;      /* udpakket fra et lokalt arkiv uden "fra nettet"-mærke */
     char ads[2300], host[256];
     snprintf(ads, sizeof ads, "%s:Zone.Identifier", localpath);
     w2ub(src->site.host, host, sizeof host);
@@ -126,7 +136,8 @@ static void set_motw(Conn *src, const char *localpath, const char *remotepath)
     free(w);
     if (h == INVALID_HANDLE_VALUE) return;
     char z[2600];
-    int n = snprintf(z, sizeof z, "[ZoneTransfer]\r\nZoneId=3\r\nHostUrl=%ls://%s%s\r\n", g_protoSchemes[src->site.proto],
+    int n = src->isarchive ? snprintf(z, sizeof z, "%s", arc_motw(src))      /* arkivets eget mærke føres videre */
+          : snprintf(z, sizeof z, "[ZoneTransfer]\r\nZoneId=3\r\nHostUrl=%ls://%s%s\r\n", g_protoSchemes[src->site.proto],
                      host, remotepath);
     DWORD wr;
     WriteFile(h, z, (DWORD)n, &wr, NULL);
@@ -139,6 +150,8 @@ static const char *xaction(Job *j, Conn *sc, Conn *dc)
     if (j->type == J_EDITGET) return "F4-HENT";
     if (j->type == J_SYNCRUN) return "SYNK";
     if (j->move) return "FLYT";
+    if (sc->isarchive && !dc->isarchive) return "UDPAK";
+    if (dc->isarchive) return "PAK";
     if (sc->islocal && !dc->islocal) return "UPLOAD";
     if (!sc->islocal && dc->islocal) return "DOWNLOAD";
     return "KOPI";
@@ -290,7 +303,7 @@ retry:
     if (!bad) {
         j->bytesdone += offset;
         /* hastighedsgrænse (Indstillinger → Forbindelse): til en server = upload, fra en server = download */
-        int lim = !dc->islocal ? g_set.limitUpKB : !sc->islocal ? g_set.limitDownKB : 0;
+        int lim = (!dc->islocal && !dc->isarchive) ? g_set.limitUpKB : (!sc->islocal && !sc->isarchive) ? g_set.limitDownKB : 0;
         int chunk = BUFSZ;
         if (lim > 0) {                                   /* mindre bidder => jævn hastighed */
             long long c2 = (long long)lim * 1024 / 4;
@@ -349,7 +362,7 @@ retry:
 static int copy_tree(Job *j, Conn *sc, const char *sp, Conn *dc, const char *dp, const RFile *f, const RList *dl)
 {
     if (CANCELLED()) return -2;
-    if (!f->isdir && g_set.exeDownload == 2 && !sc->islocal && dc->islocal && is_risky_ext(f->name)) {
+    if (!f->isdir && g_set.exeDownload == 2 && !sc->islocal && (!sc->isarchive || sc->arcnet) && dc->islocal && is_risky_ext(f->name)) {
         applogx(LC_SECURITY, LOG_WARN, "Download af programfil blokeret: %s", sp);   /* Indstillinger → Sikkerhed → Beskyttelse */
         j->failcount++;
         scpy(j->err, "Download af programfiler er blokeret (Indstillinger → Sikkerhed → Beskyttelse)", sizeof j->err);
@@ -397,6 +410,12 @@ static int copy_tree(Job *j, Conn *sc, const char *sp, Conn *dc, const char *dp,
     rlist_free(&dlist);
     if (!res && j->move) sc->ops->rmdir(sc, sp);
     return res;
+}
+
+/* til arkiv.c: hent én fil med fremdrift og fejlhåndtering */
+int job_copy_file(Job *j, Conn *sc, const char *sp, Conn *dc, const char *dp, const RFile *f)
+{
+    return copy_file(j, sc, sp, dc, dp, f, NULL, 1) ? -1 : 0;
 }
 
 /* ---------------- sletning ---------------- */
@@ -602,8 +621,37 @@ static const char *job_kind(const Job *j)
     case J_EXEC: return "Kommando";
     case J_SYNCSCAN: return "Synkronisering – sammenligning";
     case J_SYNCRUN: return "Synkronisering";
+    case J_ARCOPEN: return "Åbn arkiv";
+    case J_ARCNEW: return "Pak i nyt arkiv";
     }
     return "Handling";
+}
+
+static void run_copy(Job *j)
+{
+    RList dl = {0};
+    do_list(j->dst, j->dstdir, &dl);
+    for (int i = 0; i < j->nitems; i++) if (!j->items[i].isdir) { j->bytestotal += j->items[i].size; j->filestotal++; }
+    for (int i = 0; i < j->nitems && !CANCELLED(); i++) {
+        char s2[2048], d2[2048];
+        RFile f = j->items[i];
+        path_join(s2, sizeof s2, j->srcdir, f.name, j->src->ops->sep);
+        const char *tn = (j->nitems == 1 && j->arg2[0]) ? j->arg2 : f.name;   /* "kopiér som" */
+        path_join(d2, sizeof d2, j->dstdir, tn, j->dst->ops->sep);
+        RFile f2 = f;
+        f2.name = (char *)tn;
+        if (j->src == j->dst && j->move) {          /* flyt på samme server = omdøb */
+            if (j->src->ops->rename(j->src, s2, d2)) { if (on_error(j, j->src) == ER_CANCEL) break; }
+            else j->okcount++;
+            continue;
+        }
+        /* f2 bruges til at finde eksisterende fil med det nye navn */
+        if (copy_tree(j, j->src, s2, j->dst, d2, &f2, &dl) == -2) break;
+    }
+    rlist_free(&dl);
+    if (CANCELLED() && !j->err[0]) scpy(j->err, "Afbrudt af brugeren", sizeof j->err);
+    if (j->failcount && j->result == 0) j->result = -1;
+    if (!j->failcount && !CANCELLED()) j->result = 0;
 }
 
 static void job_run_inner(Job *j);
@@ -620,6 +668,28 @@ void job_run(Job *j)
                      j->type != J_EXEC ? j->arg2 : "");
     }
     job_run_inner(j);
+    /* arkiver: gem ændringerne tilbage (ny fil ved siden af, kontrolleres, erstatter originalen) */
+    if (j->type != J_KEEPALIVE && j->type != J_ARCOPEN && j->type != J_ARCNEW) {
+        Conn *cs[2] = {j->src, j->dst};
+        for (int i = 0; i < 2; i++) {
+            Conn *c = cs[i];
+            if (!c || (i == 1 && c == cs[0]) || !arc_dirty(c)) continue;
+            if (CANCELLED()) {                   /* det, der nåede at blive kopieret, gemmes alligevel */
+                applog("Gemmer det, der nåede at komme med i arkivet, før afbrydelsen");
+                InterlockedExchange(&g_cancel, 0);
+            }
+            if (arc_flush(c, j)) {
+                if (!j->result || !j->err[0]) scpy(j->err, c->err, sizeof j->err);
+                else {
+                    char t[1024];
+                    snprintf(t, sizeof t, "%s – og arkivet kunne ikke gemmes: %s", j->err, c->err);
+                    scpy(j->err, t, sizeof j->err);
+                }
+                j->result = -1;
+                applogx(LC_FILE, LOG_ERR, "FEJL – arkivet blev ikke gemt: %s", c->err);
+            }
+        }
+    }
     DWORD ms = GetTickCount() - j->started;
     if (j->type == J_LIST) {
         if (j->result) applogx(LC_NAV, LOG_ERR, "FEJL – mappen kunne ikke vises: %s (%s)", j->arg, j->err);
@@ -670,31 +740,30 @@ static void job_run_inner(Job *j)
             fail(j, c);
         }
         break;
-    case J_COPY: {
-        RList dl = {0};
+    case J_COPY:
         if (ensure(j, j->src) || ensure(j, j->dst)) break;
-        do_list(j->dst, j->dstdir, &dl);
-        for (int i = 0; i < j->nitems; i++) if (!j->items[i].isdir) { j->bytestotal += j->items[i].size; j->filestotal++; }
-        for (int i = 0; i < j->nitems && !CANCELLED(); i++) {
-            char s2[2048], d2[2048];
-            RFile f = j->items[i];
-            path_join(s2, sizeof s2, j->srcdir, f.name, j->src->ops->sep);
-            const char *tn = (j->nitems == 1 && j->arg2[0]) ? j->arg2 : f.name;   /* "kopiér som" */
-            path_join(d2, sizeof d2, j->dstdir, tn, j->dst->ops->sep);
-            RFile f2 = f;
-            f2.name = (char *)tn;
-            if (j->src == j->dst && j->move) {          /* flyt på samme server = omdøb */
-                if (j->src->ops->rename(j->src, s2, d2)) { if (on_error(j, j->src) == ER_CANCEL) break; }
-                else j->okcount++;
-                continue;
-            }
-            /* f2 bruges til at finde eksisterende fil med det nye navn */
-            if (copy_tree(j, j->src, s2, j->dst, d2, &f2, &dl) == -2) break;
-        }
-        rlist_free(&dl);
-        if (CANCELLED() && !j->err[0]) scpy(j->err, "Afbrudt af brugeren", sizeof j->err);
-        if (j->failcount && j->result == 0) j->result = -1;
-        if (!j->failcount && !CANCELLED()) j->result = 0;
+        run_copy(j);
+        break;
+    case J_ARCNEW: {      /* pak de valgte filer i et nyt arkiv: arg = sti i målet, dst = målet (beholderen) */
+        if (ensure(j, j->src) || ensure(j, j->dst)) break;
+        Conn *box = j->dst, *ac = arc_new_conn(box, j->arg, j->err, sizeof j->err);
+        if (!ac) { j->result = -1; break; }
+        j->dst = ac;
+        scpy(j->dstdir, "/", sizeof j->dstdir);
+        run_copy(j);
+        if (!CANCELLED() && ac->ops && arc_dirty(ac)) {
+            int fc = j->failcount;
+            if (arc_flush(ac, j)) {
+                char t[1024];
+                snprintf(t, sizeof t, "Arkivet kunne ikke oprettes: %s", ac->err);
+                scpy(j->err, t, sizeof j->err);
+                j->result = -1;
+            } else if (!fc) j->result = 0;
+        } else if (CANCELLED()) scpy(j->err, "Afbrudt – arkivet er ikke oprettet", sizeof j->err);
+        xlog("NYT-ARKIV", box, j->arg, NULL, 0, !j->result);
+        ac->ops->disconnect(ac);
+        free(ac);
+        j->dst = box;
         break;
     }
     case J_DELETE:
@@ -776,6 +845,10 @@ static void job_run_inner(Job *j)
     case J_SYNCSCAN:
         if (ensure(j, j->src) || ensure(j, j->dst)) break;
         if (sync_scan(j, j->src, j->srcdir, j->dst, j->dstdir, 1)) { if (!j->err[0]) scpy(j->err, "Afbrudt", sizeof j->err); j->result = -1; }
+        break;
+    case J_ARCOPEN:
+        if (ensure(j, c)) break;
+        arc_open_job(j);
         break;
     case J_SYNCRUN:
         if (ensure(j, j->src) || ensure(j, j->dst)) break;

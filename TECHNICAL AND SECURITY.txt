@@ -1,4 +1,4 @@
-OneSFTP 1.7.4 – technology and security
+OneSFTP 1.8.0 – technology and security
 =======================================
 For you who want to know exactly what the program can do, what it
 does, and how it protects you. The same text is in the program under
@@ -20,6 +20,8 @@ Contents
  13. Quality assurance
  14. Known limitations
  15. Companies: central management, audit and defaults
+ 16. Archives as folders (zip, 7z, rar, tar …)
+ 17. Screen lock and coloured buttons
 
 
 1. IN SHORT
@@ -575,7 +577,7 @@ wins over everything else and locks the field (greyed out, "Locked by your
 organisation") in Settings, in the menus (language, theme, hidden files,
 portable mode) and on import. Numbers are kept within their valid limits.
 ADMX/ADML templates (Danish and English) and a guide are in source\admx.
-40 settings can be managed.
+43 settings can be managed.
 
 Shared defaults: a defaults file (same format as an export without
 passwords) on a network share. The order is OneSFTP's own default → the
@@ -626,3 +628,95 @@ network drives – including remembered network drives that are not
 connected (read from Windows' own list without contacting the network).
 Such a drive is connected with WNetRestoreSingleConnection, which asks for
 credentials itself.
+
+
+16. ARCHIVES AS FOLDERS (ZIP, 7Z, RAR, TAR …)
+--------------------------------------------
+As in Total Commander, Enter goes into an archive, which is shown as a
+folder – locally, on every kind of server and in archives inside archives
+(at most 3 levels). Shift+Enter opens the file with Windows instead,
+Ctrl+PgDn enters a file with another extension (.docx, .jar, .apk). Copy,
+move, delete, rename, new folder and F4 editing work as in a folder.
+Alt+F5 packs the marked files into a new archive.
+
+Formats: read: zip, 7z, rar (4 and 5), tar, iso9660, cab, cpio, lha, ar plus
+gzip, bzip2, xz, lzma, zstd and compress (.Z). Can be changed and created:
+zip, 7z and tar (uncompressed or with gzip, bzip2, xz, lzma or zstd).
+Encrypted zip files (AES and the old ZipCrypto) can be read – you are asked
+for the password. Encrypted archives cannot be changed.
+
+Libraries (built into the exe, pinned and verified like OpenSSL):
+libarchive 3.8.11 (commit 03036ffa), zlib 1.4 (99623ef7), bzip2 1.0.8
+(6a8690fc), xz 5.8.5 (4ff438ec – from the signed git tag, not from a
+release tarball, after the 2024 backdoor) and zstd 1.6.0 (916e8e70). Each
+git tag was checked against the developer's signature, and the build
+verifies SHA-256 of every file (libarchive.sha256 etc.) before each build.
+Test and documentation folders are removed. libarchive is built without
+external programs, without XML and without OpenSSL (Windows' CNG is used
+for AES).
+
+Sandbox: OneSFTP never reads or writes an archive's contents itself. All
+archive code runs in a separate helper process (OneSFTP.exe /arkiv-arbejder):
+- an AppContainer without capabilities: no network, no access to your
+  files, your registry or other programs. If Windows cannot start an
+  AppContainer, low integrity with privileges removed is used. If neither
+  can be started, the archive is not opened.
+- a job object: at most 1 process (it cannot start other programs), at
+  most 1.5 GB memory, no clipboard or desktop, and it is killed when
+  OneSFTP closes.
+- Windows mitigations: no dynamic code (ACG), strict handle checks, no
+  DLLs only from System32, CFG and DEP/ASLR.
+- it only gets a read-only handle to the archive (and, when saving, a
+  handle to the new file) – not even the file name.
+Everything the helper process sends back is treated as hostile: frames have
+a fixed maximum size, and an unknown frame stops it. Paths are cleaned:
+".." is rejected, drive letters, \ and double / are removed, control
+characters are rejected, at most 1000 bytes and 64 levels. Entries with
+dangerous names, symbolic links, hard links and devices are not shown (but
+kept unchanged if the archive is saved). At most 1 million entries.
+Extraction stops if a file is larger than stated (ZIP bomb), and a file of
+unknown size may be at most 2000 times the archive's size. Files extracted
+from an archive that came from the internet keep the Mark of the Web, and
+the rules for program files (.exe, .ps1 …) apply to them too.
+
+Saving: changes are collected per job and written to a new file next to
+the original. The new file is read back and must have exactly the expected
+number of entries; only then does it replace the original (ReplaceFile,
+which keeps the original's permissions). If another program has changed
+the original in the meantime, nothing is saved. On a server the archive is
+downloaded to a private temporary folder (only your user has access), and
+when saving it is uploaded under a temporary name, the original is renamed,
+the new one gets the right name and the old one is deleted – if a step
+fails, it is rolled back. If the archive has changed on the server since it
+was downloaded, nothing is saved. ODF and EPUB files keep "mimetype" first
+and uncompressed. Archives over 500 MB give a warning, because the whole
+archive is written again on each change. New archives never overwrite an
+existing file.
+
+Quality assurance: the /archivetest self-test runs on every build on real
+Windows (all writable formats: open, extract, add, overwrite, rename,
+delete, save, new archives, archive in archive, encrypted zip, damaged
+archive, dangerous names). The protocol self-test opens, changes and saves
+an archive on the server. Fuzz target 17 runs names and entries from the
+helper process through OneSFTP's own code with AddressSanitizer.
+
+
+17. SCREEN LOCK AND COLOURED BUTTONS
+------------------------------------
+Ctrl+Alt+L (Session → Screen lock) hides everything in OneSFTP – panels,
+menus, open windows and the server name in the title bar – while transfers
+continue. The lock screen only shows how far the transfer has got. You
+unlock with Windows Hello (fingerprint, face or PIN – the most secure,
+nothing is stored in OneSFTP), the master password or a lock code (at least
+6 characters, stored as an Argon2id hash, never the code itself). Wrong
+attempts give a growing delay (up to 5 minutes) and are logged as security
+events. The screen lock can start automatically after some minutes without
+use and when Windows is locked (Win+L) – instead of disconnecting
+everything. The program cannot be closed while locked. All three choices
+can be managed centrally (WinLockMode, ScreenLockMinutes, ScreenLockAuth).
+
+View → Coloured buttons: "Connect / Site Manager" in the menu and the Site
+Manager's Connect button can be green, and "Disconnect" (the menu and a new
+button in the Site Manager that closes all open connections) red – with a
+faint, breathing glow. The glow follows Windows' animation setting, and in
+high contrast the system colours are used.

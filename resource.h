@@ -74,10 +74,18 @@
 #define IDM_SPLIT_EQUAL    1084   /* skillelinjen mellem panelerne */
 #define IDM_SPLIT_LEFT     1085
 #define IDM_SPLIT_RIGHT    1086
+#define IDM_GREENCONN      1087   /* Vis → Grønne Forbind-knapper */
+#define IDM_SCRLOCK        1088   /* Session → Skærmlås */
+#define IDM_ARCOPEN        1089   /* Filer → Åbn som arkiv (Ctrl+PgDn) */
+#define IDM_ARCCLOSE       1090   /* Filer → Luk arkiv */
+#define IDM_REDDISC        1091   /* Vis → Farvede knapper → Rød Afbryd */
+#define IDM_ARCNEW         1092   /* Filer → Pak i nyt arkiv (Alt+F5) */
+#define IDM_LICENSES       1093   /* Hjælp → Licenser */
 #define IDR_LANG_DE        901
 #define IDR_LANG_EN        902
 #define IDR_TECH_DE        903
 #define IDR_TECH_EN        904
+#define IDR_LICENSES       905   /* TREDJEPARTSLICENSER.txt */
 #define IDR_HELP_DA        910
 #define IDR_HELP_DE        911
 #define IDR_HELP_EN        912
@@ -271,6 +279,15 @@
 #define IDC_S_DEFMAKE       746
 #define IDC_S_ORDLIST       747
 #define IDC_S_ORDTEXT       748
+/* Skærmlås 1.8 */
+#define IDC_S_LOCKWINMODE   749
+#define IDC_S_LOCKAUTH      750
+#define IDC_S_LOCKCODE      751
+#define IDC_S_SCRLOCK       752
+#define IDC_S_SL7           753
+#define IDC_S_SL8           754
+#define IDC_S_SL9           755
+#define IDC_S_SL10          756
 
 /* eksport/import */
 #define IDC_X_SET          500
@@ -373,5 +390,6 @@
 #define IDC_IA_STAT        565
 #define IDC_IA_ALL         566
 #define IDC_SITEEXP        567
+#define IDC_SITEDISC       757   /* Site Manager: Afbryd forbindelse */
 
 #endif

@@ -38,7 +38,18 @@
       <string id="NeverSavePass">Gem aldrig adgangskoder</string>
       <string id="NeverSavePass_Help">Brugeren skal skrive koden ved hver forbindelse. Indstillingen låses i OneSFTP.</string>
       <string id="LockOnWinLock">Lås, når Windows låses</string>
-      <string id="LockOnWinLock_Help">Afbryd og lås, når Windows låses eller går i dvale. Indstillingen låses i OneSFTP.</string>
+      <string id="LockOnWinLock_Help">Lås OneSFTP, når Windows låses eller går i dvale (se også &quot;Når Windows låses&quot;). Indstillingen låses i OneSFTP.</string>
+      <string id="WinLockMode">Når Windows låses</string>
+      <string id="WinLockMode_Help">Skærmlås lader overførsler køre videre; Afbryd alt lukker forbindelserne og glemmer master-adgangskoden. Indstillingen låses i OneSFTP.</string>
+      <string id="WinLockMode_0">Skærmlås – overførsler fortsætter</string>
+      <string id="WinLockMode_1">Afbryd alt</string>
+      <string id="ScreenLockMinutes">Skærmlås efter inaktivitet (minutter)</string>
+      <string id="ScreenLockMinutes_Help">Låser skærmen; overførsler kører videre. 0 = aldrig. Højst 1440. Indstillingen låses i OneSFTP.</string>
+      <string id="ScreenLockAuth">Skærmlås: lås op med</string>
+      <string id="ScreenLockAuth_Help">Findes den valgte måde ikke, bruges den næste, der findes. Indstillingen låses i OneSFTP.</string>
+      <string id="ScreenLockAuth_0">Windows Hello</string>
+      <string id="ScreenLockAuth_1">Master-adgangskoden</string>
+      <string id="ScreenLockAuth_2">Egen låsekode</string>
       <string id="IdleMinutes">Afbryd/lås efter inaktivitet (minutter)</string>
       <string id="IdleMinutes_Help">0 = aldrig. Højst 1440. Indstillingen låses i OneSFTP.</string>
       <string id="CaptureProtect">Beskyt mod skærmoptagelse</string>
@@ -113,6 +124,9 @@
     </stringTable>
     <presentationTable>
       <presentation id="ExeDownload"><dropdownList refId="ExeDownload" noSort="true">Hentede programfiler</dropdownList></presentation>
+      <presentation id="WinLockMode"><dropdownList refId="WinLockMode" noSort="true">Når Windows låses</dropdownList></presentation>
+      <presentation id="ScreenLockMinutes"><decimalTextBox refId="ScreenLockMinutes" defaultValue="0">Skærmlås efter inaktivitet (minutter)</decimalTextBox></presentation>
+      <presentation id="ScreenLockAuth"><dropdownList refId="ScreenLockAuth" noSort="true">Skærmlås: lås op med</dropdownList></presentation>
       <presentation id="IdleMinutes"><decimalTextBox refId="IdleMinutes" defaultValue="0">Afbryd/lås efter inaktivitet (minutter)</decimalTextBox></presentation>
       <presentation id="UploadPermMode"><dropdownList refId="UploadPermMode" noSort="true">Rettigheder ved upload</dropdownList></presentation>
       <presentation id="DataDir"><textBox refId="DataDir"><label>Datamappe</label></textBox></presentation>

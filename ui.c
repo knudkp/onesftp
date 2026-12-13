@@ -28,6 +28,8 @@ typedef struct Panel {
     int sortCol, sortDesc;
     char localPath[1024];
     int vis[8], nvis;          /* kolonne-indeks -> logisk kolonne */
+    struct { Conn *conn; char path[1024], name[512]; } stk[4];   /* arkiver: hvor vi kom fra */
+    int depth;                 /* antal arkiver, panelet er inde i */
 } Panel;
 
 typedef struct Watch {
@@ -118,6 +120,14 @@ static char psep(Panel *p) { return p->conn->ops->sep; }
 
 static void panel_label(Panel *p, wchar_t *out, int cap)
 {
+    if (p->conn->isarchive) {
+        wchar_t t[1200], *pw = u2w(p->path);
+        arc_title(p->conn, t, 1200);
+        _snwprintf(out, cap, L"%s › %s", t, pw);
+        out[cap - 1] = 0;
+        free(pw);
+        return;
+    }
     if (p->conn->islocal) {
         if (!p->path[0]) wcpy(out, TR(L"Denne pc (drev)"), cap);
         else u2wb(p->path, out, cap);
@@ -135,8 +145,10 @@ static void panel_label(Panel *p, wchar_t *out, int cap)
 
 static void update_title(void)
 {
+    if (scrlock_active()) return;            /* titlen kan afsløre servernavnet */
     wchar_t t[512];
-    Conn *c = !P[1].conn->islocal ? P[1].conn : !P[0].conn->islocal ? P[0].conn : NULL;
+    Conn *b0 = P[0].depth ? P[0].stk[0].conn : P[0].conn, *b1 = P[1].depth ? P[1].stk[0].conn : P[1].conn;
+    Conn *c = !b1->islocal ? b1 : !b0->islocal ? b0 : NULL;
     if (c) _snwprintf(t, 512, L"%s – %s – OneSFTP %s", c->site.name, c->site.host, APP_VER);
     else _snwprintf(t, 512, L"OneSFTP %s", APP_VER);
     SetWindowTextW(g_hwndMain, t);
@@ -294,7 +306,7 @@ static void panel_set_list(Panel *p, const char *path, RList *l, const char *foc
     p->marks = calloc(p->files.n + 1, 1);
     p->icons = calloc(p->files.n + 1, sizeof(int));
     if (p->conn->islocal) p->hasParent = p->path[0] != 0;
-    else p->hasParent = strcmp(p->path, "/") != 0;
+    else p->hasParent = p->depth > 0 || strcmp(p->path, "/") != 0;   /* i arkivets rod: ".." går ud af arkivet */
     g_sp = p;
     qsort(p->files.v, p->files.n, sizeof(RFile), cmp_files);
     for (int i = 0; i < p->files.n; i++) p->icons[i] = icon_for(p, &p->files.v[i]);
@@ -357,9 +369,12 @@ static void panel_open_dir(Panel *p, const char *name)
     panel_load(p, np, NULL);
 }
 
+static void arc_leave(Panel *p, int all);
+
 static void panel_parent(Panel *p)
 {
     if (!p->hasParent) return;
+    if (p->conn->isarchive && !strcmp(p->path, "/")) { arc_leave(p, 0); return; }
     char np[1024], last[512];
     scpy(np, p->path, sizeof np);
     path_parent(np, psep(p), last, sizeof last);
@@ -423,10 +438,14 @@ static const wchar_t *job_name_da(Job *j)
     case J_LIST: return L"Henter mappeliste";
     case J_COPY:
         if (j->move) return L"Flytter";
+        if (j->src && j->src->isarchive && j->dst && !j->dst->isarchive) return L"Udpakker";
+        if (j->dst && j->dst->isarchive) return L"Pakker";
         if (j->src && j->dst && j->src->islocal && !j->dst->islocal) return L"Uploader";
         if (j->src && j->dst && !j->src->islocal && j->dst->islocal) return L"Downloader";
         return L"Kopierer";
     case J_DELETE: return L"Sletter";
+    case J_ARCOPEN: return L"Åbner arkiv";
+    case J_ARCNEW: return L"Pakker i nyt arkiv";
     case J_MKDIR: return L"Opretter mappe";
     case J_RENAME: return L"Omdøber";
     case J_CHMOD: return L"Ændrer rettigheder";
@@ -491,10 +510,67 @@ static void prog_hide(void)
     }
 }
 
+/* ---- skærmlåsen (lockscr.c) ---- */
+/* tid uden aktivitet i OneSFTP. Er et af OneSFTP's vinduer i forgrunden (fx en dialog med sin egen
+   beskedløkke), tæller Windows' egen sidste input med. */
+static DWORD lock_idle_ms(void)
+{
+    HWND fg = GetForegroundWindow();
+    DWORD pid = 0;
+    if (fg) GetWindowThreadProcessId(fg, &pid);
+    if (pid == GetCurrentProcessId()) {
+        LASTINPUTINFO li = {sizeof li};
+        if (GetLastInputInfo(&li) && (int)(li.dwTime - g_lastInput) > 0) g_lastInput = li.dwTime;
+    }
+    return GetTickCount() - g_lastInput;
+}
+
+static void update_title(void);
+static BOOL CALLBACK find_modal(HWND w, LPARAM l)
+{
+    wchar_t c[16];
+    HWND lw = log_window_hwnd();
+    if (w != g_hProg && w != lw && IsWindowVisible(w) && GetWindow(w, GW_OWNER) == g_hwndMain && GetClassNameW(w, c, 16) &&
+        !wcscmp(c, L"#32770")) {
+        *(int *)l = 1;
+        return FALSE;
+    }
+    return TRUE;
+}
+
+static void lock_after_unlock(int wasEnabled)
+{
+    if (g_hProg && IsWindowVisible(g_hProg) && !g_job) ShowWindow(g_hProg, SW_HIDE);   /* overførslen blev færdig imens */
+    int modal = 0;
+    if (!wasEnabled) EnumThreadWindows(GetCurrentThreadId(), find_modal, (LPARAM)&modal);
+    int dis = (g_job && g_hProg && IsWindowVisible(g_hProg)) || modal;
+    EnableWindow(g_hwndMain, !dis);
+    update_title();
+    layout();
+    if (!dis) SetFocus(AP()->hList);
+    else if (g_job && g_hProg) SetForegroundWindow(g_hProg);
+    g_lastInput = GetTickCount();
+}
+
+static void lock_progress(int *pct, wchar_t *txt, int cap)
+{
+    Job *j = g_job;
+    *pct = -1;
+    txt[0] = 0;
+    if (!j) return;
+    u64 bd = j->bytesdone, bt = j->bytestotal;
+    if (bd > bt) bt = bd;
+    *pct = bt ? (int)(bd * 100 / bt) : 0;
+    if (j->type == J_DELETE) _snwprintf(txt, cap, TR(L"%ld slettet"), j->filesdone);
+    else _snwprintf(txt, cap, TR(L"fil %ld af %ld"), j->filesdone + 1 > j->filestotal ? j->filestotal : j->filesdone + 1, j->filestotal);
+    txt[cap - 1] = 0;
+}
+
 static void prog_update(void)
 {
     Job *j = g_job;
     if (!j) return;
+    if (scrlock_active()) return;            /* låst: låseskærmen viser selv fremskridtet (uden filnavne) */
     DWORD now = GetTickCount();
     if (g_progShowAt && now >= g_progShowAt && !IsWindowVisible(g_hProg)) {
         RECT r, m;
@@ -563,7 +639,11 @@ static void update_status(void)
     wchar_t t[700];
     if (g_status[0]) wcpy(t, g_status, 700);
     else if (p->conn->islocal) wcpy(t, L"Lokalt panel", 700);
-    else {
+    else if (p->conn->isarchive) {
+        wchar_t *w = u2w(p->conn->info);
+        _snwprintf(t, 700, L"%s%s", TR(L"Arkiv: "), w);
+        free(w);
+    } else {
         wchar_t *w = u2w(p->conn->info);
         _snwprintf(t, 700, L"%s%s  –  %s", p->conn->lost ? L"[afbrudt] " : L"", p->conn->site.host, w);
         free(w);
@@ -715,8 +795,10 @@ static void watch_tick(void)
     }
 }
 
+static int arc_big_check(Conn *c);
 static void start_edit(Panel *p, RFile *f, int edit)
 {
+    if (edit && !arc_big_check(p->conn)) return;
     char full[2048];
     path_join(full, sizeof full, p->path, f->name, psep(p));
     if (p->conn->islocal) {
@@ -748,9 +830,98 @@ static void start_edit(Panel *p, RFile *f, int edit)
     submit(j);
 }
 
+/* ================= Arkiver som mapper (arkiv.c) ================= */
+/* ind i arkivet under markøren (force: også uden kendt endelse, fx .docx, .jar, .apk) */
+static void arc_enter(Panel *p, const RFile *f, int force)
+{
+    if (!f || f->isdir || (p->conn->islocal && !p->path[0])) return;
+    if (!force && !arc_is_archive_name(f->name)) return;
+    if (p->depth >= 3) { msg_info(g_hwndMain, L"Arkiv", L"Højst 3 arkiver inden i hinanden."); return; }
+    if (busy_check()) return;
+    Job *j = job_new(J_ARCOPEN);
+    j->src = p->conn;
+    j->panel = p->id;
+    path_join(j->arg, sizeof j->arg, p->path, f->name, psep(p));
+    scpy(j->srcdir, p->path, sizeof j->srcdir);
+    j->nitems = 1;
+    j->items = calloc(1, sizeof(RFile));
+    j->items[0] = *f;
+    j->items[0].name = xstrdup(f->name);
+    scpy(j->focus, f->name, sizeof j->focus);
+    submit(j);
+}
+
+static void arc_entered(Panel *p, Job *j)
+{
+    if (p->depth >= 4) { j->dst->ops->disconnect(j->dst); free(j->dst); return; }
+    if (!p->depth && p->conn->islocal) scpy(p->localPath, p->path, sizeof p->localPath);
+    p->stk[p->depth].conn = p->conn;
+    scpy(p->stk[p->depth].path, p->path, sizeof p->stk[0].path);
+    scpy(p->stk[p->depth].name, j->focus, sizeof p->stk[0].name);
+    p->depth++;
+    p->conn = j->dst;
+    j->dst = NULL;
+    panel_set_list(p, "/", &j->list, NULL);
+    panel_drivebtn(p);
+    set_status(L"%s", TR(L"Arkivet er åbnet – Backspace i roden går ud igen"));
+}
+
+/* ud af arkivet. all: 0 = ét niveau (og vis mappen), 1 = alle niveauer (og vis), 2 = alle, uden at vise noget */
+static void arc_leave(Panel *p, int all)
+{
+    while (p->depth) {
+        Conn *c = p->conn;
+        if (arc_dirty(c)) {
+            if (all == 2) applogx(LC_FILE, LOG_WARN, "Ugemte ændringer i et arkiv blev kasseret ved afbrydelse");
+            else if (!confirm_no(g_hwndMain, L"Ugemte ændringer",
+                                 TR(L"Ændringer i arkivet kunne ikke gemmes (se loggen).\n\nForlad arkivet og kassér ændringerne?\n"
+                                    L"(Vælg Nej og tryk Ctrl+R for at prøve at gemme igen.)"))) return;
+            arc_discard(c);
+        }
+        watch_remove_conn(c);
+        if (c->priv) c->ops->disconnect(c);
+        free(c);
+        p->depth--;
+        p->conn = p->stk[p->depth].conn;
+        scpy(p->path, p->stk[p->depth].path, sizeof p->path);
+        if (!all) break;
+    }
+    if (all == 2) return;
+    rlist_free(&p->files);
+    panel_load(p, p->path, p->stk[p->depth].name);
+    panel_drivebtn(p);
+    update_title();
+}
+
 /* ================= Forbind / afbryd ================= */
+static void panel_disconnect(Panel *p);
+/* til Site Manager: antal paneler med en åben fjernforbindelse (også inde i et arkiv på serveren) */
+int ui_remote_count(void)
+{
+    int n = 0;
+    for (int i = 0; i < 2; i++) {
+        Conn *b = P[i].depth ? P[i].stk[0].conn : P[i].conn;
+        if (!b->islocal) n++;
+    }
+    return n;
+}
+
+void ui_disconnect_all(void)
+{
+    if (busy_check()) return;
+    for (int i = 0; i < 2; i++) {
+        Conn *b = P[i].depth ? P[i].stk[0].conn : P[i].conn;
+        if (!b->islocal) panel_disconnect(&P[i]);
+    }
+    update_title();
+}
+
 static void panel_disconnect(Panel *p)
 {
+    if (p->depth) {                       /* først ud af alle arkiver */
+        arc_leave(p, 2);
+        if (p->conn->islocal) { panel_load(p, p->path, p->stk[0].name); update_title(); return; }
+    }
     if (p->conn->islocal) return;
     Conn *c = p->conn;
     watch_remove_conn(c);
@@ -837,7 +1008,7 @@ static void lock_all(const wchar_t *why)
     vault_lock();
     applog("Låst: %ls", why);
     set_status(L"%s", why);
-    if (vault_level() == VL_FULL) {                /* hele programmet: vis låseskærmen */
+    if (vault_level() == VL_FULL && !scrlock_active()) {   /* hele programmet: vis låseskærmen */
         ShowWindow(g_hwndMain, SW_HIDE);
         int r = lock_screen(NULL);
         if (r == 1) {
@@ -858,6 +1029,10 @@ static int g_lockPending;
 static void win_lock_event(const wchar_t *why)
 {
     if (!g_set.lockOnWinLock) return;
+    if (g_set.winLockMode == 0) {                       /* skærmlås – overførsler fortsætter */
+        if (scrlock_active() || scrlock_engage(why, 0) == 0) return;
+        applog("Skærmlåsen kunne ikke bruges (ingen måde at låse op på) – afbryder i stedet");
+    }
     if (P[0].conn->islocal && P[1].conn->islocal && !vault_unlocked()) return;   /* intet at låse */
     if (g_job) {
         g_lockPending = 1;
@@ -908,6 +1083,11 @@ static void on_job_done(Job *j)
         SetFocus(p->hList);
         set_status(L"Forbundet til %s", j->src->site.host);
         break;
+    case J_ARCOPEN:
+        if (j->result) { if (!cancelled) msg_error(g_hwndMain, L"Arkivet kunne ikke åbnes", j->err); break; }
+        if (p->conn == j->src) arc_entered(p, j);
+        else if (j->dst) { j->dst->ops->disconnect(j->dst); free(j->dst); }
+        break;
     case J_LIST:
         if (j->result) {
             if (!cancelled) msg_error(g_hwndMain, L"Mappen kunne ikke vises", j->err);
@@ -928,6 +1108,18 @@ static void on_job_done(Job *j)
             panel_reload(o, NULL);
         }
         set_status(L"%s: %d fil(er) færdig%s", job_name(j), j->okcount, cancelled ? L" (afbrudt)" : L"");
+        break;
+    case J_ARCNEW:
+        if (j->result && j->err[0] && !cancelled) msg_error(g_hwndMain, L"Pak i nyt arkiv", j->err);
+        memset(p->marks, 0, p->files.n);
+        InvalidateRect(p->hList, NULL, FALSE);
+        panel_info(p);
+        panel_reload(o, j->focus);
+        if (!j->result) {
+            wchar_t *fw = u2w(j->focus);
+            set_status(L"%s: %d fil(er) pakket i %s", TR(L"Nyt arkiv"), j->okcount, fw);
+            free(fw);
+        }
         break;
     case J_DELETE:
         if (j->result && j->err[0] && !cancelled) msg_error(g_hwndMain, L"Sletning gav fejl", j->err);
@@ -1072,6 +1264,86 @@ static void on_job_done(Job *j)
 /* ================= Kommandoer ================= */
 static int is_ftp(Conn *c) { return c->ops == &g_ftpOps; }
 
+/* store arkiver: hver ændring skriver hele arkivet – advar én gang pr. arkiv */
+static int arc_big_check(Conn *c)
+{
+    int secs = 0;
+    u64 sz = c && c->isarchive ? arc_bigwarn(c, &secs) : 0;
+    if (!sz) return 1;
+    wchar_t t[700], ss[40], tt[60];
+    fmt_size(sz, ss, 40);
+    if (secs < 90) _snwprintf(tt, 60, TR(L"ca. %d sekunder"), secs);
+    else _snwprintf(tt, 60, TR(L"ca. %d minutter"), (secs + 59) / 60);
+    _snwprintf(t, 700, TR(L"Arkivet fylder %s.\n\nNår noget i et arkiv ændres, skrives hele arkivet igen. Det tager %s pr. ændring "
+                         L"(flere filer i samme kopiering tæller som én ændring).\n\nFortsæt?"), ss, tt);
+    t[699] = 0;
+    if (!confirm(g_hwndMain, L"Stort arkiv", t)) return 0;
+    arc_bigwarn_ok(c);
+    return 1;
+}
+
+/* Alt+F5: pak de markerede filer i et nyt arkiv i det andet panel */
+static char g_arcExt[16] = ".zip";
+static void cmd_arcnew(void)
+{
+    if (busy_check()) return;
+    Panel *s = AP(), *d = OP();
+    if (d->conn->islocal && !d->path[0]) { msg_info(g_hwndMain, L"Intet mål", L"Åbn et drev eller en mappe i det andet panel først."); return; }
+    RFile *items;
+    int n = get_sel(s, &items);
+    if (!n) return;
+    if (d->conn->isarchive && !arc_big_check(d->conn)) { free_sel(items, n); return; }
+    char base[512];
+    if (n == 1) {
+        scpy(base, items[0].name, sizeof base);
+        char *dot = items[0].isdir ? NULL : strrchr(base, '.');
+        if (dot && dot != base) *dot = 0;
+    } else {
+        const char *pn = path_name(s->path, psep(s));
+        scpy(base, pn[0] && strcmp(pn, "/") ? pn : "arkiv", sizeof base);
+        size_t bl = strlen(base);
+        if (bl == 3 && base[1] == ':') scpy(base, "arkiv", sizeof base);
+        else if (bl && (base[bl - 1] == '\\' || base[bl - 1] == '/')) base[bl - 1] = 0;
+    }
+    char nm8[600];
+    snprintf(nm8, sizeof nm8, "%s%s", base, g_arcExt);
+    wchar_t name[600], desc[300], prompt[700], where[1200];
+    u2wb(nm8, name, 600);
+    sel_desc(items, n, desc, 300);
+    panel_label(d, where, 1200);
+    _snwprintf(prompt, 700, TR(L"Pak %s i et nyt arkiv i %s\n(endelsen vælger formatet: .zip .7z .tar .tar.gz .tar.xz .tar.zst .tar.bz2):"), desc, where);
+    prompt[699] = 0;
+    for (;;) {
+        if (!dlg_input(g_hwndMain, L"Pak i nyt arkiv", prompt, name, 600, IN_SELNAME) || !name[0]) { free_sel(items, n); return; }
+        w2ub(name, nm8, sizeof nm8);
+        if (!arc_new_format_ok(nm8)) { msg_info(g_hwndMain, L"Pak i nyt arkiv", L"Navnet skal slutte på .zip, .7z, .tar, .tar.gz, .tar.xz, .tar.zst eller .tar.bz2."); continue; }
+        if (!name_ok(nm8, d->conn->islocal)) { msg_info(g_hwndMain, L"Pak i nyt arkiv", L"Navnet indeholder tegn, der ikke må bruges."); continue; }
+        int exists = 0;
+        for (int i = 0; i < d->files.n; i++) if (!(d->conn->islocal ? _stricmp : strcmp)(d->files.v[i].name, nm8)) exists = 1;
+        if (exists) { msg_info(g_hwndMain, L"Pak i nyt arkiv", L"Der findes allerede en fil med det navn. Vælg et andet navn."); continue; }
+        break;
+    }
+    const char *dot = strchr(nm8, '.');
+    if (dot) {
+        const char *e = nm8 + strlen(nm8);   /* husk endelsen (fx .tar.gz) til næste gang */
+        const char *p2 = strrchr(nm8, '.');
+        if (p2 > nm8 + 4 && !_strnicmp(p2 - 4, ".tar", 4)) p2 -= 4;
+        if ((size_t)(e - p2) < sizeof g_arcExt) scpy(g_arcExt, p2, sizeof g_arcExt);
+    }
+    Job *j = job_new(J_ARCNEW);
+    j->src = s->conn;
+    j->panel = s->id;
+    j->items = items;
+    j->nitems = n;
+    scpy(j->srcdir, s->path, sizeof j->srcdir);
+    j->dst = d->conn;
+    j->other = d->id;
+    path_join(j->arg, sizeof j->arg, d->path, nm8, psep(d));
+    scpy(j->dstdir, d->path, sizeof j->dstdir);
+    scpy(j->focus, nm8, sizeof j->focus);
+    submit(j);
+}
+
 static void cmd_copy_items(int move, int as, RFile *items, int n);
 static void cmd_copy(int move, int as)
 {
@@ -1086,6 +1358,7 @@ static void cmd_copy(int move, int as)
 static void cmd_copy_items(int move, int as, RFile *items, int n)
 {
     Panel *s = AP(), *d = OP();
+    if (!arc_big_check(as ? s->conn : d->conn) || (move && !arc_big_check(s->conn))) { free_sel(items, n); return; }
     Job *j = job_new(J_COPY);
     j->move = move;
     j->items = items;
@@ -1113,7 +1386,7 @@ static void cmd_copy_items(int move, int as, RFile *items, int n)
     if (d->conn->islocal && !d->path[0]) { msg_info(g_hwndMain, L"Intet mål", L"Åbn et drev eller en mappe i det andet panel først."); job_free(j); return; }
     if (d->conn->islocal) u2wb(d->path, target, 1200);
     else u2wb(d->path, target, 1200);
-    if (!s->conn->islocal && d->conn->islocal && g_set.exeDownload) {   /* hentede programfiler (.exe, .ps1 …) */
+    if (!s->conn->islocal && (!s->conn->isarchive || s->conn->arcnet) && d->conn->islocal && g_set.exeDownload) {   /* hentede programfiler (.exe, .ps1 …) */
         wchar_t risky[400] = L"";
         int nr = 0;
         for (int i = 0; i < n; i++)
@@ -1142,10 +1415,11 @@ static void cmd_copy_items(int move, int as, RFile *items, int n)
             applogx(LC_SECURITY, LOG_WARN, "Download af %d programfil(er) godkendt af brugeren efter advarsel", nr);
         }
     }
-    const wchar_t *verb = move ? L"Flyt" : (s->conn->islocal && !d->conn->islocal) ? L"Upload" :
+    const wchar_t *verb = move ? L"Flyt" : (s->conn->isarchive && !d->conn->isarchive) ? L"Udpak" :
+                          d->conn->isarchive ? L"Pak" : (s->conn->islocal && !d->conn->islocal) ? L"Upload" :
                           (!s->conn->islocal && d->conn->islocal) ? L"Download" : L"Kopiér";
     _snwprintf(prompt, 500, TR(L"%s %s til %s:"), TR(verb), desc,
-               TR(d->conn->islocal ? L"den lokale mappe" : L"mappen på serveren"));
+               TR(d->conn->isarchive ? L"mappen i arkivet" : d->conn->islocal ? L"den lokale mappe" : L"mappen på serveren"));
     if (!dlg_input(g_hwndMain, verb, prompt, target, 1200, 0)) { job_free(j); return; }
     char t8[1024];
     w2ub(target, t8, sizeof t8);
@@ -1165,6 +1439,7 @@ static void cmd_delete(void)
 {
     if (busy_check()) return;
     Panel *p = AP();
+    if (!arc_big_check(p->conn)) return;
     RFile *items;
     int n = get_sel(p, &items);
     if (!n) return;
@@ -1184,7 +1459,9 @@ static void cmd_delete(void)
     _snwprintf(t, 600, L"%s %s?%s", TR(recycle ? L"Flyt" : L"Slet"), desc,
                TR(recycle ? L"\n\nElementerne flyttes til papirkurven." :
                norecycle ? L"\n\nOBS: Dette drev (USB, netværk eller en meget lang sti) har ingen papirkurv. Sletningen er PERMANENT." :
-               p->conn->islocal ? L"\n\nSletningen er permanent." : L"\n\nSletningen på serveren er permanent – mapper slettes med alt indhold."));
+               p->conn->islocal ? L"\n\nSletningen er permanent." :
+               p->conn->isarchive ? L"\n\nSletningen i arkivet er permanent – mapper slettes med alt indhold." :
+               L"\n\nSletningen på serveren er permanent – mapper slettes med alt indhold."));
     if ((g_set.confirmDelete || norecycle) && !(norecycle ? confirm_no : confirm)(g_hwndMain, recycle ? L"Flyt til papirkurven" : L"Slet", t)) {
         free_sel(items, n);
         return;
@@ -1203,6 +1480,7 @@ static void cmd_mkdir(void)
 {
     if (busy_check()) return;
     Panel *p = AP();
+    if (!arc_big_check(p->conn)) return;
     if (p->conn->islocal && !p->path[0]) return;
     wchar_t name[512] = L"";
     if (!dlg_input(g_hwndMain, L"Ny mappe", L"Navn på den nye mappe:", name, 512, 0) || !name[0]) return;
@@ -1220,6 +1498,7 @@ static void cmd_newfile(void)
 {
     if (busy_check()) return;
     Panel *p = AP();
+    if (!arc_big_check(p->conn)) return;
     if (p->conn->islocal && !p->path[0]) return;
     wchar_t name[512] = L"ny.txt";
     if (!dlg_input(g_hwndMain, L"Ny fil", L"Navn på den nye fil (åbnes i editoren):", name, 512, IN_SELNAME) || !name[0]) return;
@@ -1249,6 +1528,7 @@ static void cmd_rename(void)
 {
     if (busy_check()) return;
     Panel *p = AP();
+    if (!arc_big_check(p->conn)) return;
     RFile *f = panel_file(p, panel_cursor(p));
     if (!f || (p->conn->islocal && !p->path[0])) return;
     wchar_t name[1024];
@@ -1328,7 +1608,10 @@ static void cmd_props(void)
     submit(j);
 }
 
-static void cmd_open(void)
+static void cmd_open_ex(int nowin);
+static void cmd_open(void) { cmd_open_ex(0); }
+/* nowin=1 (Shift+Enter): åbn filen med Windows i stedet for at gå ind i et arkiv */
+static void cmd_open_ex(int nowin)
 {
     Panel *p = AP();
     int row = panel_cursor(p);
@@ -1341,6 +1624,7 @@ static void cmd_open(void)
         panel_open_dir(p, f->name);
         return;
     }
+    if (!nowin && arc_is_archive_name(f->name) && p->depth < 3) { arc_enter(p, f, 0); return; }   /* som i Total Commander */
     if (p->conn->islocal) {
         char full[2048];
         path_join(full, sizeof full, p->path, f->name, '\\');
@@ -1662,7 +1946,10 @@ static void panel_drivebtn(Panel *p)
     if (!p->hDrive) return;
     wchar_t t[40];
     int siid;
-    if (!p->conn->islocal) {
+    if (p->conn->isarchive) {
+        _snwprintf(t, 40, L"%s ", TR(L"Arkiv"));
+        siid = SIID_ZIPFILE;
+    } else if (!p->conn->islocal) {
         _snwprintf(t, 40, L"%s ", g_protoSchemes[p->conn->site.proto]);
         t[39] = 0;
         for (wchar_t *q = t; *q; q++) *q = towupper(*q);
@@ -1751,7 +2038,8 @@ static void drive_menu(int side)
     AppendMenuW(m, MF_STRING, 9010, L"&Netværkssti (\\\\server\\deling)...");
     AppendMenuW(m, MF_SEPARATOR, 0, NULL);
     AppendMenuW(m, MF_STRING, IDM_CONNECT, L"Fjernforbindelse...\tCtrl+N");
-    if (!p->conn->islocal) AppendMenuW(m, MF_STRING, IDM_DISCONNECT, L"Afbryd forbindelse");
+    if (p->depth) AppendMenuW(m, MF_STRING, IDM_ARCCLOSE, L"Luk arkiv");
+    if (!p->conn->islocal && !(p->depth && p->stk[0].conn->islocal)) AppendMenuW(m, MF_STRING, IDM_DISCONNECT, L"Afbryd forbindelse");
     {                                              /* ikoner ved genvejene */
         static const struct { UINT id; int siid; } MI[] = {{9000, SIID_DESKTOPPC}, {9001, SIID_FOLDER}, {9002, SIID_FOLDER},
             {9003, SIID_FOLDER}, {9011, SIID_DESKTOPPC}, {9010, SIID_SERVERSHARE}, {IDM_CONNECT, SIID_WORLD}};
@@ -1772,6 +2060,7 @@ static void drive_menu(int side)
     if (c == IDM_CONNECT) { cmd_connect(); return; }
     if (busy_check()) return;
     if (c == IDM_DISCONNECT) { panel_disconnect(p); return; }
+    if (c == IDM_ARCCLOSE) { if (!busy_check()) arc_leave(p, 1); return; }
     char target[2048];
     if (c >= 9000 && c < 9004) w2ub(qpath[c - 9000], target, sizeof target);
     else if (c == 9011) target[0] = 0;
@@ -1879,6 +2168,8 @@ static void apply_theme(void)
     if (!g_hwndMain || !g_hStatus) return;
     theme_init(g_set.theme);
     theme_window(g_hwndMain);
+    green_menu(GetMenu(g_hwndMain), IDM_CONNECT, g_set.greenConnect);   /* høj kontrast: ingen grøn */
+    color_menu(GetMenu(g_hwndMain), IDM_DISCONNECT, g_set.redDisconnect, 1);
     for (int i = 0; i < 2; i++) {
         theme_control(P[i].hList, TC_LIST);
         theme_control(P[i].hPath, TC_EDIT);
@@ -1949,6 +2240,8 @@ static void menu_states(void)
     HMENU mb = GetMenu(g_hwndMain);
     if (!mb) return;
     CheckMenuItem(mb, IDM_HIDDEN, g_set.showHidden ? MF_CHECKED : MF_UNCHECKED);
+    CheckMenuItem(mb, IDM_GREENCONN, g_set.greenConnect ? MF_CHECKED : MF_UNCHECKED);
+    CheckMenuItem(mb, IDM_REDDISC, g_set.redDisconnect ? MF_CHECKED : MF_UNCHECKED);
     CheckMenuRadioItem(mb, IDM_THEME_LIGHT, IDM_THEME_USER, g_set.theme == TH_USER ? IDM_THEME_USER : IDM_THEME_LIGHT + g_set.theme,
                        MF_BYCOMMAND);
     CheckMenuItem(mb, IDM_PORTABLE, portable_active() ? MF_CHECKED : MF_UNCHECKED);
@@ -1973,6 +2266,8 @@ static void menu_states(void)
 static void menu_prepare(HMENU m)
 {
     lang_menu(m);
+    green_menu(m, IDM_CONNECT, g_set.greenConnect);
+    color_menu(m, IDM_DISCONNECT, g_set.redDisconnect, 1);
     for (int l = 0; l < LG_N; l++) {
         MENUITEMINFOW mi = {sizeof mi};
         mi.fMask = MIIM_BITMAP;
@@ -2070,6 +2365,7 @@ static int org_locked(const wchar_t *key)
 
 static void do_command(int id)
 {
+    if (scrlock_active()) return;            /* låst: ingen kommandoer */
     Panel *p = AP();
     log_command(id);
     if ((id >= IDM_LANG_DA && id <= IDM_LANG_EN) || id == IDM_LANG_AUTO) { if (org_locked(L"Language")) return; }
@@ -2092,6 +2388,12 @@ static void do_command(int id)
         break;
     case IDM_EXIT: PostMessageW(g_hwndMain, WM_CLOSE, 0, 0); break;
     case IDM_OPEN: cmd_open(); break;
+    case IDM_ARCOPEN: arc_enter(p, panel_file(p, panel_cursor(p)), 1); break;
+    case IDM_ARCNEW: cmd_arcnew(); break;
+    case IDM_ARCCLOSE:
+        if (!p->depth) { msg_info(g_hwndMain, L"Luk arkiv", L"Panelet viser ikke et arkiv."); break; }
+        if (!busy_check()) arc_leave(p, 1);
+        break;
     case IDM_VIEW: cmd_view_edit(0); break;
     case IDM_EDIT: cmd_view_edit(1); break;
     case IDM_NEWFILE: cmd_newfile(); break;
@@ -2144,6 +2446,18 @@ static void do_command(int id)
         if (!p->conn->islocal && busy_check()) break;
         panel_parent(p);
         break;
+    case IDM_GREENCONN:
+        g_set.greenConnect = !g_set.greenConnect;
+        green_menu(GetMenu(g_hwndMain), IDM_CONNECT, g_set.greenConnect);
+        CheckMenuItem(GetMenu(g_hwndMain), IDM_GREENCONN, g_set.greenConnect ? MF_CHECKED : MF_UNCHECKED);
+        DrawMenuBar(g_hwndMain);
+        break;
+    case IDM_REDDISC:
+        g_set.redDisconnect = !g_set.redDisconnect;
+        color_menu(GetMenu(g_hwndMain), IDM_DISCONNECT, g_set.redDisconnect, 1);
+        CheckMenuItem(GetMenu(g_hwndMain), IDM_REDDISC, g_set.redDisconnect ? MF_CHECKED : MF_UNCHECKED);
+        DrawMenuBar(g_hwndMain);
+        break;
     case IDM_HIDDEN:
         if (busy_check()) break;
         g_set.showHidden = !g_set.showHidden;
@@ -2158,6 +2472,9 @@ static void do_command(int id)
     case IDM_LOG: log_window(g_hwndMain); break;
     case IDM_DRIVE_L: drive_menu(0); break;
     case IDM_DRIVE_R: drive_menu(1); break;
+    case IDM_SCRLOCK:
+        scrlock_engage(L"Låst fra menuen", 1);
+        break;
     case IDM_LOCK:
         if (busy_check()) break;
         lock_all(L"Låst – forbindelser afbrudt og master-adgangskoden glemt");
@@ -2235,6 +2552,7 @@ static void do_command(int id)
         break;
     case IDM_ABOUT: dlg_about(g_hwndMain); break;
     case IDM_TECH: tech_show(g_hwndMain); break;
+    case IDM_LICENSES: licenses_show(g_hwndMain); break;
     case IDM_UPDATE: update_check(0); break;
     }
 }
@@ -2269,6 +2587,7 @@ static int handle_key(HWND hw, UINT vk)
         case VK_F1: do_command(IDM_DRIVE_L); return 1;
         case VK_F2: do_command(IDM_DRIVE_R); return 1;
         case VK_RETURN: do_command(IDM_PROPS); return 1;
+        case VK_F5: do_command(IDM_ARCNEW); return 1;          /* Alt+F5: pak i nyt arkiv */
         }
         return 0;
     }
@@ -2304,6 +2623,7 @@ static int handle_key(HWND hw, UINT vk)
         case 'Q': do_command(IDM_EXIT); return 1;
         case VK_SUBTRACT: do_command(IDM_SEL_NONE); return 1;
         case VK_PRIOR: do_command(IDM_PARENT); return 1;
+        case VK_NEXT: do_command(IDM_ARCOPEN); return 1;       /* Ctrl+PgDn: ind i arkivet (som Total Commander) */
         case VK_OEM_5: case VK_OEM_2: case VK_OEM_102: case VK_DIVIDE: do_command(IDM_ROOT); return 1;
         case VK_F3: do_command(IDM_SORT_NAME); return 1;
         case VK_F4: do_command(IDM_SORT_EXT); return 1;
@@ -2318,6 +2638,7 @@ static int handle_key(HWND hw, UINT vk)
         case VK_F4: do_command(IDM_NEWFILE); return 1;
         case VK_F5: do_command(IDM_COPYAS); return 1;
         case VK_F6: do_command(IDM_RENAME); return 1;
+        case VK_RETURN: cmd_open_ex(1); return 1;               /* Shift+Enter: åbn med Windows */
         case VK_DELETE: do_command(IDM_DELETE); return 1;
         case VK_UP:
         case VK_DOWN: {
@@ -2634,6 +2955,8 @@ static void create_ui(HWND h)
     g_hProg = dlgcreate(IDD_PROGRESS, h, prog_proc, 0);
     menu_prepare(GetMenu(h));
     menu_states();
+    static const ScrLockHooks hk = {lock_after_unlock, lock_progress};
+    scrlock_init(&hk);
 }
 
 static void init_panels(void)
@@ -2800,10 +3123,17 @@ static LRESULT on_notify(NMHDR *nh)
         set_active(side);
         HMENU m = CreatePopupMenu();
         AppendMenuW(m, MF_STRING, IDM_OPEN, L"&Åbn\tEnter");
+        {
+            RFile *cf = panel_file(p, panel_cursor(p));
+            if (cf && !cf->isdir && !(p->conn->islocal && !p->path[0]))
+                AppendMenuW(m, MF_STRING, IDM_ARCOPEN, arc_is_archive_name(cf->name) ? L"Åbn som &arkiv\tEnter" : L"Åbn som &arkiv\tCtrl+PgDn");
+        }
         AppendMenuW(m, MF_STRING, IDM_VIEW, L"&Vis\tF3");
         AppendMenuW(m, MF_STRING, IDM_EDIT, L"&Rediger\tF4");
         AppendMenuW(m, MF_SEPARATOR, 0, NULL);
-        AppendMenuW(m, MF_STRING, IDM_COPY, P[1 - side].conn->islocal && !p->conn->islocal ? L"&Download\tF5" :
+        AppendMenuW(m, MF_STRING, IDM_COPY, p->conn->isarchive && !P[1 - side].conn->isarchive ? L"&Udpak\tF5" :
+                                            P[1 - side].conn->isarchive ? L"&Pak i arkivet\tF5" :
+                                            P[1 - side].conn->islocal && !p->conn->islocal ? L"&Download\tF5" :
                                             !P[1 - side].conn->islocal && p->conn->islocal ? L"&Upload\tF5" : L"&Kopiér\tF5");
         AppendMenuW(m, MF_STRING, IDM_MOVE, L"&Flyt\tF6");
         AppendMenuW(m, MF_STRING, IDM_RENAME, L"&Omdøb\tF2");
@@ -2910,7 +3240,7 @@ static void dnd_panel_drop(int src, int move)
 static void on_drop_files(DndFiles *df)
 {
     Panel *p = &P[df->side];
-    if (!df->n || busy_check() || (p->conn->islocal && !p->path[0])) { dnd_files_free(df); return; }
+    if (!df->n || busy_check() || (p->conn->islocal && !p->path[0]) || !arc_big_check(p->conn)) { dnd_files_free(df); return; }
     Job *j = job_new(J_COPY);
     j->items = calloc(df->n, sizeof(RFile));
     int other = 0;
@@ -2988,6 +3318,7 @@ static LRESULT CALLBACK wnd_proc(HWND h, UINT m, WPARAM w, LPARAM l)
         return 0;
     case WM_SIZE:
         layout();
+        scrlock_resize();
         return 0;
     case WM_SETCURSOR:
         if ((HWND)w == h && LOWORD(l) == HTCLIENT) {
@@ -3086,8 +3417,17 @@ static LRESULT CALLBACK wnd_proc(HWND h, UINT m, WPARAM w, LPARAM l)
             return 1;
         }
         break;
+    case WM_MEASUREITEM:
+        if (green_menu_measure((MEASUREITEMSTRUCT *)l)) return TRUE;
+        break;
+    case WM_MENUCHAR: {
+        LRESULT res;
+        if (green_menu_char((HMENU)l, (wchar_t)LOWORD(w), &res)) return res;
+        break;
+    }
     case WM_DRAWITEM: {
         DRAWITEMSTRUCT *di = (DRAWITEMSTRUCT *)l;
+        if (green_menu_draw(di)) return TRUE;
         if (di->hwndItem == g_hStatus) {
             FillRect(di->hDC, &di->rcItem, theme_brush(g_th.statusBg));
             SetBkMode(di->hDC, TRANSPARENT);
@@ -3142,6 +3482,11 @@ static LRESULT CALLBACK wnd_proc(HWND h, UINT m, WPARAM w, LPARAM l)
             }
         } else if (w == TIMER_PROGRESS) prog_update();
         else if (w == TIMER_WATCH) watch_tick();
+        else if (w == TIMER_KEEP && !scrlock_active() && g_set.screenLockMin > 0 && lock_idle_ms() > (DWORD)g_set.screenLockMin * 60000u) {
+            wchar_t why[160];
+            _snwprintf(why, 160, L"Skærmlås efter %d min. uden aktivitet", g_set.screenLockMin);
+            if (scrlock_engage(why, 0)) g_lastInput = GetTickCount();     /* kunne ikke: prøv ikke igen hvert sekund */
+        }
         else if (w == TIMER_KEEP && g_lockPending && !g_job) {
             g_lockPending = 0;
             lock_all(L"Låst, fordi Windows blev låst (efter overførslen)");
@@ -3155,14 +3500,16 @@ static LRESULT CALLBACK wnd_proc(HWND h, UINT m, WPARAM w, LPARAM l)
         }
         else if (w == TIMER_KEEP && !g_job && g_set.keepaliveSec > 0 &&
                  GetTickCount() - g_lastActivity > (DWORD)g_set.keepaliveSec * 1000u) {
-            for (int i = 0; i < 2; i++)
-                if (!P[i].conn->islocal && P[i].conn->connected && !P[i].conn->lost && P[i].conn->ops->keepalive) {
+            for (int i = 0; i < 2; i++) {
+                Conn *kc = P[i].depth ? P[i].stk[0].conn : P[i].conn;     /* inde i et arkiv: hold serveren vågen */
+                if (!kc->islocal && kc->connected && !kc->lost && kc->ops->keepalive && !g_job) {
                     Job *j = job_new(J_KEEPALIVE);
-                    j->src = P[i].conn;
+                    j->src = kc;
                     j->panel = i;
                     j->silent = 1;
                     submit(j);
                 }
+            }
             g_lastActivity = GetTickCount();
         }
         return 0;
@@ -3185,6 +3532,10 @@ static LRESULT CALLBACK wnd_proc(HWND h, UINT m, WPARAM w, LPARAM l)
         on_job_done((Job *)l);
         return 0;
     case WM_CLOSE:
+        if (scrlock_active()) {               /* lås op først (Windows kan stadig lukke ned) */
+            MessageBeep(MB_ICONWARNING);
+            return 0;
+        }
         if (g_job && !confirm(h, L"Afslut", L"En handling er stadig i gang. Vil du afbryde den og afslutte?")) return 0;
         if (g_nwatch) {
             wchar_t t[300];
@@ -3215,8 +3566,10 @@ static LRESULT CALLBACK wnd_proc(HWND h, UINT m, WPARAM w, LPARAM l)
             if (!g_skipSaveOnExit) settings_save();
         }
         if (!g_job)
-            for (int i = 0; i < 2; i++)
+            for (int i = 0; i < 2; i++) {
+                if (P[i].depth) arc_leave(&P[i], 2);    /* luk arkiver (sletter midlertidige kopier) */
                 if (!P[i].conn->islocal && P[i].conn->priv) P[i].conn->ops->disconnect(P[i].conn);
+            }
         DestroyWindow(h);
         return 0;
     case WM_WTSSESSION_CHANGE:
@@ -3625,7 +3978,8 @@ static int run_test(const wchar_t *url, const wchar_t *logpath)
     CHECK(j->nsync == 0, "ny synk-analyse: alt er ens (%d forskelle)", j->nsync);
     job_free(j);
 
-    /* resume-test: hent halv fil og genoptag (kun hvor understøttet) */
+    /* arkiv på serveren: hentes til privat kopi, ændres, uploades under midlertidigt navn og byttes */
+    CHECK(!arc_remote_selftest(c, rdir), "arkiv på serveren: åbn, ændr, gem og genåbn");
 
     /* slet alt */
     j = job_new(J_DELETE);
@@ -4799,6 +5153,11 @@ int WINAPI wWinMain(HINSTANCE hi, HINSTANCE prev, PWSTR cmdline, int show)
         SetProcessMitigationPolicy(ProcessImageLoadPolicy, &ilp, sizeof ilp);
     }
     harden_early();
+    {   /* arkiv-hjælpeprocessen (startet af OneSFTP selv i en sandkasse) – intet andet køres */
+        const wchar_t *cl = GetCommandLineW();
+        const wchar_t *k = wcsstr(cl, L" /arkiv-arbejder");
+        if (k && !k[16]) return arc_worker_main();
+    }
     SetUnhandledExceptionFilter(crash_filter);
     g_hInst = hi;
     log_init();
@@ -4822,6 +5181,7 @@ int WINAPI wWinMain(HINSTANCE hi, HINSTANCE prev, PWSTR cmdline, int show)
     if (argc >= 3 && !_wcsicmp(argv[1], L"/langtest")) return run_langtest(argv[2]);
     if (argc >= 3 && !_wcsicmp(argv[1], L"/portabletest")) return run_portabletest(argv[2]);
     if (argc >= 3 && !_wcsicmp(argv[1], L"/enterprisetest")) return run_enterprisetest(argv[2]);
+    if (argc >= 3 && !_wcsicmp(argv[1], L"/archivetest")) return run_archivetest(argv[2]);
     lang_init();                                       /* selvtestene kører på dansk; programmet på det valgte sprog */
     for (int i = 1; i < argc; i++)                     /* administrator: registrér OneSFTP i Windows' hændelseslog */
         if (!_wcsicmp(argv[i], L"/registrer-haendelseslog") || !_wcsicmp(argv[i], L"/register-eventlog") ||
@@ -4948,6 +5308,18 @@ int WINAPI wWinMain(HINSTANCE hi, HINSTANCE prev, PWSTR cmdline, int show)
         if ((msg.message >= WM_KEYFIRST && msg.message <= WM_KEYLAST) ||
             (msg.message >= WM_MOUSEFIRST && msg.message <= WM_MOUSELAST && msg.message != WM_MOUSEMOVE))
             g_lastInput = GetTickCount();
+        /* Ctrl+Alt+L: skærmlås – virker også, mens en overførsel kører (fremskridtsvinduet har fokus) */
+        if ((msg.message == WM_KEYDOWN || msg.message == WM_SYSKEYDOWN) && msg.wParam == 'L' && GetKeyState(VK_CONTROL) < 0 &&
+            GetKeyState(VK_MENU) < 0 && GetKeyState(VK_SHIFT) >= 0) {
+            if (!scrlock_active()) scrlock_engage(L"Låst med Ctrl+Alt+L", 1);
+            continue;
+        }
+        if (scrlock_active()) {                         /* låst: kun låseskærmen får tasterne */
+            if (scrlock_msg(&msg)) continue;
+            TranslateMessage(&msg);
+            DispatchMessageW(&msg);
+            continue;
+        }
         if (g_hProg && IsWindowVisible(g_hProg) && IsDialogMessageW(g_hProg, &msg)) continue;
         {
             HWND lw = log_window_hwnd();

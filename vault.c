@@ -966,3 +966,66 @@ static int data_move_ex(int mode, const wchar_t *dir, int wipe, char *err, int e
     applog("Datamappe skiftet til %s: data flyttet fra %ls til %ls%s", MN[mode], from, to, wipe ? " (de gamle filer er overskrevet og slettet)" : "");
     return warn ? 1 : 0;
 }
+
+/* ================= Låsekode til skærmlåsen =================
+   Bruges kun, hvis Windows Hello og master-adgangskoden ikke er valgt eller ikke findes.
+   Gemmes som Argon2id (256 MiB) med tilfældigt salt i settings.ini – selve koden gemmes aldrig. */
+int lockcode_present(void)
+{
+    BYTE b[64];
+    return rd(L"LockHash", b, sizeof b) == 32 && rd(L"LockSalt", b, sizeof b) == 16;
+}
+
+static void lockcode_kdf(Kdf *k)
+{
+    wchar_t ini[MAX_PATH], a[64];
+    vini(ini);
+    GetPrivateProfileStringW(L"Vault", L"LockKdf", L"", a, 64, ini);
+    unsigned m = 0, t = 0, l = 0;
+    kdf_default(k);
+    if (swscanf(a, L"argon2id:%u:%u:%u", &m, &t, &l) == 3) {
+        k->memKiB = m;
+        k->iter = t;
+        k->lanes = l;
+    }
+}
+
+int lockcode_set(const wchar_t *code)
+{
+    if (!code || wcslen(code) < 6) return -1;
+    BYTE salt[16], h[32];
+    Kdf k;
+    kdf_default(&k);
+    BCryptGenRandom(NULL, salt, 16, BCRYPT_USE_SYSTEM_PREFERRED_RNG);
+    if (kdf_derive(code, salt, 16, &k, h)) return -1;
+    wchar_t ini[MAX_PATH], a[64];
+    vini(ini);
+    _snwprintf(a, 64, L"argon2id:%u:%u:%u", k.memKiB, k.iter, k.lanes);
+    WritePrivateProfileStringW(L"Vault", L"LockKdf", a, ini);
+    wr(L"LockSalt", salt, 16);
+    wr(L"LockHash", h, 32);
+    SecureZeroMemory(h, 32);
+    applogx(LC_SECURITY, LOG_INFO, "Skærmlås: låsekoden er ændret");
+    return 0;
+}
+
+/* 0 = rigtig kode */
+int lockcode_check(const wchar_t *code)
+{
+    BYTE salt[32], want[64], h[32];
+    if (rd(L"LockSalt", salt, sizeof salt) != 16 || rd(L"LockHash", want, sizeof want) != 32) return -1;
+    Kdf k;
+    lockcode_kdf(&k);
+    if (!kdf_valid(&k) || kdf_derive(code, salt, 16, &k, h)) return -1;
+    int diff = 0;
+    for (int i = 0; i < 32; i++) diff |= h[i] ^ want[i];
+    SecureZeroMemory(h, 32);
+    return diff ? -1 : 0;
+}
+
+void lockcode_clear(void)
+{
+    wr(L"LockSalt", NULL, 0);
+    wr(L"LockHash", NULL, 0);
+    wr(L"LockKdf", NULL, 0);
+}

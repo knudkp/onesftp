@@ -38,7 +38,18 @@
       <string id="NeverSavePass">Never save passwords</string>
       <string id="NeverSavePass_Help">The user must type the password for every connection. The setting is locked in OneSFTP.</string>
       <string id="LockOnWinLock">Lock when Windows locks</string>
-      <string id="LockOnWinLock_Help">Disconnect and lock when Windows locks or sleeps. The setting is locked in OneSFTP.</string>
+      <string id="LockOnWinLock_Help">Lock OneSFTP when Windows locks or sleeps (see also &quot;When Windows locks&quot;). The setting is locked in OneSFTP.</string>
+      <string id="WinLockMode">When Windows locks</string>
+      <string id="WinLockMode_Help">Screen lock lets transfers continue; Disconnect everything closes the connections and forgets the master password. The setting is locked in OneSFTP.</string>
+      <string id="WinLockMode_0">Screen lock – transfers continue</string>
+      <string id="WinLockMode_1">Disconnect everything</string>
+      <string id="ScreenLockMinutes">Screen lock after inactivity (minutes)</string>
+      <string id="ScreenLockMinutes_Help">Locks the screen; transfers continue. 0 = never. At most 1440. The setting is locked in OneSFTP.</string>
+      <string id="ScreenLockAuth">Screen lock: unlock with</string>
+      <string id="ScreenLockAuth_Help">If the chosen method is not available, the next available one is used. The setting is locked in OneSFTP.</string>
+      <string id="ScreenLockAuth_0">Windows Hello</string>
+      <string id="ScreenLockAuth_1">The master password</string>
+      <string id="ScreenLockAuth_2">Own lock code</string>
       <string id="IdleMinutes">Disconnect/lock after inactivity (minutes)</string>
       <string id="IdleMinutes_Help">0 = never. At most 1440. The setting is locked in OneSFTP.</string>
       <string id="CaptureProtect">Protect against screen capture</string>
@@ -113,6 +124,9 @@
     </stringTable>
     <presentationTable>
       <presentation id="ExeDownload"><dropdownList refId="ExeDownload" noSort="true">Downloaded program files</dropdownList></presentation>
+      <presentation id="WinLockMode"><dropdownList refId="WinLockMode" noSort="true">When Windows locks</dropdownList></presentation>
+      <presentation id="ScreenLockMinutes"><decimalTextBox refId="ScreenLockMinutes" defaultValue="0">Screen lock after inactivity (minutes)</decimalTextBox></presentation>
+      <presentation id="ScreenLockAuth"><dropdownList refId="ScreenLockAuth" noSort="true">Screen lock: unlock with</dropdownList></presentation>
       <presentation id="IdleMinutes"><decimalTextBox refId="IdleMinutes" defaultValue="0">Disconnect/lock after inactivity (minutes)</decimalTextBox></presentation>
       <presentation id="UploadPermMode"><dropdownList refId="UploadPermMode" noSort="true">Permissions on upload</dropdownList></presentation>
       <presentation id="DataDir"><textBox refId="DataDir"><label>Data folder</label></textBox></presentation>

@@ -1,4 +1,4 @@
-OneSFTP 1.7.4 – Technik und Sicherheit
+OneSFTP 1.8.0 – Technik und Sicherheit
 ======================================
 Für alle, die genau wissen möchten, was das Programm kann, was es tut
 und wie es Sie schützt. Derselbe Text steht im Programm unter
@@ -20,6 +20,8 @@ Inhalt
  13. Qualitätssicherung
  14. Bekannte Einschränkungen
  15. Firmen: zentrale Verwaltung, Revision und Standards
+ 16. Archive als Ordner (zip, 7z, rar, tar …)
+ 17. Bildschirmsperre und farbige Schaltflächen
 
 
 1. KURZ GESAGT
@@ -618,7 +620,7 @@ schreiben können. Ein Wert dort gewinnt immer und sperrt das Feld
 den Menüs (Sprache, Design, versteckte Dateien, portabler Modus) und beim
 Import. Zahlen werden in ihren gültigen Grenzen gehalten. ADMX/ADML-
 Vorlagen (dänisch und englisch) und eine Anleitung liegen in quelle\admx.
-40 Einstellungen lassen sich verwalten.
+43 Einstellungen lassen sich verwalten.
 
 Gemeinsame Standards: eine Standarddatei (gleiches Format wie ein Export
 ohne Passwörter) auf einer Netzwerkfreigabe. Reihenfolge: OneSFTP-Standard
@@ -665,3 +667,105 @@ Die Laufwerksauswahl zeigt lokale Laufwerke, USB/SD, CD/DVD, RAM-Disks und
 Netzlaufwerke – auch gespeicherte, nicht verbundene Netzlaufwerke (aus der
 Windows-Liste, ohne Netzwerkzugriff). Ein solches Laufwerk wird mit
 WNetRestoreSingleConnection verbunden, das selbst nach Anmeldedaten fragt.
+
+
+16. ARCHIVE ALS ORDNER (ZIP, 7Z, RAR, TAR …)
+-------------------------------------------
+Wie im Total Commander öffnet Enter ein Archiv, das als Ordner angezeigt
+wird – lokal, auf allen Arten von Servern und in Archiven in Archiven
+(höchstens 3 Ebenen). Shift+Enter öffnet die Datei stattdessen mit
+Windows, Ctrl+PgDn öffnet eine Datei mit anderer Endung als Archiv (.docx,
+.jar, .apk). Kopieren, Verschieben, Löschen, Umbenennen, neuer Ordner und
+Bearbeiten mit F4 funktionieren wie in einem Ordner. Alt+F5 packt die
+markierten Dateien in ein neues Archiv.
+
+Formate: lesen: zip, 7z, rar (4 und 5), tar, iso9660, cab, cpio, lha, ar
+sowie gzip, bzip2, xz, lzma, zstd und compress (.Z). Ändern und neu
+erstellen: zip, 7z und tar (unkomprimiert oder mit gzip, bzip2, xz, lzma
+oder zstd). Verschlüsselte zip-Dateien (AES und das alte ZipCrypto) können
+gelesen werden – das Passwort wird abgefragt. Verschlüsselte Archive
+können nicht geändert werden.
+
+Bibliotheken (in die exe eingebaut, festgelegt und geprüft wie OpenSSL):
+libarchive 3.8.11 (Commit 03036ffa), zlib 1.4 (99623ef7), bzip2 1.0.8
+(6a8690fc), xz 5.8.5 (4ff438ec – aus dem signierten git-Tag, nicht aus
+einem Release-Archiv, nach der Hintertür von 2024) und zstd 1.6.0
+(916e8e70). Jedes git-Tag wurde gegen die Signatur des Entwicklers
+geprüft, und der Build prüft vor jedem Bauen SHA-256 aller Dateien
+(libarchive.sha256 usw.). Test- und Dokumentationsordner sind entfernt.
+libarchive wird ohne externe Programme, ohne XML und ohne OpenSSL gebaut
+(für AES wird Windows' CNG verwendet).
+
+Sandbox: OneSFTP liest oder schreibt den Inhalt eines Archivs nie selbst.
+Der gesamte Archiv-Code läuft in einem eigenen Hilfsprozess
+(OneSFTP.exe /arkiv-arbejder):
+- ein AppContainer ohne Berechtigungen: kein Netzwerk, kein Zugriff auf
+  Ihre Dateien, Ihre Registrierung oder andere Programme. Kann Windows
+  keinen AppContainer starten, wird niedrige Integrität mit entzogenen
+  Rechten verwendet. Lässt sich keines von beiden starten, wird das Archiv
+  nicht geöffnet.
+- ein Jobobjekt: höchstens 1 Prozess (er kann keine anderen Programme
+  starten), höchstens 1,5 GB Speicher, keine Zwischenablage und kein
+  Desktop, und er wird beendet, wenn OneSFTP schließt.
+- Windows-Schutzmaßnahmen: kein dynamischer Code (ACG), strenge
+  Handle-Prüfung, DLLs nur aus System32, CFG und DEP/ASLR.
+- er erhält nur ein schreibgeschütztes Handle auf das Archiv (und beim
+  Speichern ein Handle auf die neue Datei) – nicht einmal den Dateinamen.
+Alles, was der Hilfsprozess zurückschickt, wird als feindlich behandelt:
+Rahmen haben eine feste Höchstgröße, und ein unbekannter Rahmen stoppt ihn.
+Pfade werden bereinigt: ".." wird abgewiesen, Laufwerksbuchstaben, \ und
+doppelte / werden entfernt, Steuerzeichen abgewiesen, höchstens 1000 Bytes
+und 64 Ebenen. Einträge mit gefährlichen Namen, symbolische Links, harte
+Links und Geräte werden nicht angezeigt (beim Speichern aber unverändert
+übernommen). Höchstens 1 Mio. Einträge. Das Entpacken stoppt, wenn eine
+Datei größer ist als angegeben (ZIP-Bombe); eine Datei unbekannter Größe
+darf höchstens das 2000-Fache des Archivs groß sein. Aus einem Archiv aus
+dem Internet entpackte Dateien behalten das „Mark of the Web“, und die
+Regeln für Programmdateien (.exe, .ps1 …) gelten auch für sie.
+
+Speichern: Änderungen werden pro Auftrag gesammelt und in eine neue Datei
+neben dem Original geschrieben. Die neue Datei wird erneut gelesen und muss
+genau die erwartete Anzahl Einträge haben; erst dann ersetzt sie das
+Original (ReplaceFile, das die Rechte des Originals behält). Hat ein anderes
+Programm das Original inzwischen geändert, wird nichts gespeichert. Auf
+einem Server wird das Archiv in einen privaten temporären Ordner geladen
+(nur Ihr Benutzer hat Zugriff); beim Speichern wird es unter einem
+temporären Namen hochgeladen, das Original umbenannt, die neue Datei erhält
+den richtigen Namen und die alte wird gelöscht – schlägt ein Schritt fehl,
+wird zurückgerollt. Wurde das Archiv auf dem Server seit dem Herunterladen
+geändert, wird nichts gespeichert. ODF- und EPUB-Dateien behalten
+„mimetype“ zuerst und unkomprimiert. Bei Archiven über 500 MB gibt es eine
+Warnung, weil das ganze Archiv bei jeder Änderung neu geschrieben wird. Neue
+Archive überschreiben nie eine vorhandene Datei.
+
+Qualitätssicherung: Der Selbsttest /archivetest läuft bei jedem Build auf
+echtem Windows (alle schreibbaren Formate: öffnen, entpacken, hinzufügen,
+überschreiben, umbenennen, löschen, speichern, neue Archive, Archiv im
+Archiv, verschlüsseltes zip, beschädigtes Archiv, gefährliche Namen). Der
+Protokoll-Selbsttest öffnet, ändert und speichert ein Archiv auf dem
+Server. Fuzz-Ziel 17 schickt Namen und Einträge aus dem Hilfsprozess mit
+AddressSanitizer durch OneSFTPs eigenen Code.
+
+
+17. BILDSCHIRMSPERRE UND FARBIGE SCHALTFLÄCHEN
+----------------------------------------------
+Ctrl+Alt+L (Sitzung → Bildschirmsperre) blendet alles in OneSFTP aus –
+Fenster, Menüs, offene Dialoge und den Servernamen in der Titelleiste –,
+während Übertragungen weiterlaufen. Der Sperrbildschirm zeigt nur den
+Fortschritt der Übertragung. Entsperrt wird mit Windows Hello
+(Fingerabdruck, Gesicht oder PIN – am sichersten, in OneSFTP wird nichts
+gespeichert), dem Master-Passwort oder einem Sperrcode (mindestens 6
+Zeichen, als Argon2id-Hash gespeichert, nie der Code selbst). Falsche
+Versuche verlängern die Wartezeit (bis zu 5 Minuten) und werden als
+Sicherheitsereignis protokolliert. Die Bildschirmsperre kann automatisch
+nach einigen Minuten ohne Benutzung und beim Sperren von Windows (Win+L)
+starten – statt alles zu trennen. Das Programm kann im gesperrten Zustand
+nicht geschlossen werden. Alle drei Einstellungen lassen sich zentral
+verwalten (WinLockMode, ScreenLockMinutes, ScreenLockAuth).
+
+Ansicht → Farbige Schaltflächen: „Verbinden / Site Manager“ im Menü und
+die Verbinden-Schaltfläche des Site Managers können grün sein, „Verbindung
+trennen“ (im Menü und als neue Schaltfläche im Site Manager, die alle
+offenen Verbindungen trennt) rot – mit einem schwachen, atmenden Leuchten.
+Das Leuchten folgt der Windows-Einstellung für Animationen; bei hohem
+Kontrast werden die Systemfarben verwendet.

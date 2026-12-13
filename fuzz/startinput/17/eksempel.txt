@@ -1,0 +1,6 @@
+f a/b/c.txt
+d a/
+f ../x
+f C:\\y\\z.txt
+R a	q
+X q/b/c.txt

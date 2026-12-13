@@ -9,6 +9,7 @@ IDI_APP ICON "onesftp.ico"
 IDR_TECH RCDATA "TEKNIK OG SIKKERHED.txt"
 IDR_TECH_DE RCDATA "TECHNIK UND SICHERHEIT.txt"
 IDR_TECH_EN RCDATA "TECHNICAL AND SECURITY.txt"
+IDR_LICENSES RCDATA "TREDJEPARTSLICENSER.txt"
 IDR_LANG_DE RCDATA "sprog/de.txt"
 IDR_LANG_EN RCDATA "sprog/en.txt"
 IDR_HELP_DA RCDATA "sprog/hjaelp-da.txt"
@@ -23,6 +24,7 @@ BEGIN
     BEGIN
         MENUITEM "&Forbind / Site Manager...\tCtrl+N", IDM_CONNECT
         MENUITEM "&Afbryd forbindelse\tCtrl+Shift+F", IDM_DISCONNECT
+        MENUITEM "&Skærmlås – overførsler fortsætter\tCtrl+Alt+L", IDM_SCRLOCK
         MENUITEM "&Lås – afbryd alt og glem master-adgangskoden\tCtrl+Shift+L", IDM_LOCK
         MENUITEM SEPARATOR
         MENUITEM "&Importér forbindelser fra andre programmer...", IDM_IMPORTAPP
@@ -32,6 +34,9 @@ BEGIN
     POPUP "&Filer"
     BEGIN
         MENUITEM "&Åbn\tEnter", IDM_OPEN
+        MENUITEM "Åbn som &arkiv\tCtrl+PgDn", IDM_ARCOPEN
+        MENUITEM "&Luk arkiv", IDM_ARCCLOSE
+        MENUITEM "&Pak i nyt arkiv...\tAlt+F5", IDM_ARCNEW
         MENUITEM "&Vis\tF3", IDM_VIEW
         MENUITEM "&Rediger\tF4", IDM_EDIT
         MENUITEM "Ny f&il...\tShift+F4", IDM_NEWFILE
@@ -97,6 +102,11 @@ BEGIN
             MENUITEM SEPARATOR
             MENUITEM "&Tilpas egne farver...", IDM_THEME_EDIT
         END
+        POPUP "&Farvede knapper"
+        BEGIN
+            MENUITEM "&Grøn Forbind", IDM_GREENCONN
+            MENUITEM "&Rød Afbryd forbindelse", IDM_REDDISC
+        END
         MENUITEM SEPARATOR
         MENUITEM "&Log\tCtrl+L", IDM_LOG
         MENUITEM "&Overførselslog (hvad er uploadet/slettet hvornår)", IDM_XLOG
@@ -122,6 +132,7 @@ BEGIN
     BEGIN
         MENUITEM "&Tastatur og hjælp\tF1", IDM_HELP
         MENUITEM "Te&knik og sikkerhed", IDM_TECH
+        MENUITEM "&Licenser for indbyggede biblioteker", IDM_LICENSES
         MENUITEM "&Søg efter opdateringer", IDM_UPDATE
         MENUITEM SEPARATOR
         MENUITEM "&Om OneSFTP", IDM_ABOUT
@@ -175,6 +186,7 @@ BEGIN
     LTEXT           "Noter:", -1, 154, 204, 69, 9
     EDITTEXT        IDC_NOTES, 225, 202, 298, 40, ES_MULTILINE | ES_AUTOVSCROLL | ES_WANTRETURN | WS_VSCROLL
 
+    PUSHBUTTON      "Afbr&yd forbindelse", IDC_SITEDISC, 262, 250, 90, 16
     PUSHBUTTON      "&Gem", IDC_SAVE, 356, 250, 52, 16
     DEFPUSHBUTTON   "&Forbind", IDOK, 412, 250, 56, 16
     PUSHBUTTON      "Luk", IDCANCEL, 472, 250, 51, 16
@@ -292,12 +304,19 @@ BEGIN
     PUSHBUTTON      "Skift kode...", IDC_S_MASTERSET, 254, 75, 72, 15
     LTEXT           "", IDC_S_MASTERST, 26, 94, 300, 28
     AUTOCHECKBOX    "Gem aldrig adgangskoder (spørg ved hver forbindelse)", IDC_S_NOSAVE, 26, 128, 300, 10
-    AUTOCHECKBOX    "Lås OneSFTP, når Windows låses eller går i dvale", IDC_S_LOCKWIN, 26, 141, 300, 10
-    LTEXT           "Afbryd/lås efter", IDC_S_SL1, 26, 159, 70, 9
-    EDITTEXT        IDC_S_IDLE, 102, 157, 28, 13, ES_NUMBER
-    LTEXT           "min. uden aktivitet (0 = aldrig)", IDC_S_SL2, 134, 159, 190, 9
-    AUTOCHECKBOX    "Ryd udklipsholderen 30 sek. efter ""Kopiér sti""", IDC_S_CLIP, 26, 177, 300, 10
-    AUTOCHECKBOX    "Beskyt kodevinduer mod skærmoptagelse og fjernsupport", IDC_S_CAPTURE, 26, 190, 300, 10
+    LTEXT           "Skærmlås (Ctrl+Alt+L) – lås op med:", IDC_S_SL7, 26, 145, 130, 9
+    COMBOBOX        IDC_S_LOCKAUTH, 158, 143, 168, 60, CBS_DROPDOWNLIST | WS_TABSTOP
+    PUSHBUTTON      "Vælg låsekode...", IDC_S_LOCKCODE, 254, 160, 72, 15
+    LTEXT           "Lås skærmen efter", IDC_S_SL9, 26, 164, 70, 9
+    EDITTEXT        IDC_S_SCRLOCK, 102, 162, 28, 13, ES_NUMBER
+    LTEXT           "min. (0 = aldrig)", IDC_S_SL10, 134, 164, 110, 9
+    AUTOCHECKBOX    "Lås OneSFTP, når Windows låses eller går i dvale:", IDC_S_LOCKWIN, 26, 182, 300, 10
+    COMBOBOX        IDC_S_LOCKWINMODE, 38, 195, 288, 60, CBS_DROPDOWNLIST | WS_TABSTOP
+    LTEXT           "Afbryd forbindelser efter", IDC_S_SL1, 26, 216, 88, 9
+    EDITTEXT        IDC_S_IDLE, 116, 214, 28, 13, ES_NUMBER
+    LTEXT           "min. uden aktivitet (0 = aldrig)", IDC_S_SL2, 148, 216, 178, 9
+    AUTOCHECKBOX    "Ryd udklipsholderen 30 sek. efter ""Kopiér sti""", IDC_S_CLIP, 26, 234, 300, 10
+    AUTOCHECKBOX    "Beskyt kodevinduer mod skærmoptagelse og fjernsupport", IDC_S_CAPTURE, 26, 247, 300, 10
 
     /* Sikkerhed → Beskyttelse */
     AUTOCHECKBOX    "Marker downloadede filer som ""hentet fra internettet"" (SmartScreen)", IDC_S_MOTW, 26, 76, 300, 10
@@ -440,8 +459,8 @@ BEGIN
 END
 
 VS_VERSION_INFO VERSIONINFO
-FILEVERSION 1,7,4,0
-PRODUCTVERSION 1,7,4,0
+FILEVERSION 1,8,0,0
+PRODUCTVERSION 1,8,0,0
 FILEOS 0x40004
 FILETYPE 0x1
 BEGIN
@@ -451,12 +470,12 @@ BEGIN
         BEGIN
             VALUE "CompanyName", "Knud Kjølhede Petersen"
             VALUE "FileDescription", "OneSFTP – filoverførselsklient (SFTP, FTP(S), WebDAV, S3, Azure, SMB m.fl.)"
-            VALUE "FileVersion", "1.7.4"
+            VALUE "FileVersion", "1.8.0"
             VALUE "InternalName", "OneSFTP"
             VALUE "LegalCopyright", "© 2026 Knud Kjølhede Petersen"
             VALUE "OriginalFilename", "OneSFTP.exe"
             VALUE "ProductName", "OneSFTP"
-            VALUE "ProductVersion", "1.7.4"
+            VALUE "ProductVersion", "1.8.0"
         END
     END
     BLOCK "VarFileInfo"

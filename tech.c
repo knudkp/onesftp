@@ -17,3 +17,14 @@ void tech_show(HWND owner)
     free(w);
     free(t);
 }
+
+/* licenserne for de indbyggede biblioteker (libssh2, OpenSSL, libarchive, zlib, bzip2, xz, zstd) */
+void licenses_show(HWND owner)
+{
+    char *t = lang_resource(IDR_LICENSES, IDR_LICENSES, IDR_LICENSES, NULL);
+    if (!t) { msg_info(owner, L"Licenser", L"Teksten mangler i programfilen."); return; }
+    wchar_t *w = u2w(t);
+    dlg_text(owner, L"OneSFTP – licenser for indbyggede biblioteker", w, 0);
+    free(w);
+    free(t);
+}

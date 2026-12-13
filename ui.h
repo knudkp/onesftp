@@ -34,6 +34,7 @@ void dlg_about(HWND owner);
 HWND about_hwnd(void);
 void about_update_text(const wchar_t *t);
 void tech_show(HWND owner);
+void licenses_show(HWND owner);
 /* logwin.c: logvinduet */
 void log_window(HWND owner);
 HWND log_window_hwnd(void);
@@ -77,6 +78,29 @@ void theme_control(HWND c, int kind);
 #define TC_EDIT   2
 #define TC_BUTTON 3
 #define TC_STATUS 4
+
+/* grøn Forbind (theme.c) */
+void green_button(HWND b);
+void color_button(HWND b, int red);
+void color_menu(HMENU m, UINT id, int on, int red);
+int  ui_remote_count(void);
+void ui_disconnect_all(void);
+void green_menu(HMENU m, UINT id, int on);
+int  green_menu_measure(MEASUREITEMSTRUCT *mi);
+int  green_menu_draw(DRAWITEMSTRUCT *di);
+int  green_menu_char(HMENU popup, wchar_t ch, LRESULT *res);
+
+/* skærmlås (lockscr.c) */
+typedef struct ScrLockHooks {
+    void (*after_unlock)(int mainWasEnabled);              /* ui.c ordner fremskridtsvindue, titel og fokus */
+    void (*progress)(int *pct, wchar_t *txt, int cap);     /* fremskridt uden filnavne (-1 = intet i gang) */
+} ScrLockHooks;
+void scrlock_init(const ScrLockHooks *h);
+int  scrlock_engage(const wchar_t *why, int interactive);  /* 0 = låst, -1 = ingen måde at låse op på */
+int  scrlock_active(void);
+int  scrlock_msg(MSG *m);
+void scrlock_resize(void);
+int  scrlock_choose_code(HWND owner);
 
 #include "lang.h"
 

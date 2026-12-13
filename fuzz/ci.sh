@@ -8,7 +8,7 @@
 #  input gemmes i fuzz/ud/ (crash-*, leak-*, timeout-*).
 #
 #  Kræver Linux med clang, python3 og libssl-dev.
-#     ./ci.sh            60 sekunder pr. mål (15 mål ≈ 15 minutter)
+#     ./ci.sh            60 sekunder pr. mål (16 mål ≈ 16 minutter)
 #     ./ci.sh 600        10 minutter pr. mål
 # ============================================================
 set -euo pipefail
@@ -22,6 +22,7 @@ python3 gen.py
 python3 gen13.py
 python3 gen14.py
 python3 gen15.py
+python3 gen17.py
 
 echo "== Bygger fuzz-målene =="
 mkdir -p ud
@@ -32,6 +33,7 @@ $CC $F fz13.c -o ud/fz13
 $CC $F fz14.c -o ud/fz14
 $CC $F fz15.c -o ud/fz15
 $CC $F fz16.c ../ppk.c -lcrypto -o ud/fz16
+$CC $F fz17.c -o ud/fz17
 
 dict() {      # ordbog til mål, hvor den hjælper
     case $1 in
@@ -43,7 +45,7 @@ dict() {      # ordbog til mål, hvor den hjælper
 }
 
 FEJL=0
-for t in 1 2 3 4 5 6 7 8 9 10 12 13 14 15 16; do
+for t in 1 2 3 4 5 6 7 8 9 10 12 13 14 15 16 17; do
     echo "== Mål $t ($T sekunder) =="
     mkdir -p "ud/korpus$t"
     START=""

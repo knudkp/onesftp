@@ -40,8 +40,8 @@
 #include "resource.h"
 
 #define APP_NAME   L"OneSFTP"
-#define APP_VER    L"1.7.4"
-#define APP_VER_A  "1.7.4"
+#define APP_VER    L"1.8.0"
+#define APP_VER_A  "1.8.0"
 #define SSH2_COMMIT "5a3462b"            /* libssh2-commit (master 2026-12-03) – skal passe med byg.sh */
 
 typedef unsigned long long u64;
@@ -118,6 +118,8 @@ struct Conn {
     const FsOps *ops;
     void *priv;
     int connected, lost, islocal;
+    int isarchive;        /* panel inde i et arkiv (zip, 7z, rar, tar …) – se arkiv.c */
+    int arcnet;           /* arkivet kommer fra nettet/en server (MOTW og programfil-regler gælder) */
     int tprec;            /* tidspræcision i listningen (sek.), fx 60 for FTP LIST */
     char err[1024];
     char info[256];
@@ -142,6 +144,8 @@ typedef struct Settings {
     wchar_t lastLocal[2][MAX_PATH];
     int winX, winY, winW, winH, maximized;
     int splitPm;                   /* skillelinjen: venstre panels andel i promille (500 = lige store) */
+    int greenConnect;              /* Forbind-menupunkt og -knap i grønt */
+    int redDisconnect;             /* Afbryd forbindelse-menupunkt og -knap i rødt */
     int colw[2][8];
     int colmask[2];                         /* synlige kolonner (bit pr. kolonne) */
     int colorder[2][8];                     /* kolonnernes rækkefølge (logiske id'er), -1 = slut */
@@ -151,6 +155,9 @@ typedef struct Settings {
     int captureProtect, clipClear;
     int updateCheck;                  /* søg efter opdateringer automatisk (én gang i døgnet) */
     int lockOnWinLock;                /* lås/afbryd når Windows låses eller går i dvale */
+    int winLockMode;                  /* 0 = skærmlås (overførsler fortsætter), 1 = afbryd alt */
+    int screenLockMin;                /* skærmlås efter så mange min. uden aktivitet (0 = aldrig) */
+    int lockAuth;                     /* skærmlås: 0 Windows Hello, 1 master-adgangskode, 2 låsekode */
     int neverSavePass;                /* gem aldrig adgangskoder */
     int connPanel;                    /* nye forbindelser: 0 = højre, 1 = venstre, 2 = aktivt panel */
     int connTimeout;                  /* sek. før et forbindelsesforsøg opgives (5-120) */
@@ -417,6 +424,10 @@ int  dpapi_crypt(const BYTE *in, DWORD n, BYTE **out, DWORD *on, int protect);
 int  vault_enabled(void);
 int  vault_unlocked(void);
 int  vault_unlock(const wchar_t *pw);
+int  lockcode_present(void);                     /* skærmlåsens låsekode (Argon2id) */
+int  lockcode_set(const wchar_t *code);
+int  lockcode_check(const wchar_t *code);
+void lockcode_clear(void);
 void vault_lock(void);
 int  vault_set(const wchar_t *newpw);      /* kræver oplåst boks hvis aktiv */
 int  vault_remove(void);
@@ -458,7 +469,7 @@ void xlog_path(wchar_t *out, int cap);
 
 /* ---------- jobs.c ---------- */
 enum { J_CONNECT = 1, J_LIST, J_COPY, J_DELETE, J_MKDIR, J_RENAME, J_CHMOD, J_EDITGET, J_EDITPUT,
-       J_EXEC, J_SYNCSCAN, J_SYNCRUN, J_NEWFILE, J_KEEPALIVE };
+       J_EXEC, J_SYNCSCAN, J_SYNCRUN, J_NEWFILE, J_KEEPALIVE, J_ARCOPEN, J_ARCNEW };
 
 typedef struct SyncItem {
     char *src, *dst;
@@ -500,5 +511,23 @@ void job_free(Job *j);
 void job_start(Job *j);
 void job_run(Job *j);
 extern Conn g_localConn;
+int job_copy_file(Job *j, Conn *sc, const char *sp, Conn *dc, const char *dp, const RFile *f);
+
+/* ---------- arkiv.c: arkiver som mapper (læses/skrives i en isoleret hjælpeproces) ---------- */
+int  arc_worker_main(void);                       /* OneSFTP.exe /arkiv-arbejder */
+int  arc_is_archive_name(const char *name);        /* kendt arkiv-endelse (Enter går ind i det) */
+void arc_open_job(Job *j);                         /* J_ARCOPEN: j->src/arg = beholder + sti */
+int  arc_dirty(Conn *c);
+int  arc_flush(Conn *c, Job *j);                   /* gem ændringer tilbage i arkivet */
+void arc_discard(Conn *c);                         /* glem ikke-gemte ændringer */
+const char *arc_motw(Conn *c);                     /* Zone.Identifier-indhold til udpakkede filer */
+void arc_title(Conn *c, wchar_t *out, int cap);    /* "C:\mappe\fil.zip" eller "sftp://…/fil.zip" */
+Conn *arc_container(Conn *c);
+Conn *arc_new_conn(Conn *box, const char *path, char *err, int errcap);   /* tomt, nyt arkiv (gemmes ved arc_flush) */
+int  arc_new_format_ok(const char *name);           /* kan endelsen skrives (.zip .7z .tar.gz …)? */
+u64  arc_bigwarn(Conn *c, int *secs);              /* > 500 MB og endnu ikke godkendt: størrelsen */
+void arc_bigwarn_ok(Conn *c);
+int  run_archivetest(const wchar_t *logfile);
+int  arc_remote_selftest(Conn *c, const char *rdir);
 
 #endif

@@ -5,6 +5,8 @@ CONNECTIONS
   Ctrl+N / Ctrl+F      Site Manager – connect, create and save connections
   Ctrl+Shift+F         Disconnect
   Ctrl+Shift+L         Lock: close all connections and forget the master password
+  Ctrl+Alt+L           Screen lock: hide everything – transfers continue (unlock with Windows
+                       Hello, the master password or a lock code)
   Alt+F1 / Alt+F2      Choose drive, shortcut, network path or connection (left/right)
                        – the drive button left of the path does the same
   Session → Import     Fetch connections from Total Commander, WinSCP, FileZilla, PuTTY,
@@ -39,6 +41,20 @@ FILES
   F8 / Del             Delete (Shift+Del too)
   F9 / Alt+Enter       Properties and permissions (chmod)
   Ctrl+Shift+C         Copy the full path/URL to the clipboard
+
+ARCHIVES AS FOLDERS (zip, 7z, rar, tar.gz, tar.xz, tar.zst, iso, cab …)
+  Enter                Enter the archive like a folder – locally, on servers and in archives
+                       inside archives (at most 3 levels)
+  Shift+Enter          Open the file with Windows instead
+  Ctrl+PgDn            Enter a file as an archive, even with another extension (.docx, .jar, .apk)
+  Backspace at root    Leave the archive again (or Files → Close archive)
+  F5 F6 F7 F8 F2 F4    Extract, pack in, new folder, delete, rename and edit – as in a folder
+  Alt+F5               Pack the marked files into a new archive in the other panel; the
+                       extension selects the format: .zip .7z .tar .tar.gz .tar.xz .tar.zst .tar.bz2
+  Read-only: rar, iso, cab, cpio and encrypted archives (you are asked for a zip password).
+  Changes are written to a new file that is checked before it replaces the original; on a
+  server it is uploaded under a temporary name and swapped at the end. If the archive is
+  over 500 MB you are warned first, because the whole archive is written again on each change.
 
 DRAG AND DROP
   Drag files from one panel to the other = copy (hold Shift = move).
@@ -170,6 +186,8 @@ SECURITY (Settings → Security)
   - Dangerous file names from the server (e.g. ..\..\) are rejected; F3 never runs
     programs.
   - Downloaded files are marked as downloaded from the internet (SmartScreen).
+  - Archives are read and written ONLY in an isolated helper process (a Windows sandbox with
+    no network and no access to your files). Dangerous names (..\, C:\) are hidden, ZIP bombs stopped.
   - The program refuses to load DLL files from the folder it is started from (DLL
     hijacking), and by default only loads DLLs signed by Microsoft (can be turned off
     under Security, e.g. if a screen reader does not work).

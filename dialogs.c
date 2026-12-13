@@ -401,7 +401,13 @@ static void browse_folder(HWND h, int id)
 static INT_PTR CALLBACK sites_proc(HWND h, UINT m, WPARAM w, LPARAM l)
 {
     switch (m) {
+    case WM_APP + 77:                       /* efter temaet er lagt på: gør Forbind grøn */
+        if (g_set.greenConnect) green_button(GetDlgItem(h, IDOK));
+        if (g_set.redDisconnect) color_button(GetDlgItem(h, IDC_SITEDISC), 1);
+        EnableWindow(GetDlgItem(h, IDC_SITEDISC), ui_remote_count() > 0);
+        return TRUE;
     case WM_INITDIALOG: {
+        PostMessageW(h, WM_APP + 77, 0, 0);
         set_icon(h);
         protect_window(h);
         vault_ask_unlock(GetParent(h));
@@ -563,6 +569,11 @@ static INT_PTR CALLBACK sites_proc(HWND h, UINT m, WPARAM w, LPARAM l)
             SendMessageW(h, WM_COMMAND, IDC_NEW, 0);
             break;
         }
+        case IDC_SITEDISC:                  /* afbryd alle åbne forbindelser – dialogen bliver stående */
+            ui_disconnect_all();
+            EnableWindow(GetDlgItem(h, IDC_SITEDISC), ui_remote_count() > 0);
+            if (!ui_remote_count()) SetFocus(GetDlgItem(h, IDOK));
+            return TRUE;
         case IDC_SITEEXP:
             if (!g_siteCur[0]) { msg_info(h, L"Eksportér", L"Vælg (eller gem) den forbindelse, der skal eksporteres."); break; }
             site_export(h, g_siteCur);
@@ -829,7 +840,8 @@ static const int C_VIEW[] = {IDC_S_VL1, IDC_S_THEME, IDC_S_HIDDEN, IDC_S_VL2, 0}
 static const int C_LANG[] = {IDC_S_LL1, IDC_S_LANG, IDC_S_LL2, IDC_S_DATEFMT, IDC_S_LL3, 0};
 static const int C_SEC[] = {IDC_S_SECSCORE, IDC_S_SECLIST, IDC_S_SECREC, 0};
 static const int C_CRYPT[] = {IDC_S_STRONG, IDC_S_TLSL, IDC_S_TLSVER, IDC_S_REVOKE, IDC_S_STRICT, IDC_S_WARNPLAIN, IDC_S_BLOCKPLAIN, IDC_S_PASV, 0};
-static const int C_PASS[] = {IDC_S_SL6, IDC_S_VLEVEL, IDC_S_MASTERSET, IDC_S_MASTERST, IDC_S_NOSAVE, IDC_S_LOCKWIN, IDC_S_SL1,
+static const int C_PASS[] = {IDC_S_SL6, IDC_S_VLEVEL, IDC_S_MASTERSET, IDC_S_MASTERST, IDC_S_NOSAVE, IDC_S_SL7, IDC_S_LOCKAUTH,
+                             IDC_S_LOCKCODE, IDC_S_SL9, IDC_S_SCRLOCK, IDC_S_SL10, IDC_S_LOCKWIN, IDC_S_LOCKWINMODE, IDC_S_SL1,
                              IDC_S_IDLE, IDC_S_SL2, IDC_S_CLIP, IDC_S_CAPTURE, 0};
 static const int C_PROT[] = {IDC_S_MOTW, IDC_S_EXEL, IDC_S_EXEDL, IDC_S_CLEARHIST, IDC_S_MSDLL, IDC_S_EXTRAHARD, 0};
 static const int C_PERM[] = {IDC_S_SL3, IDC_S_PERMMODE, IDC_S_SL4, IDC_S_FPERM, IDC_S_SL5, IDC_S_DPERM, 0};
@@ -939,8 +951,16 @@ static const SetHelp HELP[] = {
                     L"så den ikke ligger og flyder."},
     {IDC_S_UPDATE, 1, L"Spørger knuds.net højst én gang i døgnet, om der er en ny version (fx med sikkerhedsrettelser). "
                       L"Der sendes kun versionsnummeret – intet hentes eller køres automatisk."},
-    {IDC_S_LOCKWIN, 1, L"Når du låser Windows (Win+L), eller pc'en går i dvale, afbryder OneSFTP forbindelserne "
-                       L"og låser master-adgangskoden. Kører der en overførsel, låses der, når den er færdig."},
+    {IDC_S_LOCKWIN, 1, L"Hvad OneSFTP gør, når du låser Windows (Win+L), eller pc'en går i dvale. \"Skærmlås\" skjuler alt "
+                       L"og lader overførsler køre videre. \"Afbryd alt\" lukker forbindelserne og glemmer master-adgangskoden "
+                       L"(kører der en overførsel, sker det, når den er færdig)."},
+    {IDC_S_LOCKWINMODE, 1, L"\"Skærmlås\" skjuler alt og lader overførsler køre videre. \"Afbryd alt\" lukker forbindelserne og "
+                           L"glemmer master-adgangskoden (kører der en overførsel, sker det, når den er færdig)."},
+    {IDC_S_LOCKAUTH, 1, L"Skærmlåsen (Ctrl+Alt+L) skjuler alt i OneSFTP, mens overførsler kører videre. Du låser op med "
+                        L"Windows Hello (fingeraftryk, ansigt eller pinkode – det sikreste, intet gemmes i OneSFTP), "
+                        L"master-adgangskoden eller en låsekode. Findes den valgte måde ikke, bruges den næste, der findes."},
+    {IDC_S_LOCKCODE, 1, L"Vælg eller skift låsekoden (mindst 6 tegn). Den gemmes kun som en Argon2id-hash – aldrig som tekst."},
+    {IDC_S_SCRLOCK, 1, L"Låser skærmen, når du ikke har rørt OneSFTP i så mange minutter. Overførsler kører videre. 0 = aldrig."},
     {IDC_S_NOSAVE, 1, L"Adgangskoder gemmes aldrig – du skriver koden, hver gang du forbinder. "
                       L"Det sikreste valg på en delt eller bærbar pc. Allerede gemte koder kan slettes, når du slår det til."},
     {IDC_S_XLOG, 1, L"Fører en liste over alt, der uploades, downloades, omdøbes og slettes – hvornår og hvor. "
@@ -957,7 +977,7 @@ static const SetHelp HELP[] = {
                          L"angreb, kun DLL'er med Control Flow Guard og ingen brugeroprettede genveje (junctions). "
                          L"Gælder fra næste start. Kan OneSFTP ikke starte, så start den med /uden-haerdning og slå dette fra."},
     {IDC_S_IDLE, 1, L"Afbryder forbindelserne og låser master-adgangskoden, når du ikke har rørt OneSFTP "
-                    L"i så mange minutter. 0 = aldrig."},
+                    L"i så mange minutter (kun når intet er i gang). 0 = aldrig."},
     {IDC_S_PERMMODE, 1, L"Hvilke rettigheder uploadede filer får på serveren: "
                         L"serverens standard, de faste rettigheder nedenfor, eller samme som originalen."},
     {IDC_S_FPERM, 1, L"Faste rettigheder som oktaltal. Typisk 644 for filer og 755 for mapper på et webhotel. "
@@ -1743,6 +1763,17 @@ static int settings_apply(HWND h)
     g_set.upDirPerm = d;
     g_set.connPanel = (int)SendDlgItemMessageW(s, IDC_S_CONNPANEL, CB_GETCURSEL, 0, 0);
     if (g_set.connPanel < 0 || g_set.connPanel > 2) g_set.connPanel = 0;
+    g_set.lockAuth = (int)SendDlgItemMessageW(s, IDC_S_LOCKAUTH, CB_GETCURSEL, 0, 0);
+    if (g_set.lockAuth < 0 || g_set.lockAuth > 2) g_set.lockAuth = 0;
+    if (g_set.lockAuth == 2 && !lockcode_present() && !policy_locked_ctl(IDC_S_LOCKAUTH))
+        scrlock_choose_code(h);                     /* "Egen låsekode" valgt, men ingen kode endnu */
+    g_set.winLockMode = (int)SendDlgItemMessageW(s, IDC_S_LOCKWINMODE, CB_GETCURSEL, 0, 0);
+    if (g_set.winLockMode < 0 || g_set.winLockMode > 1) g_set.winLockMode = 0;
+    {
+        BOOL okn;
+        int sl = (int)GetDlgItemInt(s, IDC_S_SCRLOCK, &okn, FALSE);
+        g_set.screenLockMin = okn && sl >= 0 && sl <= 1440 ? sl : 0;
+    }
     g_set.connTimeout = tmo;
     g_set.keepaliveSec = kal;
     g_set.limitUpKB = lup;
@@ -1809,6 +1840,10 @@ static void settings_fill(HWND h)
     SetDlgItemInt(s, IDC_S_KEEPALIVE, g_set.keepaliveSec, FALSE);
     SetDlgItemInt(s, IDC_S_LIMUP, g_set.limitUpKB, FALSE);
     SetDlgItemInt(s, IDC_S_LIMDN, g_set.limitDownKB, FALSE);
+    SendDlgItemMessageW(s, IDC_S_LOCKAUTH, CB_SETCURSEL, g_set.lockAuth, 0);
+    SendDlgItemMessageW(s, IDC_S_LOCKWINMODE, CB_SETCURSEL, g_set.winLockMode, 0);
+    SetDlgItemInt(s, IDC_S_SCRLOCK, g_set.screenLockMin, FALSE);
+    EnableWindow(GetDlgItem(s, IDC_S_LOCKWINMODE), g_set.lockOnWinLock && !policy_locked_ctl(IDC_S_LOCKWINMODE));
     master_label(h);
 }
 
@@ -1829,6 +1864,13 @@ static INT_PTR CALLBACK settings_proc(HWND h, UINT m, WPARAM w, LPARAM l)
         SendMessageW(cb, CB_ADDSTRING, 0, (LPARAM)TR(L"Serverens standard"));
         SendMessageW(cb, CB_ADDSTRING, 0, (LPARAM)TR(L"Faste rettigheder (nedenfor)"));
         SendMessageW(cb, CB_ADDSTRING, 0, (LPARAM)TR(L"Bevar fra kilden (ellers faste)"));
+        cb = GetDlgItem(s, IDC_S_LOCKAUTH);
+        SendMessageW(cb, CB_ADDSTRING, 0, (LPARAM)TR(L"Windows Hello (fingeraftryk, ansigt, pinkode)"));
+        SendMessageW(cb, CB_ADDSTRING, 0, (LPARAM)TR(L"Master-adgangskoden"));
+        SendMessageW(cb, CB_ADDSTRING, 0, (LPARAM)TR(L"Egen låsekode"));
+        cb = GetDlgItem(s, IDC_S_LOCKWINMODE);
+        SendMessageW(cb, CB_ADDSTRING, 0, (LPARAM)TR(L"Skærmlås – overførsler fortsætter (anbefalet)"));
+        SendMessageW(cb, CB_ADDSTRING, 0, (LPARAM)TR(L"Afbryd alt og glem master-adgangskoden"));
         cb = GetDlgItem(s, IDC_S_VLEVEL);
         SendMessageW(cb, CB_ADDSTRING, 0, (LPARAM)TR(L"Fra"));
         SendMessageW(cb, CB_ADDSTRING, 0, (LPARAM)TR(L"Kun gemte koder"));
@@ -2080,6 +2122,13 @@ static INT_PTR CALLBACK settings_proc(HWND h, UINT m, WPARAM w, LPARAM l)
         case IDC_S_LBROWSE: browse_folder(h, IDC_S_LDIR); break;
         case IDC_S_RBROWSE: browse_folder(h, IDC_S_RDIR); break;
         case IDC_S_VLEVEL: if (HIWORD(w) == CBN_SELCHANGE) master_level_changed(h); break;
+        case IDC_S_LOCKCODE:
+            if (scrlock_choose_code(h)) msg_info(h, L"Låsekode", L"Låsekoden er gemt.");
+            break;
+        case IDC_S_LOCKWIN:
+            EnableWindow(GetDlgItem(SP(h), IDC_S_LOCKWINMODE),
+                         IsDlgButtonChecked(SP(h), IDC_S_LOCKWIN) == BST_CHECKED && !policy_locked_ctl(IDC_S_LOCKWINMODE));
+            break;
         case IDC_S_MASTERSET: if (HIWORD(w) == BN_CLICKED) master_change(h); break;
         case IDC_S_BROWSE: {
             if (HIWORD(w) != BN_CLICKED) break;

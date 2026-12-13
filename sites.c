@@ -639,6 +639,8 @@ void settings_load(void)
     g_set.confirmDelete = gpi(S, L"ConfirmDelete", 1, ini);
     g_set.confirmOverwrite = gpi(S, L"ConfirmOverwrite", 1, ini);
     g_set.showHidden = gpi(S, L"ShowHidden", 1, ini);
+    g_set.greenConnect = gpi(S, L"GreenConnect", 1, ini) != 0;
+    g_set.redDisconnect = gpi(S, L"RedDisconnect", 1, ini) != 0;
     g_set.keepTime = gpi(S, L"KeepTime", 1, ini);
     g_set.recycle = gpi(S, L"Recycle", 1, ini);
     g_set.sortCol[0] = gpi(S, L"SortL", 0, ini);
@@ -723,6 +725,9 @@ void settings_load(void)
     g_set.clipClear = gpi(Z, L"ClipboardClear", 1, ini);
     g_set.updateCheck = gpi(Z, L"UpdateCheck", 1, ini);
     g_set.lockOnWinLock = gpi(Z, L"LockOnWinLock", 1, ini);
+    g_set.winLockMode = gpi(Z, L"WinLockMode", 0, ini);
+    g_set.screenLockMin = gpi(Z, L"ScreenLockMinutes", 0, ini);
+    g_set.lockAuth = gpi(Z, L"ScreenLockAuth", 0, ini);
     g_set.neverSavePass = gpi(Z, L"NeverSavePass", 0, ini);
     g_set.connPanel = gpi(Z, L"ConnPanel", 0, ini);
     if (g_set.connPanel < 0 || g_set.connPanel > 2) g_set.connPanel = 0;
@@ -764,6 +769,9 @@ void settings_load(void)
     CLAMP(g_set.theme, 0, 3, 0);
     CLAMP(g_set.upPermMode, 0, 2, 0);
     CLAMP(g_set.idleMin, 0, 1440, 60);
+    CLAMP(g_set.winLockMode, 0, 1, 0);
+    CLAMP(g_set.screenLockMin, 0, 1440, 0);
+    CLAMP(g_set.lockAuth, 0, 2, 0);
     for (int i = 0; i < 2; i++) {
         CLAMP(g_set.startMode[i], 0, 1, 0);
         CLAMP(g_set.sortCol[i], 0, 7, 0);
@@ -800,6 +808,8 @@ void settings_write(const wchar_t *ini, int portable)
     wint(L"ConfirmDelete", g_set.confirmDelete, ini);
     wint(L"ConfirmOverwrite", g_set.confirmOverwrite, ini);
     wint(L"ShowHidden", g_set.showHidden, ini);
+    wint(L"GreenConnect", g_set.greenConnect, ini);
+    wint(L"RedDisconnect", g_set.redDisconnect, ini);
     wint(L"KeepTime", g_set.keepTime, ini);
     wint(L"Recycle", g_set.recycle, ini);
     wint(L"SortL", g_set.sortCol[0], ini);
@@ -865,6 +875,9 @@ void settings_write(const wchar_t *ini, int portable)
     WZ(L"ClipboardClear", g_set.clipClear);
     WZ(L"UpdateCheck", g_set.updateCheck);
     WZ(L"LockOnWinLock", g_set.lockOnWinLock);
+    WZ(L"WinLockMode", g_set.winLockMode);
+    WZ(L"ScreenLockMinutes", g_set.screenLockMin);
+    WZ(L"ScreenLockAuth", g_set.lockAuth);
     WZ(L"NeverSavePass", g_set.neverSavePass);
     WZ(L"ConnPanel", g_set.connPanel);
     WZ(L"ConnTimeout", g_set.connTimeout);

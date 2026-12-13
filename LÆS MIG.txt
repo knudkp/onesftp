@@ -1,4 +1,4 @@
-OneSFTP 1.7.4 – filoverførselsklient til Windows 11
+OneSFTP 1.8.0 – filoverførselsklient til Windows 11
 ====================================================
 SFTP · SCP · FTP · FTPES · FTPS · WebDAV · Amazon S3 (+ R2, B2, Wasabi,
 DigitalOcean Spaces, MinIO) · Azure Blob · Windows-deling (SMB) ·
@@ -10,6 +10,26 @@ Total Commander – samme tastatur, samme arbejdsgang. Skrevet i ren C
 (Win32) og leveret som én selvstændig OneSFTP.exe uden installation og
 uden DLL'er.
 
+
+NYT I 1.8.0
+-----------
+- Arkiver som mapper (som i Total Commander): tryk Enter på en zip, 7z,
+  rar, tar.gz, tar.xz, tar.zst, iso, cab … og du er inde i den. Kopiér ud
+  (udpak), kopiér ind (pak), slet, omdøb, ny mappe og F4-rediger – lokalt,
+  på alle slags servere og i arkiver inde i arkiver. Shift+Enter åbner
+  filen med Windows i stedet, Ctrl+PgDn går ind i fx .docx og .jar.
+  zip, 7z og tar kan ændres; rar, iso og cab kan kun læses.
+- Alt+F5: pak de markerede filer i et nyt arkiv (endelsen vælger formatet).
+- Sikkerhed: arkiver læses og skrives kun i en isoleret hjælpeproces i en
+  Windows-sandkasse (intet netværk, ingen adgang til dine filer). Farlige
+  navne (..\, C:\) vises ikke, ZIP-bomber stoppes, og ændringer skrives
+  til en ny fil, som kontrolleres, før den erstatter originalen.
+- Skærmlås: Ctrl+Alt+L skjuler alt, mens overførsler kører videre. Lås op
+  med Windows Hello, master-adgangskoden eller en låsekode. Kan også slås
+  til efter inaktivitet og når Windows låses (Indstillinger → Sikkerhed →
+  Adgangskoder og låsning).
+- Vis → Farvede knapper: grøn "Forbind" og rød "Afbryd forbindelse" i
+  menuen og i Site Manager, som nu også har en "Afbryd forbindelse"-knap.
 
 NYT I 1.7.4
 -----------
@@ -506,7 +526,10 @@ TASTATUR (udvalg – F1 viser alle)
 ---------------------------------
 - Ctrl+N / Ctrl+F   Forbind (Site Manager)     Ctrl+Shift+F  Afbryd
 - Ctrl+Shift+L      Lås alt                    Tab           Skift panel
-- Enter             Åbn                        Backspace     Op i mappetræet
+- Ctrl+Alt+L        Skærmlås (overførsler kører videre)
+- Enter             Åbn / ind i arkiv          Backspace     Op i mappetræet
+- Shift+Enter       Åbn med Windows            Ctrl+PgDn     Åbn som arkiv
+- Alt+F5            Pak i nyt arkiv
 - F3 Vis   F4 Rediger   F5 Kopiér   F6 Flyt   F7 Ny mappe   F8 Slet
 - F2 / Shift+F6     Omdøb                      F9            Rettigheder
 - Insert / Mellemrum Marker                    Num + / -     Marker mønster

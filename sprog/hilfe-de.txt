@@ -5,6 +5,8 @@ VERBINDUNGEN
   Ctrl+N / Ctrl+F      Site Manager – verbinden, Verbindungen anlegen und speichern
   Ctrl+Shift+F         Verbindung trennen
   Ctrl+Shift+L         Sperren: alle Verbindungen trennen und Master-Passwort vergessen
+  Ctrl+Alt+L           Bildschirmsperre: alles ausblenden – Übertragungen laufen weiter (entsperren
+                       mit Windows Hello, dem Master-Passwort oder einem Sperrcode)
   Alt+F1 / Alt+F2      Laufwerk, Verknüpfung, Netzwerkpfad oder Verbindung wählen (links/rechts)
                        – ebenso die Laufwerksschaltfläche links neben dem Pfad
   Sitzung → Importieren  Verbindungen aus Total Commander, WinSCP, FileZilla, PuTTY,
@@ -40,6 +42,21 @@ DATEIEN
   F8 / Entf            Löschen (auch Shift+Entf)
   F9 / Alt+Enter       Eigenschaften und Rechte (chmod)
   Ctrl+Shift+C         Vollständigen Pfad/URL in die Zwischenablage kopieren
+
+ARCHIVE ALS ORDNER (zip, 7z, rar, tar.gz, tar.xz, tar.zst, iso, cab …)
+  Enter                Archiv wie einen Ordner öffnen – lokal, auf Servern und in Archiven in
+                       Archiven (höchstens 3 Ebenen)
+  Shift+Enter          Datei stattdessen mit Windows öffnen
+  Ctrl+PgDn            Datei als Archiv öffnen, auch mit anderer Endung (.docx, .jar, .apk)
+  Rücktaste im Stamm   Archiv wieder verlassen (oder Datei → Archiv schließen)
+  F5 F6 F7 F8 F2 F4    Entpacken, einpacken, neuer Ordner, löschen, umbenennen und bearbeiten
+  Alt+F5               Markierte Dateien in ein neues Archiv im anderen Fenster packen; die
+                       Endung wählt das Format: .zip .7z .tar .tar.gz .tar.xz .tar.zst .tar.bz2
+  Nur lesbar: rar, iso, cab, cpio und verschlüsselte Archive (zip-Passwort wird abgefragt).
+  Änderungen werden in eine neue Datei geschrieben, die vor dem Ersetzen des Originals geprüft
+  wird; auf einem Server wird sie unter einem temporären Namen hochgeladen und zum Schluss
+  getauscht. Bei Archiven über 500 MB werden Sie vorher gewarnt, weil das ganze Archiv bei
+  jeder Änderung neu geschrieben wird.
 
 ZIEHEN UND ABLEGEN
   Dateien von einem Panel ins andere ziehen = kopieren (Shift halten = verschieben).
@@ -183,6 +200,9 @@ SICHERHEIT (Einstellungen → Sicherheit)
     Programme aus.
   - Heruntergeladene Dateien werden als aus dem Internet stammend gekennzeichnet
     (SmartScreen).
+  - Archive werden NUR in einem isolierten Hilfsprozess gelesen und geschrieben (Windows-Sandbox
+    ohne Netzwerk und ohne Zugriff auf Ihre Dateien). Gefährliche Namen (..\, C:\) werden
+    ausgeblendet, ZIP-Bomben gestoppt.
   - Das Programm weigert sich, DLL-Dateien aus dem Ordner zu laden, aus dem es
     gestartet wird (DLL-Hijacking), und lädt standardmäßig nur von Microsoft
     signierte DLLs (unter Sicherheit abschaltbar, z. B. wenn ein Bildschirmleser

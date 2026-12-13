@@ -28,6 +28,11 @@ UndefinedBehaviorSanitizer. Kræver Linux eller WSL med clang.
     clang $F fz16.c ../ppk.c -lcrypto -o fz16
                                       (PuTTY-nøglefiler .ppk v2/v3; startinput/16.
                                        1.7.2: 17,6 mio. kørsler uden fund)
+    python3 gen17.py && clang $F fz17.c -o fz17
+                                      (1.8.0, arkiver: navne og poster fra arkiv-
+                                       hjælpeprocessen – stirensning (..), træet og
+                                       hashtabellen, omdøb og slet; startinput/17.
+                                       1,26 mio. kørsler uden fund)
 - Mål 1-9: 1 FTP LIST, 2 MLSD, 3 PASV/EPSV/FEAT, 4 WebDAV, 5 HTTP-
   oversigt, 6 S3, 7 Azure, 8 TFTP, 9 base64/URL/XML/datoer
 - Kør fx:  mkdir k1 && ./fz1 k1 startinput/1 -max_total_time=600

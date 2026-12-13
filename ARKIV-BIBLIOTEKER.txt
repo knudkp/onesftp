@@ -1,0 +1,72 @@
+Arkiv-bibliotekerne i OneSFTP (fra 1.8.0)
+=========================================
+Til "arkiver som mapper" (zip, 7z, rar, tar …) bygges disse fem
+biblioteker ind i OneSFTP.exe. De bruges KUN af arkiv-hjælpeprocessen,
+der kører i en Windows-sandkasse (se arkiv.c og "TEKNIK OG
+SIKKERHED.txt", afsnit 16). Selve OneSFTP-programmet læser aldrig et
+arkivs indhold.
+
+  mappe        version  git-tag   commit (COMMIT-filen)   underskrevet af
+  -----------  -------  --------  ----------------------  -----------------------------------------
+  libarchive/  3.8.11   v3.8.11   03036ffa409a…           Martin Matuska
+                                                          659C84C0E23EA1FA97E0B58CC040B508D63D2B36
+  zlib/        1.4      v1.4      99623ef70973…           Mark Adler
+                                                          5ED46A6721D365587791E2AA783FCD8E58BCAFBA
+  xz/          5.8.5    v5.8.5    4ff438ec456a…           Lasse Collin
+                                                          3690C240CE51B4670D30AD1C38EE757D69184620
+  zstd/        1.6.0    v1.6.0    916e8e70b333…           Nick Terrell
+                                                          4EF4AC63455FC9F4545D9B7DEF8FE99528B52FFD
+  bzip2/       1.0.8    bzip2-1.0.8  6a8690fc8d26…        Mark Wielaard
+               (fra github.com/libarchive/bzip2 – spejl   12768A96795990107A0D2FDFFC57E3CCACD99A78
+                af sourceware.org's bzip2)
+
+Hvorfor git-tags og ikke udgivelsespakker?
+  Bagdøren i xz i 2024 lå i udgivelsespakkerne (de autogenererede
+  autotools-filer), ikke i git. Derfor bruges det underskrevne git-tag,
+  og der bygges med CMake (ingen configure-scripts fra en pakke).
+
+Kontrol
+  Hver mappe har en COMMIT-fil og en liste <mappe>.sha256 med SHA-256 af
+  alle filer (sorteret med LC_ALL=C, uden COMMIT). byg.sh kontrollerer
+  ALLE filer før hvert byg og bygger ikke, hvis én fil er ændret eller
+  mangler. libarchive skal desuden have fundet alle fire
+  komprimeringsbiblioteker, ellers stopper bygget.
+
+Fjernet fra kildekoden (bruges ikke til at bygge biblioteket):
+  - .git, .github, .gitignore, .gitattributes (git's egne filer kunne
+    ellers ændre linjeskift ved checkout på Windows)
+  - libarchive: contrib/, doc/ og testfilerne (kun CMakeLists.txt i
+    test-mapperne er tilbage – de er slået fra med ENABLE_TEST=OFF)
+  - zlib: test/, examples/, .github/
+  - xz: tests/, doc/, po/, po4a/, debug/
+  - zstd: tests/, contrib/, doc/, examples/, zlibWrapper/, programs/
+  - bzip2: testfiler (sample*), manualen
+  - symbolske links
+
+Sådan bygges de (byg.sh gør det første gang, med CFG):
+  - zlib, xz, zstd og libarchive med CMake + Ninja, kun statiske
+    biblioteker; bzip2 (der ikke har CMake i 1.0.8) som de 7 C-filer,
+    biblioteket består af.
+  - xz: uden programmer, NLS, lzip og MicroLZMA.
+  - zstd: uden programmer, tests, legacy-formater og flertrådet.
+  - libarchive: kun biblioteket (ingen bsdtar/bsdcpio), ingen OpenSSL,
+    mbedTLS, nettle, XML, LZ4, LZO, iconv, ACL eller xattr. Krypteret zip
+    (AES) bruger Windows' egen CNG.
+
+Ved opdatering af et af bibliotekerne:
+  - hent git-tagget (ikke main) og tjek signaturen:
+      git clone --branch v3.8.12 https://github.com/libarchive/libarchive
+      git -C libarchive tag -v v3.8.12
+  - kopiér uden de fjernede mapper (se ovenfor), skriv COMMIT-filen:
+      git -C <klon> rev-parse HEAD > libarchive/COMMIT
+  - lav <mappe>.sha256 forfra:
+      cd libarchive && find . -type f ! -path ./COMMIT -print0 |
+        LC_ALL=C sort -z | xargs -0 sha256sum > ../libarchive.sha256
+  - kør selvtesten: OneSFTP.exe /archivetest log.txt  (skal give OK)
+  - opdatér versionerne her, i TEKNIK OG SIKKERHED (afsnit 16) og i
+    TREDJEPARTSLICENSER.txt (licensteksterne bygges ind i exe-filen).
+
+Licenser: libarchive (BSD 2), zlib (zlib-licensen), bzip2 (BSD-lignende),
+xz/liblzma (0BSD), zstd (BSD; zstd er dobbeltlicenseret BSD/GPLv2 –
+OneSFTP bruger BSD). Teksterne ligger i TREDJEPARTSLICENSER.txt og vises
+i programmet under Hjælp → Licenser for indbyggede biblioteker.

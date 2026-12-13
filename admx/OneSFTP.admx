@@ -111,6 +111,34 @@
       <enabledValue><decimal value="1" /></enabledValue>
       <disabledValue><decimal value="0" /></disabledValue>
     </policy>
+    <policy name="WinLockMode" class="Both" displayName="$(string.WinLockMode)" explainText="$(string.WinLockMode_Help)" key="Software\Policies\OneSFTP" presentation="$(presentation.WinLockMode)">
+      <parentCategory ref="CatSec" />
+      <supportedOn ref="SUPPORTED_Win10" />
+      <elements>
+        <enum id="WinLockMode" valueName="WinLockMode" required="true">
+          <item displayName="$(string.WinLockMode_0)"><value><decimal value="0" /></value></item>
+          <item displayName="$(string.WinLockMode_1)"><value><decimal value="1" /></value></item>
+        </enum>
+      </elements>
+    </policy>
+    <policy name="ScreenLockMinutes" class="Both" displayName="$(string.ScreenLockMinutes)" explainText="$(string.ScreenLockMinutes_Help)" key="Software\Policies\OneSFTP" presentation="$(presentation.ScreenLockMinutes)">
+      <parentCategory ref="CatSec" />
+      <supportedOn ref="SUPPORTED_Win10" />
+      <elements>
+        <decimal id="ScreenLockMinutes" valueName="ScreenLockMinutes" minValue="0" maxValue="1440" required="true" />
+      </elements>
+    </policy>
+    <policy name="ScreenLockAuth" class="Both" displayName="$(string.ScreenLockAuth)" explainText="$(string.ScreenLockAuth_Help)" key="Software\Policies\OneSFTP" presentation="$(presentation.ScreenLockAuth)">
+      <parentCategory ref="CatSec" />
+      <supportedOn ref="SUPPORTED_Win10" />
+      <elements>
+        <enum id="ScreenLockAuth" valueName="ScreenLockAuth" required="true">
+          <item displayName="$(string.ScreenLockAuth_0)"><value><decimal value="0" /></value></item>
+          <item displayName="$(string.ScreenLockAuth_1)"><value><decimal value="1" /></value></item>
+          <item displayName="$(string.ScreenLockAuth_2)"><value><decimal value="2" /></value></item>
+        </enum>
+      </elements>
+    </policy>
     <policy name="IdleMinutes" class="Both" displayName="$(string.IdleMinutes)" explainText="$(string.IdleMinutes_Help)" key="Software\Policies\OneSFTP" presentation="$(presentation.IdleMinutes)">
       <parentCategory ref="CatSec" />
       <supportedOn ref="SUPPORTED_Win10" />

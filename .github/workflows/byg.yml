@@ -54,8 +54,8 @@ jobs:
           if-no-files-found: error
 
       # Programmets egne selvtest: hemmelighedsboksen (DPAPI/Argon2id), indstillinger
-      # og import, loggen, import fra andre programmer, sprog, bærbar tilstand og
-      # central styring. Hver test skriver en log og afslutter med 0 = OK.
+      # og import, loggen, import fra andre programmer, sprog, bærbar tilstand,
+      # central styring og arkiver (zip/7z/tar i sandkassen: åbn, udpak, pak, gem). Hver test skriver en log og afslutter med 0 = OK.
       - name: Kør selvtestene
         timeout-minutes: 15
         env:
@@ -63,7 +63,7 @@ jobs:
         run: |
           mkdir -p testlog
           FEJL=0
-          for t in vaulttest cfgtest logtest importtest langtest portabletest enterprisetest; do
+          for t in vaulttest cfgtest logtest importtest langtest portabletest enterprisetest archivetest; do
             L="$(cygpath -w "$PWD/testlog/$t.log")"
             if timeout 300 ./OneSFTP.exe "/$t" "$L"; then
               echo "$t: $(grep -a 'TEST RESULTAT' "testlog/$t.log" | tail -1)"

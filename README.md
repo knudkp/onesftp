@@ -30,6 +30,8 @@ OneSFTP er en filoverførselsklient med to paneler i stil med WinSCP og Total Co
 * Site Manager med gemte forbindelser, SSH-nøgler (OpenSSH, PEM, PuTTY .ppk) og import fra WinSCP, FileZilla og PuTTY.
 * Synkronisering og sammenligning af mapper, overførselskø med genoptagelse, hastighedsbegrænsning.
 * Drevvælger med alle drevtyper, også netværksdrev.
+* Arkiver som mapper (som i Total Commander): zip, 7z, rar, tar.gz/xz/zst, iso, cab – udpak, pak ind og ret, lokalt og på servere; Alt+F5 laver nye arkiver.
+* Skærmlås (Ctrl+Alt+L), mens overførsler kører videre – lås op med Windows Hello.
 * Master-adgangskode (kun koder eller hele programmet), bærbar tilstand, automatisk backup og gendannelse.
 * Til firmaer: central styring med gruppepolitik/Intune (ADMX i mappen `admx`), revisionslog til Windows' hændelseslog og fælles standarder fra netværket.
 * Lyst, mørkt og høj kontrast-tema; dansk, tysk og engelsk.
@@ -40,6 +42,7 @@ OneSFTP er en filoverførselsklient med to paneler i stil med WinSCP og Total Co
 * Master-adgangskode med Argon2id (256 MiB) og AES-256-GCM; ellers Windows DPAPI
 * TLS via Windows Schannel (1.2/1.3) med kontrol af tilbagekaldte certifikater
 * Control Flow Guard, CET-skyggestak, ACG, streng håndtagskontrol, DLL'er kun fra System32 og kun signeret af Microsoft
+* Arkiver læses og skrives kun i en isoleret hjælpeproces i en Windows-sandkasse (AppContainer: intet netværk, ingen adgang til dine filer)
 * Alle fortolkere af data udefra er fuzz-testet (libFuzzer + ASan/UBSan) – automatisk ved hver ændring
 * OneSFTP's egne filer (indstillinger, log, godkendte servere) kan kun læses af brugeren selv
 * Automatisk, uafhængig kontrol ved hver ændring: CodeQL-kodeanalyse og OpenSSF Scorecard (se *Security*-fanen)
@@ -55,7 +58,7 @@ OneSFTP er en filoverførselsklient med to paneler i stil med WinSCP og Total Co
 
 ## Licens
 
-MIT – se [LICENSE](LICENSE). Indbygget tredjepartskode: libssh2 (BSD-3-Clause), OpenSSL (Apache-2.0).
+MIT – se [LICENSE](LICENSE). Indbygget tredjepartskode: libssh2 (BSD-3-Clause), OpenSSL (Apache-2.0), libarchive (BSD-2-Clause), zlib (Zlib), bzip2 (bzip2-1.0.6), xz/liblzma (0BSD), zstd (BSD-3-Clause) – licensteksterne ligger i [TREDJEPARTSLICENSER.txt](TREDJEPARTSLICENSER.txt) og i programmet (Hjælp → Licenser).
 
 ---
 
@@ -67,7 +70,7 @@ OneSFTP is a two-panel file transfer client for Windows 11 in the style of WinSC
 
 **Download:** [latest release](https://github.com/knudkp/onesftp/releases/latest) (`OneSFTP.exe` + SHA-256, built by GitHub Actions from this repository; from 1.7.4 also a signed build-provenance attestation – verify with `gh attestation verify OneSFTP.exe --repo knudkp/onesftp`).
 
-**Features:** two panels (local and remote) with WinSCP/Total Commander keys; SFTP, SCP, FTP, FTPES, FTPS, WebDAV, S3-compatible, Azure Blob, SMB, HTTP/HTTPS (read) and TFTP; Site Manager with SSH keys (OpenSSH, PEM, PuTTY .ppk) and import from WinSCP, FileZilla and PuTTY; folder sync and compare, resumable transfer queue, speed limits; drive selector incl. network drives; master password, portable mode, automatic backup; for companies: Group Policy/Intune management (ADMX), audit log to the Windows event log and shared defaults from the network.
+**Features:** two panels (local and remote) with WinSCP/Total Commander keys; SFTP, SCP, FTP, FTPES, FTPS, WebDAV, S3-compatible, Azure Blob, SMB, HTTP/HTTPS (read) and TFTP; Site Manager with SSH keys (OpenSSH, PEM, PuTTY .ppk) and import from WinSCP, FileZilla and PuTTY; folder sync and compare, resumable transfer queue, speed limits; drive selector incl. network drives; archives as folders like Total Commander (zip, 7z, rar, tar.gz/xz/zst, iso, cab – extract, pack and edit, locally and on servers, Alt+F5 creates new ones) with all archive code in an AppContainer sandbox; screen lock (Ctrl+Alt+L) while transfers continue, unlocked with Windows Hello; master password, portable mode, automatic backup; for companies: Group Policy/Intune management (ADMX), audit log to the Windows event log and shared defaults from the network.
 
 **Build:** install MSYS2, open *MSYS2 CLANG64*, run `./byg.sh`. All third-party source is verified by SHA-256 before every build. The same build runs in GitHub Actions.
 
@@ -75,6 +78,6 @@ OneSFTP is a two-panel file transfer client for Windows 11 in the style of WinSC
 
 **Contributing / security:** see [CONTRIBUTING.md](CONTRIBUTING.md) (incl. test policy) and [SECURITY.md](SECURITY.md) (private vulnerability reporting, response within 14 days). Bidrag og sikkerhedshuller: samme to filer (dansk og engelsk).
 
-**License:** MIT. Bundled: libssh2 (BSD-3-Clause), OpenSSL (Apache-2.0).
+**License:** MIT. Bundled: libssh2 (BSD-3-Clause), OpenSSL (Apache-2.0), libarchive (BSD-2-Clause), zlib (Zlib), bzip2 (bzip2-1.0.6), xz/liblzma (0BSD), zstd (BSD-3-Clause) – texts in [TREDJEPARTSLICENSER.txt](TREDJEPARTSLICENSER.txt).
 
 © 2026 Knud Kjølhede Petersen · [Støt udviklingen / Support development](https://paypal.me/knudkp)
