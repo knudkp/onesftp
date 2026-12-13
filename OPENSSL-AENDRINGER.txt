@@ -1,7 +1,19 @@
-Ændringer i den medfølgende OpenSSL 3.5.9-kildekode
-===================================================
-Mappen openssl/ er OpenSSL 3.5.9 uændret, bortset fra at disse 11
-demo-nøgler er fjernet:
+Ændringer i den medfølgende OpenSSL 3.5.10-kildekode
+====================================================
+Mappen openssl/ er OpenSSL 3.5.10 præcis som git-tagget openssl-3.5.10
+(commit 938b2b47, tagget og underskrevet af OpenSSL's udgivelsesmaskine
+"openssl-machine", nøgle C46ED3F2CBEFDA1FDAADA44264ED7B1DCCE71CB2 – den
+samme nøgle som ved 3.5.9). Indholdet er desuden sammenlignet med den
+officielle udgivelsespakke openssl-3.5.10.tar.gz (SHA-256 809c7302…ca03):
+ens bortset fra de udviklerfiler, OpenSSL selv udelader fra pakken.
+
+Fjernet fra kildekoden:
+
+1. Mapperne test/ og demos/ – OpenSSL's egne testprogrammer og eksempler
+   (fyldt med testnøgler og -certifikater). OneSFTP bygger med no-tests,
+   og demos bygges kun med enable-demos, så de bruges aldrig.
+
+2. Disse 11 demo-nøgler:
 
   apps/client.pem   apps/ca-key.pem   apps/dsa-ca.pem   apps/s512-key.pem
   apps/s1024key.pem apps/dsa-pca.pem  apps/privkey.pem  apps/rsa8192.pem
@@ -12,11 +24,16 @@ kommandolinjeprogram. OneSFTP bygger OpenSSL uden det (no-apps), så de
 bruges aldrig – og private nøgler, selv offentligt kendte, hører ikke
 hjemme i et repo (GitHubs hemmeligheds-scanning afviser dem med rette).
 
-openssl.sha256 er rettet tilsvarende (3637 filer). Ved opdatering til en
-ny OpenSSL-version: fjern de samme filer igen, før manifestet laves.
+openssl.sha256 dækker alle de øvrige 3637 filer (sorteret med LC_ALL=C).
+openssl/COMMIT fortæller, hvilket tag kildekoden kommer fra.
 
-Bemærk ved Git: OpenSSL's egen openssl/.gitignore skjuler 5 filer, der
-hører til kildekoden (4 stk. doc/man1/openssl-*-options.pod og
-include/crypto/riscv_arch.def). De er tilføjet med "git add -f". Ved en ny
-OpenSSL-version: kør "git status --ignored" og tilføj den slags filer igen –
-ellers stopper byg.sh, fordi manifestet ikke passer.
+Ved opdatering til en ny OpenSSL-version:
+  - hent git-tagget (ikke main) og tjek, at det er underskrevet af
+    openssl-machine, og at indholdet passer med udgivelsespakken
+  - fjern .git, test/, demos/ og de 11 nøgler ovenfor
+  - lav openssl.sha256 forfra:
+      cd openssl && find . -type f ! -path ./COMMIT -print0 |
+        LC_ALL=C sort -z | xargs -0 sha256sum > ../openssl.sha256
+  - tilføj med "git add -f openssl", fordi OpenSSL's egen
+    openssl/.gitignore ellers skjuler et par filer, der hører til
+    kildekoden – så stopper byg.sh, fordi manifestet ikke passer.

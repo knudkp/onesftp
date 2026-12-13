@@ -1,5 +1,5 @@
 # Udgiver en ny version som GitHub Release (den officielle download-side for signeringen).
-# Sådan: GitHub → Actions → "Udgiv OneSFTP" → Run workflow → skriv versionen (fx 1.7.3).
+# Sådan: GitHub → Actions → "Udgiv OneSFTP" → Run workflow → skriv versionen (fx 1.7.4).
 # Versionen skal passe med APP_VER i onesftp.h – ellers stopper udgivelsen.
 name: Udgiv OneSFTP
 
@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Version (fx 1.7.3) – skal passe med onesftp.h'
+        description: 'Version (fx 1.7.4) – skal passe med onesftp.h'
         required: true
         type: string
 

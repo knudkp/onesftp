@@ -1,4 +1,4 @@
-OneSFTP 1.7.3 – technology and security
+OneSFTP 1.7.4 – technology and security
 =======================================
 For you who want to know exactly what the program can do, what it
 does, and how it protects you. The same text is in the program under
@@ -116,9 +116,9 @@ SSH
   -55199, -7598, -66032..66035 and CVE-2025-15661. The source code is
   in the package, and the build refuses to run if even one file has
   been changed (the SHA-256 of all 81 files is checked).
-- OpenSSL 3.5.9 (LTS – security fixes until April 2030) is pinned the
-  same way: the git tag openssl-3.5.9 (commit 45e844fa), checked with
-  the SHA-256 of all 3,648 files before every build. OpenSSL is built
+- OpenSSL 3.5.10 (LTS – security fixes until April 2030) is pinned the
+  same way: the git tag openssl-3.5.10 (commit 938b2b47), checked with
+  the SHA-256 of all 3,637 files before every build. OpenSSL is built
   with the cryptography ONLY: no TLS, no networking, no loading of
   openssl.cnf and no modules/engines (DLLs) – so a foreign openssl.cnf
   or DLL on the PC cannot affect OneSFTP.

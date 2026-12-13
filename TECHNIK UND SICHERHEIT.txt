@@ -1,4 +1,4 @@
-OneSFTP 1.7.3 – Technik und Sicherheit
+OneSFTP 1.7.4 – Technik und Sicherheit
 ======================================
 Für alle, die genau wissen möchten, was das Programm kann, was es tut
 und wie es Sie schützt. Derselbe Text steht im Programm unter
@@ -118,9 +118,9 @@ SSH
   Quellcode liegt im Paket, und der Build verweigert die Arbeit, wenn
   auch nur eine Datei verändert wurde (SHA-256 aller 81 Dateien wird
   geprüft).
-- OpenSSL 3.5.9 (LTS – Sicherheitskorrekturen bis April 2030) ist auf
-  dieselbe Weise festgelegt: das Git-Tag openssl-3.5.9 (Commit
-  45e844fa), vor jedem Build mit der SHA-256 aller 3.648 Dateien
+- OpenSSL 3.5.10 (LTS – Sicherheitskorrekturen bis April 2030) ist auf
+  dieselbe Weise festgelegt: das Git-Tag openssl-3.5.10 (Commit
+  938b2b47), vor jedem Build mit der SHA-256 aller 3.637 Dateien
   geprüft. OpenSSL wird NUR mit der Kryptografie erstellt: kein TLS,
   kein Netzwerk, kein Laden von openssl.cnf und keine Module/Engines
   (DLLs) – eine fremde openssl.cnf oder DLL auf dem PC kann OneSFTP

@@ -12,8 +12,9 @@ Only `OneSFTP.exe`, built by the GitHub Actions workflow `.github/workflows/byg.
 
 | Role | Who |
 | --- | --- |
-| Committers and reviewers | [Knud Kjølhede Petersen](https://github.com/knudkp) |
-| Approvers | [Knud Kjølhede Petersen](https://github.com/knudkp) |
+| Authors (trusted committers) | [Knud Kjølhede Petersen](https://github.com/knudkp) |
+| Reviewers (review all changes from non-committers) | [Knud Kjølhede Petersen](https://github.com/knudkp) |
+| Approvers (approve every signing request) | [Knud Kjølhede Petersen](https://github.com/knudkp) |
 
 Every signing request is approved manually by an approver. All team members use multi-factor authentication on GitHub and SignPath.
 

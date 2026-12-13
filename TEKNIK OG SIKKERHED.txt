@@ -1,4 +1,4 @@
-OneSFTP 1.7.3 – teknik og sikkerhed
+OneSFTP 1.7.4 – teknik og sikkerhed
 ===================================
 Til dig, der vil vide præcis, hvad programmet kan, hvad det gør, og
 hvordan det beskytter dig. Den samme tekst ligger i programmet under
@@ -113,9 +113,9 @@ SSH
   -55199, -7598, -66032..66035 og CVE-2025-15661. Kildekoden ligger i
   pakken, og bygget afviser at køre, hvis bare én fil er ændret
   (SHA-256 af alle 81 filer kontrolleres).
-- OpenSSL 3.5.9 (LTS – sikkerhedsrettelser til april 2030) er låst på
-  samme måde: git-tagget openssl-3.5.9 (commit 45e844fa), kontrolleret
-  med SHA-256 af alle 3.648 filer før hvert byg. OpenSSL bygges KUN
+- OpenSSL 3.5.10 (LTS – sikkerhedsrettelser til april 2030) er låst på
+  samme måde: git-tagget openssl-3.5.10 (commit 938b2b47), kontrolleret
+  med SHA-256 af alle 3.637 filer før hvert byg. OpenSSL bygges KUN
   med kryptografien: ingen TLS, intet netværk, ingen indlæsning af
   openssl.cnf og ingen moduler/engines (DLL'er) – så en fremmed
   openssl.cnf eller DLL på pc'en kan ikke påvirke OneSFTP.

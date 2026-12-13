@@ -1,4 +1,4 @@
-OneSFTP 1.7.3 – filoverførselsklient til Windows 11
+OneSFTP 1.7.4 – filoverførselsklient til Windows 11
 ====================================================
 SFTP · SCP · FTP · FTPES · FTPS · WebDAV · Amazon S3 (+ R2, B2, Wasabi,
 DigitalOcean Spaces, MinIO) · Azure Blob · Windows-deling (SMB) ·
@@ -10,6 +10,23 @@ Total Commander – samme tastatur, samme arbejdsgang. Skrevet i ren C
 (Win32) og leveret som én selvstændig OneSFTP.exe uden installation og
 uden DLL'er.
 
+
+NYT I 1.7.4
+-----------
+- Sikkerhed: OpenSSL er opdateret til 3.5.10 (OpenSSL's sikkerhedsudgave
+  fra 1. december 2026, 13 CVE'er af lav alvorlighed). Hullerne sidder i
+  dele, OneSFTP er bygget uden eller ikke bruger (TLS, QUIC, CMS, AES-SIV,
+  X.509-kontrol), men OneSFTP følger altid den nyeste OpenSSL.
+- Fødselsbevis: fra nu af har hver udgivelse på GitHub et signeret bevis
+  (Sigstore), for at OneSFTP.exe er bygget af GitHub fra præcis den
+  offentlige kildekode. Efterprøv med:
+  gh attestation verify OneSFTP.exe --repo knudkp/onesftp
+- Programmets selvtest kører nu automatisk på rigtig Windows ved hver
+  ændring, og en udgivelse kan kun laves, når de alle er grønne.
+- OneSFTP har fået OpenSSF Best Practices-mærket "passing":
+  https://www.bestpractices.dev/projects/17791
+- Ny vejledning til bidrag (CONTRIBUTING.md) og sikkerhedspolitik med
+  svar inden 14 dage og rettelse senest efter 60 dage (SECURITY.md).
 
 NYT I 1.7.3
 -----------
@@ -696,8 +713,8 @@ SELV BYGGE PROGRAMMET (MSYS2 CLANG64)
 - libssh2-udgaven er commit 5a3462b (3. dec. 2026) fra libssh2's
   hovedgren med alle kendte sikkerhedsrettelser. Licens:
   kilde/libssh2/COPYING.
-- OpenSSL-udgaven er 3.5.9 (LTS, git-tag openssl-3.5.9, commit
-  45e844fa). Licens: Apache 2.0 – kilde/openssl/LICENSE.txt.
+- OpenSSL-udgaven er 3.5.10 (LTS, git-tag openssl-3.5.10, commit
+  938b2b47). Licens: Apache 2.0 – kilde/openssl/LICENSE.txt.
 - Den færdige OneSFTP.exe i pakken er bygget med clang 18 og mingw-w64
   11 (msvcrt) på Linux, hvor de runtime-dele, Windows kalder direkte,
   er bygget med CFG fra mingw-w64 11.0.1's kildekode. byg.sh i CLANG64
