@@ -103,6 +103,7 @@ static void cmd_portable(void);
 static void save_columns(Panel *p);
 static void layout(void);
 static void toolbar_show(void);
+static void do_command(int id);
 static void split_set(int pm);
 static void panel_drivebtn(struct Panel *p);
 static void submit(Job *j);
@@ -3430,6 +3431,19 @@ static void tb_drop_from_panel(Panel *p, RFile *items, int n, int pos)
     free(dir);
 }
 
+/* højreklik på menulinjen: slå ikonlinjen til/fra og åbn dens indstillinger */
+static void bar_menu(HWND h, int x, int y)
+{
+    HMENU m = CreatePopupMenu();
+    if (!m) return;
+    UINT lk = policy_locked(L"Toolbar") ? MF_GRAYED : 0;
+    AppendMenuW(m, MF_STRING | lk | (g_set.toolbar ? MF_CHECKED : 0), IDM_TOOLBAR, L"&Ikonlinje");
+    AppendMenuW(m, MF_STRING, IDM_TBSETTINGS, L"&Indstillinger for ikonlinjen...");
+    int c = TrackPopupMenu(m, TPM_RETURNCMD | TPM_RIGHTBUTTON, x, y, 0, h, NULL);
+    DestroyMenu(m);
+    if (c) do_command(c);
+}
+
 static void toolbar_show(void)
 {
     HWND t = tb_hwnd();
@@ -4790,7 +4804,7 @@ static LRESULT CALLBACK wnd_proc(HWND h, UINT m, WPARAM w, LPARAM l)
     case WM_COMMAND:
         if (HIWORD(w) == BN_CLICKED || HIWORD(w) == 0 || HIWORD(w) == 1) {
             int id = LOWORD(w);
-            if (id >= IDM_CONNECT && id < IDM_DRIVE_BASE) {
+            if ((id >= IDM_CONNECT && id < IDM_DRIVE_BASE) || id == IDM_TOOLBAR || id == IDM_TBSETTINGS) {
                 if (HIWORD(w) == 0 && !l) sound_play(4, 0);        /* klik i menuen */
                 do_command(id);
                 if (l) SetFocus(AP()->hList);
@@ -4800,6 +4814,10 @@ static LRESULT CALLBACK wnd_proc(HWND h, UINT m, WPARAM w, LPARAM l)
     case WM_CONTEXTMENU:
         for (int i = 0; i < 2; i++)
             if ((HWND)w == ListView_GetHeader(P[i].hList)) { column_menu(&P[i]); return 0; }
+        if ((HWND)w == h && l != (LPARAM)-1) {                    /* højreklik på menulinjen: vis/skjul ikonlinjen */
+            LRESULT hit = DefWindowProcW(h, WM_NCHITTEST, 0, l);
+            if (hit == HTMENU || hit == HTCLIENT) { bar_menu(h, (short)LOWORD(l), (short)HIWORD(l)); return 0; }
+        }
         break;
     case WM_DROPFILES:
         on_drop((HDROP)w);
@@ -6024,6 +6042,7 @@ static int run_toolbartest(const wchar_t *logpath)
                     "ToolbarBlockPrograms=1\r\n";
     t_write(def, D, strlen(D));
     WritePrivateProfileStringW(L"System", L"DefaultsFile", def, ini);
+    WritePrivateProfileStringW(L"Settings", L"ToolbarBlockPrograms", NULL, ini);   /* brugerens egen værdi vinder altid */
     defaults_reset();
     settings_load();
     {
