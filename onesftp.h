@@ -136,6 +136,11 @@ extern volatile LONG g_cancel;
 extern HWND g_hwndMain;
 extern HINSTANCE g_hInst;
 extern int g_testmode;
+/* Miljøvariabler til selvtestene (ONESFTP_HOME, ONESFTP_NOPOLICY, ONESFTP_TESTPOLICY …).
+   Læses KUN, når programmet er startet med en selvtest (/vaulttest, /cfgtest …), så en
+   bruger ikke kan omgå organisationens politikker eller flytte datamappen med dem. */
+extern int g_selftestEnv;
+DWORD selftest_env(const wchar_t *name, wchar_t *buf, DWORD n);
 
 typedef struct Settings {
     wchar_t editor[MAX_PATH];

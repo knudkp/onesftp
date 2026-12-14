@@ -454,7 +454,8 @@ HTTP Basic.
 
 - Login: hvis der er et brugernavn, laves headeren
   "Authorization: Basic base64(bruger:kode)" og sendes med HVER
-  forespørgsel (præemptivt). Andre metoder (Digest, NTLM, Negotiate) bruges
+  forespørgsel (præemptivt) – men kun til en server, hvis certifikat er
+  verificeret eller godkendt (se nedenfor). Andre metoder (Digest, NTLM, Negotiate) bruges
   ikke af OneSFTP. Headeren overskrives ved afbrydelse.
 - Omdirigering: WINHTTP_DISABLE_REDIRECTS på hver forespørgsel, så login-
   headeren aldrig sendes til en anden adresse. Svarer serveren 3xx, får du
@@ -469,12 +470,23 @@ HTTP Basic.
   _DATE_INVALID, _WRONG_USAGE), viser det og spørger. Godkendes det, låses
   forbindelsen fast på netop det fingeraftryk (dav_pin_ok efter hver
   forespørgsel). Et tilbagekaldt certifikat afvises også her.
-  [FUND] Mens certifikatet hentes til visning, sendes forespørgslen MED
-  Basic-login-headeren, dvs. brugernavn og kode går til den endnu ikke
-  godkendte server, før du har svaret. Desuden kontrolleres det fastlåste
-  fingeraftryk først, når svaret er modtaget – headeren er da allerede
-  sendt. Beskyttelsen mod en falsk server er derfor svagere i denne
-  "godkendt certifikat"-tilstand end med et gyldigt certifikat.
+  Login i denne tilstand (rettet efter 1.9.0):
+    - Forespørgslen, der henter certifikatet til visning, sendes UDEN
+      login.
+    - Bagefter lægges login-headeren ikke på forespørgslen fra start. En
+      WinHTTP-statusfunktion (dav_cb, WINHTTP_CALLBACK_STATUS_SENDING_
+      REQUEST) kører, når TLS-forbindelsen er oprettet, men før
+      forespørgslen sendes. Den beregner certifikatets SHA-256 og lægger
+      først login-headeren på, når det passer med det godkendte
+      fingeraftryk. Passer det ikke, sendes forespørgslen uden login og
+      afvises ("certifikatet er ÆNDRET").
+    - Kan statusfunktionen ikke sættes, afvises forespørgslen.
+    - dav_pin_ok kontrollerer desuden certifikatet igen efter svaret.
+  [USIKKERT] Afprøvet ved oversættelse, ikke mod en rigtig server med
+  selvsigneret certifikat. Hvis Windows ikke tager imod en header lagt på
+  i statusfunktionen, sendes login slet ikke, og serveren svarer 401
+  (OneSFTP viser da en forklaring) – koden sendes aldrig til en forkert
+  server.
 - WinHTTP-tidsgrænser: forbind/send = ConnTimeout, modtag 60 s.
 - User-Agent: "OneSFTP/1.9.0".
 
@@ -1212,12 +1224,13 @@ HKCU\SOFTWARE\Policies\OneSFTP) vinder over alt og låser feltet.
   menuerne og ved import.
 - Rækkefølge: indbygget standard → fælles standardfil → brugerens
   settings.ini → politik.
-- [FUND] Koden læser miljøvariablerne ONESFTP_NOPOLICY (slår læsning af
-  politikker fra) og ONESFTP_TESTPOLICY (sætter "politik"-værdier) i ALLE
-  kørsler, ikke kun i selvtest. En bruger, der kan sætte miljøvariabler for
-  sin egen proces, kan dermed omgå eller ændre politikkerne. Politikkerne
-  er derfor en hjælp til at styre almindelig brug – ikke en hård grænse
-  over for en bruger, der vil omgå dem.
+- Miljøvariablerne ONESFTP_NOPOLICY og ONESFTP_TESTPOLICY (og de andre i
+  Bilag B) læses kun, når programmet er startet som selvtest (rettet efter
+  1.9.0; før kunne en bruger omgå politikkerne med dem). Selvtestene
+  afsluttes, før brugerfladen åbner.
+- Politikkerne er stadig ikke en hård grænse over for en bruger, der vil
+  omgå dem: settings.ini og HKCU-politikker kan ændres af brugeren selv,
+  og programmet kan kopieres/ændres. HKLM-politikker kræver administrator.
 
 9.8 Fælles standarder fra netværket
 -----------------------------------
@@ -1502,9 +1515,6 @@ Sikkerhed (fra koden – se også [FUND] i teksten)
 - OpenSSL og libssh2 er bygget ind og opdateres IKKE af Windows Update; en
   rettelse kræver en ny OneSFTP.
 - Exe-filen er ikke kodesigneret.
-- WebDAV med et manuelt godkendt certifikat sender Basic-login, før
-  certifikatet er vist og godkendt, og fingeraftrykket kontrolleres først
-  efter hver forespørgsel (3.5).
 - WebDAV bruger kun Basic-login (base64, ikke kryptering) – sikkert kun
   over https.
 - S3-uploads er UNSIGNED-PAYLOAD (3.6).
@@ -1517,8 +1527,6 @@ Sikkerhed (fra koden – se også [FUND] i teksten)
 - settings.ini og datamappen arver mappens rettigheder (9.2).
 - Gætte-bremsen for master-adgangskoden står i settings.ini og kan
   nulstilles af den, der kan skrive i filen.
-- Politikker kan omgås med miljøvariablerne ONESFTP_NOPOLICY/TESTPOLICY
-  (9.7); ONESFTP_HOME kan pege datamappen et andet sted hen (Bilag B).
 - Koder på kommandolinjen accepteres (2.5).
 - F3/F4-kopier ligger ukrypteret i %TEMP% (8.7).
 - Ingen VirtualLock af hemmeligheder (5.5).
@@ -1630,18 +1638,17 @@ Language, Editor m.fl. Alle tal holdes inden for grænser, når filen læses.
 
 BILAG B. MILJØVARIABLER, SOM KODEN LÆSER
 ========================================
-Beregnet til selvtestene, men læses i alle kørsler [FUND]:
+Læses KUN, når programmet er startet med en selvtest (/test, /vaulttest,
+/cfgtest, /logtest, /importtest, /langtest, /portabletest,
+/enterprisetest, /toolbartest, /archivetest) – funktionen selftest_env()
+i ui.c. I almindelig brug ignoreres de (rettet efter 1.9.0):
   ONESFTP_HOME           datamappe (og slår bærbar tilstand fra)
   ONESFTP_APPDATA_ROOT   erstatter %APPDATA% (bærbar-selvtest)
   ONESFTP_PORTABLE_ROOT  erstatter exe-mappen ved bærbar tilstand
   ONESFTP_NOPOLICY       læs ikke politikker
   ONESFTP_TESTPOLICY     "Navn=værdi;…" bruges som politikker
   ONESFTP_NOBACKUP       ingen automatisk backup
-Kun i selvtestens kodeveje:
   ONESFTP_TESTKEY        nøglefil til /test
   ONESFTP_KEEP           behold testfiler
-[USIKKERT] Det er ikke gennemgået linje for linje, om hver variabel også
-virker i normal drift; ONESFTP_HOME, ONESFTP_NOPOLICY og
-ONESFTP_TESTPOLICY gør det efter koden i sites.c og enterprise.c.
 
 – slut –

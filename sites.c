@@ -72,7 +72,7 @@ static int g_portable = -1;                  /* -1 = ikke undersøgt endnu */
 void portable_dir(wchar_t *out, int cap)
 {
     wchar_t exe[MAX_PATH];
-    if (GetEnvironmentVariableW(L"ONESFTP_PORTABLE_ROOT", exe, MAX_PATH) && exe[0]) {   /* kun /portabletest */
+    if (selftest_env(L"ONESFTP_PORTABLE_ROOT", exe, MAX_PATH) && exe[0]) {   /* kun /portabletest */
         _snwprintf(out, cap, L"%s\\OneSFTP-data", exe);
         out[cap - 1] = 0;
         return;
@@ -88,7 +88,7 @@ void portable_dir(wchar_t *out, int cap)
 void appdata_dir(wchar_t *out, int cap)
 {
     wchar_t p[MAX_PATH];
-    if (!(GetEnvironmentVariableW(L"ONESFTP_APPDATA_ROOT", p, MAX_PATH) && p[0]) &&   /* kun /portabletest */
+    if (!(selftest_env(L"ONESFTP_APPDATA_ROOT", p, MAX_PATH) && p[0]) &&   /* kun /portabletest */
         SHGetFolderPathW(NULL, CSIDL_APPDATA, NULL, 0, p) != S_OK)
         GetTempPathW(MAX_PATH, p);
     _snwprintf(out, cap, L"%s\\OneSFTP", p);
@@ -107,7 +107,7 @@ int portable_active(void)
         portable_dir(pd, MAX_PATH);
         DWORD a = pd[0] ? GetFileAttributesW(pd) : INVALID_FILE_ATTRIBUTES;
         g_portable = a != INVALID_FILE_ATTRIBUTES && (a & FILE_ATTRIBUTE_DIRECTORY) && !(a & FILE_ATTRIBUTE_REPARSE_POINT);
-        if (GetEnvironmentVariableW(L"ONESFTP_HOME", e, 8)) g_portable = 0;   /* selvtesten */
+        if (selftest_env(L"ONESFTP_HOME", e, 8)) g_portable = 0;   /* selvtesten */
     }
     return g_portable;
 }
@@ -177,7 +177,7 @@ static int user_dir(wchar_t *out, int cap)
 int data_mode(void)
 {
     wchar_t p[MAX_PATH];
-    if (GetEnvironmentVariableW(L"ONESFTP_HOME", p, MAX_PATH) && p[0]) return 3;
+    if (selftest_env(L"ONESFTP_HOME", p, MAX_PATH) && p[0]) return 3;
     if (policy_dir(p, MAX_PATH)) return 3;
     if (portable_active()) return 1;
     if (user_dir(p, MAX_PATH)) return 2;
@@ -188,7 +188,7 @@ void app_dir(wchar_t *out, int cap)
 {
     wchar_t p[MAX_PATH];
     if (g_dirOverride[0]) { wcpy(out, g_dirOverride, cap); return; }
-    if (GetEnvironmentVariableW(L"ONESFTP_HOME", p, MAX_PATH) && p[0]) {   /* bruges af selvtesten */
+    if (selftest_env(L"ONESFTP_HOME", p, MAX_PATH) && p[0]) {   /* bruges af selvtesten */
         wcpy(out, p, cap);
         CreateDirectoryW(out, NULL);
         return;

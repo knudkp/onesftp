@@ -17,6 +17,7 @@ typedef struct Dav {
     int port;
     char auth[1024];
     int revdone;                 /* tjekket, om certifikatet er tilbagekaldt */
+    volatile LONG pinstate;      /* godkendt certifikat: 0 ikke set, 1 passer, 2 passer IKKE (sat i dav_cb) */
 } Dav;
 
 typedef struct DavH {
@@ -83,6 +84,46 @@ static const char *status_text(int st)
     }
 }
 
+/* SHA-256-fingeraftryk af certifikatet – samme form som cert_check() */
+static void cert_fp(PCCERT_CONTEXT cert, char *fp, int fpn)
+{
+    unsigned char h[32];
+    char b[64];
+    sha256(cert->pbCertEncoded, cert->cbCertEncoded, h);
+    b64enc(h, 32, b, 1);
+    snprintf(fp, fpn, "SHA256:%s", b);
+}
+
+/* Godkendt (uverificeret) certifikat: login-headeren må først sendes, når det er bekræftet, at
+   serveren viser PRÆCIS det godkendte certifikat. WinHTTP kalder denne funktion, når TLS-
+   forbindelsen er oprettet, men før forespørgslen sendes. Headeren lægges kun på her – passer
+   certifikatet ikke (eller kan det ikke læses), sendes forespørgslen uden login og afvises
+   bagefter af dav_pin_ok(). Fejler det at lægge headeren på, går forespørgslen også uden login:
+   det kan give "login afvist", men aldrig sende koden til en forkert server. */
+static void CALLBACK dav_cb(HINTERNET h, DWORD_PTR ctx, DWORD status, LPVOID info, DWORD len)
+{
+    (void)info; (void)len;
+    if (status != WINHTTP_CALLBACK_STATUS_SENDING_REQUEST || !ctx) return;
+    Dav *d = (Dav *)ctx;
+    PCCERT_CONTEXT cert = NULL;
+    DWORD sz = sizeof cert;
+    char fp[96] = "";
+    if (WinHttpQueryOption(h, WINHTTP_OPTION_SERVER_CERT_CONTEXT, &cert, &sz) && cert) {
+        cert_fp(cert, fp, sizeof fp);
+        CertFreeCertificateContext(cert);
+    }
+    int ok = d->pinfp[0] && fp[0] && !strcmp(fp, d->pinfp);
+    InterlockedExchange(&d->pinstate, ok ? 1 : 2);
+    if (ok && d->auth[0]) {
+        wchar_t *wh = u2w(d->auth);
+        if (wh) {
+            WinHttpAddRequestHeaders(h, wh, (DWORD)-1, WINHTTP_ADDREQ_FLAG_ADD | WINHTTP_ADDREQ_FLAG_REPLACE);
+            SecureZeroMemory(wh, wcslen(wh) * sizeof *wh);
+            free(wh);
+        }
+    }
+}
+
 static HINTERNET dav_open(Conn *c, const wchar_t *verb, const char *path, const char *extra)
 {
     Dav *d = c->priv;
@@ -97,17 +138,29 @@ static HINTERNET dav_open(Conn *c, const wchar_t *verb, const char *path, const 
         DWORD fl = SECURITY_FLAG_IGNORE_UNKNOWN_CA | SECURITY_FLAG_IGNORE_CERT_CN_INVALID |
                    SECURITY_FLAG_IGNORE_CERT_DATE_INVALID | SECURITY_FLAG_IGNORE_CERT_WRONG_USAGE;
         WinHttpSetOption(r, WINHTTP_OPTION_SECURITY_FLAGS, &fl, sizeof fl);
+        /* login-headeren lægges først på i dav_cb, når certifikatet er kontrolleret */
+        DWORD_PTR ctx = (DWORD_PTR)d;
+        InterlockedExchange(&d->pinstate, 0);
+        if (!WinHttpSetOption(r, WINHTTP_OPTION_CONTEXT_VALUE, &ctx, sizeof ctx) ||
+            WinHttpSetStatusCallback(r, dav_cb, WINHTTP_CALLBACK_FLAG_SEND_REQUEST, 0) == WINHTTP_INVALID_STATUS_CALLBACK) {
+            WinHttpCloseHandle(r);
+            SetLastError(ERROR_WINHTTP_SECURE_FAILURE);
+            return NULL;
+        }
     }
     /* Sikkerhed: følg aldrig omdirigeringer automatisk (login-headeren må ikke sendes videre) */
     DWORD dis = WINHTTP_DISABLE_REDIRECTS;
     WinHttpSetOption(r, WINHTTP_OPTION_DISABLE_FEATURE, &dis, sizeof dis);
     char hdr[4096];
-    snprintf(hdr, sizeof hdr, "%s%s", d->auth, extra ? extra : "");
+    /* Login sendes kun direkte, når WinHTTP selv har verificeret certifikatet (eller ved http) */
+    snprintf(hdr, sizeof hdr, "%s%s", d->insecure ? "" : d->auth, extra ? extra : "");
     if (hdr[0]) {
         wchar_t *wh = u2w(hdr);
         WinHttpAddRequestHeaders(r, wh, (DWORD)-1, WINHTTP_ADDREQ_FLAG_ADD | WINHTTP_ADDREQ_FLAG_REPLACE);
+        SecureZeroMemory(wh, wcslen(wh) * sizeof *wh);
         free(wh);
     }
+    SecureZeroMemory(hdr, sizeof hdr);
     return r;
 }
 
@@ -123,6 +176,10 @@ static int dav_pin_ok(Conn *c, HINTERNET r)
 {
     Dav *d = c->priv;
     if (!d->secure || !d->insecure || !d->pinfp[0]) return 1;
+    if (d->pinstate == 2) {
+        conn_err(c, "Serverens certifikat er ÆNDRET – login blev ikke sendt, og forbindelsen afbrydes af sikkerhedshensyn");
+        return 0;
+    }
     PCCERT_CONTEXT cert = NULL;
     DWORD sz = sizeof cert;
     if (!WinHttpQueryOption(r, WINHTTP_OPTION_SERVER_CERT_CONTEXT, &cert, &sz) || !cert) {
@@ -301,6 +358,9 @@ static int d_connect(Conn *c)
         if (st >= 300 && st < 400)
             conn_err(c, "Serveren omdirigerer til %s – ret vært/fjernmappe i Site Manager (OneSFTP følger ikke omdirigeringer af sikkerhedshensyn).",
                      d->lastloc[0] ? d->lastloc : "en anden adresse");
+        else if (st == 401 && d->insecure && d->auth[0] && d->pinstate != 1)
+            conn_err(c, "Login blev ikke sendt, fordi det godkendte certifikat ikke kunne bekræftes, før forespørgslen gik af sted (%s).",
+                     status_text(st));
         else conn_err(c, "WebDAV-serveren svarede: %s", status_text(st));
         goto fail;
     }

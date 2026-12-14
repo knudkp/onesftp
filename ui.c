@@ -15,6 +15,13 @@
 HWND g_hwndMain;
 HINSTANCE g_hInst;
 int g_testmode = 0;
+int g_selftestEnv = 0;
+
+DWORD selftest_env(const wchar_t *name, wchar_t *buf, DWORD n)
+{
+    if (!g_selftestEnv) { if (buf && n) buf[0] = 0; return 0; }
+    return GetEnvironmentVariableW(name, buf, n);
+}
 
 typedef struct ArcFrame { Conn *conn; char path[1024], name[512]; } ArcFrame;
 
@@ -5053,7 +5060,7 @@ static int run_test(const wchar_t *url, const wchar_t *logpath)
     if (site_from_url(url, &s)) { applog("Ugyldig URL"); return 2; }
     {                                   /* nøglefil til selvtesten: miljøvariablen ONESFTP_TESTKEY */
         wchar_t kf[MAX_PATH];
-        if (GetEnvironmentVariableW(L"ONESFTP_TESTKEY", kf, MAX_PATH) && kf[0]) {
+        if (selftest_env(L"ONESFTP_TESTKEY", kf, MAX_PATH) && kf[0]) {
             wcpy(s.keyfile, kf, MAX_PATH);
             applog("Logger ind med nøglefil");
         }
@@ -5754,7 +5761,7 @@ static int run_cfgtest(const wchar_t *logpath)
         CHECK(rr == 0 && ns < 2000 && GetTickCount() - t1 < 20000, "fil med ~60.000 sektioner begrænses (%d læst, %lu ms)", ns,
               GetTickCount() - t1);
     }
-    if (!GetEnvironmentVariableW(L"ONESFTP_KEEP", tmp, MAX_PATH)) {   /* ONESFTP_KEEP: behold filerne til GUI-test */
+    if (!selftest_env(L"ONESFTP_KEEP", tmp, MAX_PATH)) {   /* ONESFTP_KEEP: behold filerne til GUI-test */
         DeleteFileW(f1);
         DeleteFileW(f2);
     }
@@ -6698,6 +6705,12 @@ int WINAPI wWinMain(HINSTANCE hi, HINSTANCE prev, PWSTR cmdline, int show)
 
     int argc = 0;
     wchar_t **argv = CommandLineToArgvW(GetCommandLineW(), &argc);
+    if (argc >= 3) {                                   /* kun selvtestene må styres med ONESFTP_*-miljøvariabler */
+        static const wchar_t *const ST[] = {L"/test", L"/vaulttest", L"/cfgtest", L"/logtest", L"/importtest", L"/langtest",
+                                            L"/portabletest", L"/enterprisetest", L"/toolbartest", L"/archivetest"};
+        for (int i = 0; i < (int)(sizeof ST / sizeof ST[0]); i++)
+            if (!_wcsicmp(argv[1], ST[i])) g_selftestEnv = 1;
+    }
     if (argc >= 4 && !_wcsicmp(argv[1], L"/test")) return run_test(argv[2], argv[3]);
     if (argc >= 3 && !_wcsicmp(argv[1], L"/vaulttest")) return run_vaulttest(argv[2]);
     if (argc >= 3 && !_wcsicmp(argv[1], L"/cfgtest")) return run_cfgtest(argv[2]);

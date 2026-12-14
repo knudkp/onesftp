@@ -104,7 +104,7 @@ static void spol_load(void)
     if (g_spolLoaded) return;
     g_spolLoaded = 1;
     wchar_t e[8];
-    if (GetEnvironmentVariableW(L"ONESFTP_NOPOLICY", e, 8)) return;      /* selvtesten */
+    if (selftest_env(L"ONESFTP_NOPOLICY", e, 8)) return;      /* selvtesten */
     for (int i = 0; i < NSPOL; i++)
         if (!reg_str(HKEY_LOCAL_MACHINE, POLKEY, SPOL[i].key, g_spol[i], MAX_PATH))
             reg_str(HKEY_CURRENT_USER, POLKEY, SPOL[i].key, g_spol[i], MAX_PATH);
@@ -122,7 +122,7 @@ int policy_string(const wchar_t *name, wchar_t *out, int cap)
 static int test_policy(const wchar_t *key, DWORD *out)
 {
     wchar_t t[512];
-    if (!GetEnvironmentVariableW(L"ONESFTP_TESTPOLICY", t, 512)) return 0;
+    if (!selftest_env(L"ONESFTP_TESTPOLICY", t, 512)) return 0;
     size_t kl = wcslen(key);
     for (wchar_t *p = t; *p; ) {
         if (!wcsncmp(p, key, kl) && p[kl] == L'=') { *out = (DWORD)wcstoul(p + kl + 1, NULL, 10); return 1; }
@@ -135,7 +135,7 @@ static int test_policy(const wchar_t *key, DWORD *out)
 void policy_apply(void)
 {
     wchar_t e[8];
-    int nopol = GetEnvironmentVariableW(L"ONESFTP_NOPOLICY", e, 8) != 0;
+    int nopol = selftest_env(L"ONESFTP_NOPOLICY", e, 8) != 0;
     int n = 0;
     for (int i = 0; i < NPOL; i++) {
         DWORD v;
@@ -712,7 +712,7 @@ void backup_after_change(void)
     static int busy;
     if (!g_set.autoBackup || busy) return;
     wchar_t e[8];
-    if (GetEnvironmentVariableW(L"ONESFTP_NOBACKUP", e, 8)) return;
+    if (selftest_env(L"ONESFTP_NOBACKUP", e, 8)) return;
     busy = 1;
     backup_take(0, NULL, 0);
     busy = 0;
