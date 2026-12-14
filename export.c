@@ -369,6 +369,89 @@ static void warn_add(ImpInfo *ii, const wchar_t *t)
     ii->warn[1599] = 0;
 }
 
+/* ikonlinjens knapper i filen: "Toolbar1".."Toolbar40" */
+static int tb_key(const wchar_t *k)
+{
+    if (_wcsnicmp(k, L"Toolbar", 7) || !k[7]) return 0;
+    for (const wchar_t *p = k + 7; *p; p++) if (*p < L'0' || *p > L'9') return 0;
+    int n = _wtoi(k + 7);
+    return n >= 1 && n <= TB_MAX && wcslen(k) <= 9 ? n : 0;
+}
+
+static int tb_import_locked(void) { return g_set.tbLocked && policy_locked(L"ToolbarLocked"); }
+
+/* fortæl om knapper, der åbner filer – og især programfiler – før brugeren importerer */
+static void tb_import_warn(ImpInfo *ii)
+{
+    int nfile = 0, nprog = 0, nbad = 0, nany = 0;
+    wchar_t progs[3][120];
+    for (int i = 1; i <= TB_MAX; i++) {
+        wchar_t k[16];
+        _snwprintf(k, 16, L"Toolbar%d", i);
+        const wchar_t *v = ini_get(ii->ini, L"Settings", k);
+        if (!v || !v[0]) continue;
+        nany++;
+        if (wcslen(v) >= TB_LINE || !tb_line_ok(v)) { nbad++; continue; }
+        if (v[0] == L'F') nfile++;
+        if (tb_line_is_program(v)) {
+            if (nprog < 3) {
+                const wchar_t *p = wcschr(v + 2, L'\t');
+                wcpy(progs[nprog], p ? p + 1 : L"?", 120);
+            }
+            nprog++;
+        }
+    }
+    if (!nany) return;
+    wchar_t b[700];
+    if (tb_import_locked()) {
+        warn_add(ii, L"Ikonlinjens knapper i filen springes over (låst af din organisation).\n\n");
+        return;
+    }
+    if (nprog) {
+        _snwprintf(b, 700, L"Ikonlinjen i filen har %d knap(per), der starter programfiler:\n", nprog);
+        warn_add(ii, b);
+        for (int i = 0; i < nprog && i < 3; i++) { _snwprintf(b, 700, L"  • %s\n", progs[i]); warn_add(ii, b); }
+        warn_add(ii, L"De bekræftes stadig med fuld sti, hver gang de startes.\n\n");
+    } else if (nfile) {
+        _snwprintf(b, 700, L"Ikonlinjen i filen har %d knap(per), der åbner filer.\n\n", nfile);
+        warn_add(ii, b);
+    }
+    if (nbad) {
+        _snwprintf(b, 700, L"%d ugyldig(e) knap(per) på ikonlinjen i filen springes over.\n\n", nbad);
+        warn_add(ii, b);
+    }
+}
+
+/* ikonlinjens knapper: erstat hele listen, hvis filen har en – hver knap kontrolleres */
+static int tb_import_apply(ImpInfo *ii, const wchar_t *real, int *nbad)
+{
+    int any = 0;
+    for (int i = 1; i <= TB_MAX && !any; i++) {
+        wchar_t k[16];
+        _snwprintf(k, 16, L"Toolbar%d", i);
+        const wchar_t *v = ini_get(ii->ini, L"Settings", k);
+        any = v && v[0];
+    }
+    if (!any || tb_import_locked()) return 0;
+    int o = 0;
+    for (int i = 1; i <= TB_MAX; i++) {
+        wchar_t k[16], ok[16];
+        _snwprintf(k, 16, L"Toolbar%d", i);
+        const wchar_t *v = ini_get(ii->ini, L"Settings", k);
+        if (!v || !v[0]) continue;
+        if (wcslen(v) >= TB_LINE || !tb_line_ok(v)) { (*nbad)++; continue; }
+        _snwprintf(ok, 16, L"Toolbar%d", ++o);
+        WritePrivateProfileStringW(L"Settings", ok, v, real);
+    }
+    for (int i = o + 1; i <= TB_MAX; i++) {
+        wchar_t k[16];
+        _snwprintf(k, 16, L"Toolbar%d", i);
+        WritePrivateProfileStringW(L"Settings", k, NULL, real);
+    }
+    WritePrivateProfileStringW(L"Settings", L"ToolbarInit", L"1", real);
+    return o;
+}
+
 /* sikkerhedsindstillinger, som filen ville slå fra */
 static void find_downgrades(ImpInfo *ii)
 {
@@ -415,8 +498,15 @@ static void find_downgrades(ImpInfo *ii)
             warn_add(ii, b);
         }
     }
+    v = ini_get(ii->ini, L"Settings", L"ToolbarBlockPrograms");
+    if (v && g_set.tbBlockPrograms && _wtoi(v) == 0) {
+        wchar_t b[160];
+        _snwprintf(b, 160, L"%s  • Start aldrig programfiler fra ikonlinjen\n", n++ ? L"" : L"Indstillingerne i filen slår dette FRA:\n");
+        warn_add(ii, b);
+    }
     if (n) warn_add(ii, L"\n");
     ii->nDown = n;
+    tb_import_warn(ii);
 }
 
 /* læs og kontrollér en eksportfil. 0 = ok, ellers fejltekst i err */
@@ -557,12 +647,15 @@ static int imp_apply(ImpInfo *ii, int parts, const BYTE *key, wchar_t *sum, int 
             int n = ini_keys(ps, secs[i], &keys);
             for (int k = 0; k < n; k++) {
                 const wchar_t *v = ini_get(ii->ini, secs[i], keys[k]);
+                if (tb_key(keys[k]) || !_wcsicmp(keys[k], L"ToolbarInit")) { free(keys[k]); continue; }   /* nedenfor */
                 if (v && wcslen(v) < MAX_PATH) { WritePrivateProfileStringW(secs[i], keys[k], v, real); nset++; }
                 free(keys[k]);
             }
             free(keys);
         }
         ini_free(ps);
+        int tbbad = 0, tbn = tb_import_apply(ii, real, &tbbad);
+        if (tbn || tbbad) applogx(LC_SETTINGS, LOG_INFO, "Import: %d knap(per) på ikonlinjen, %d ugyldig(e) sprunget over", tbn, tbbad);
         settings_load();                                /* kontrollerer og retter værdierne */
         settings_save();
         changed = 1;

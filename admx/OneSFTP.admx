@@ -297,6 +297,24 @@
       <enabledValue><decimal value="1" /></enabledValue>
       <disabledValue><decimal value="0" /></disabledValue>
     </policy>
+    <policy name="Toolbar" class="Both" displayName="$(string.Toolbar)" explainText="$(string.Toolbar_Help)" key="Software\Policies\OneSFTP" valueName="Toolbar">
+      <parentCategory ref="CatGen" />
+      <supportedOn ref="SUPPORTED_Win10" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="ToolbarLocked" class="Both" displayName="$(string.ToolbarLocked)" explainText="$(string.ToolbarLocked_Help)" key="Software\Policies\OneSFTP" valueName="ToolbarLocked">
+      <parentCategory ref="CatGen" />
+      <supportedOn ref="SUPPORTED_Win10" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="ToolbarBlockPrograms" class="Both" displayName="$(string.ToolbarBlockPrograms)" explainText="$(string.ToolbarBlockPrograms_Help)" key="Software\Policies\OneSFTP" valueName="ToolbarBlockPrograms">
+      <parentCategory ref="CatSec" />
+      <supportedOn ref="SUPPORTED_Win10" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
     <policy name="ConnPanel" class="Both" displayName="$(string.ConnPanel)" explainText="$(string.ConnPanel_Help)" key="Software\Policies\OneSFTP" presentation="$(presentation.ConnPanel)">
       <parentCategory ref="CatCon" />
       <supportedOn ref="SUPPORTED_Win10" />

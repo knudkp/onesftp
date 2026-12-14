@@ -169,7 +169,7 @@ done
 clang -O2 -fstack-protector-strong -D_FORTIFY_SOURCE=2 -mguard=cf -municode -mwindows -static \
     -Wall -Wextra -Wno-unused-parameter -Wno-missing-field-initializers -Wno-unknown-pragmas \
     -I"$LIB/include" -I"$OSSL/include" -I"$ARC/include" -DLIBARCHIVE_STATIC -DLZMA_API_STATIC \
-    util.c local.c sites.c ini.c tls.c vault.c theme.c proto_ftp.c proto_ssh.c proto_dav.c proto_s3.c proto_azure.c proto_smb.c proto_tftp.c keyconv.c ppk.c enterprise.c glossary.c update.c export.c dnd.c logwin.c about.c tech.c importapp.c jobs.c dialogs.c colors.c lang.c lockscr.c arkiv.c ekstra.c ui.c onesftp_res.o loadcfg.o \
+    util.c local.c sites.c ini.c tls.c vault.c theme.c proto_ftp.c proto_ssh.c proto_dav.c proto_s3.c proto_azure.c proto_smb.c proto_tftp.c keyconv.c ppk.c enterprise.c glossary.c update.c export.c dnd.c logwin.c about.c tech.c importapp.c jobs.c dialogs.c colors.c lang.c lockscr.c arkiv.c ekstra.c ikonlinje.c ui.c onesftp_res.o loadcfg.o \
     -o OneSFTP.exe -L"$LIB/lib" -lssh2 -L"$OSSL/lib" -lcrypto -L"$ARC/lib" -larchive -lzstd -llzma -lbz2 -l$ZL $DL \
     -lws2_32 -lcomctl32 -lshlwapi -lole32 -luuid -lshell32 -lcomdlg32 -luser32 -lgdi32 -ladvapi32 -lssp \
     -fuse-ld=lld -Wl,--dynamicbase,--nxcompat,--high-entropy-va -Wl,--Xlink=-cetcompat

@@ -200,6 +200,16 @@ typedef struct Settings {
     int sndVol;                    /* lydstyrke for de indbyggede lyde (10-100 %) */
     wchar_t tabSave[2][16][700];   /* faneblade ved lukning: "L\tsti" eller "R\tforbindelse\tsti" */
     int tabCur[2];
+    /* 1.9.0: ikonlinjen (slået fra fra start) */
+#define TB_MAX  40
+#define TB_LINE 1024
+    int toolbar;                   /* vis ikonlinjen */
+    int tbSize;                    /* 0 lille, 1 mellem, 2 stor */
+    int tbText;                    /* tekst under ikonerne */
+    int tbLocked;                  /* knapperne kan ikke ændres */
+    int tbBlockPrograms;           /* programfiler startes aldrig fra ikonlinjen */
+    int tbInit;                    /* standardknapperne er lagt på (første gang linjen slås til) */
+    wchar_t tbItem[TB_MAX][TB_LINE];   /* "K\tnavn\ta\tb\tc" – se ikonlinje.c; aldrig adgangskoder */
 } Settings;
 extern Settings g_set;
 

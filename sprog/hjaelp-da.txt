@@ -121,6 +121,25 @@ EKSTRA FUNKTIONER (Indstillinger → Ekstra funktioner – alle er slået fra fr
                  til Alt+F4.
   Windows-besked når en lang overførsel er færdig, og OneSFTP ikke er i forgrunden.
 
+IKONLINJE (Vis → Ikonlinje, Indstillinger → Ikonlinje – slået fra fra start)
+  En linje med dine egne knapper under menuen. Første gang den slås til, har den
+  Forbind, Opdatér, Kopiér, Flyt, Ny mappe, Slet og Søg.
+  Tilføj      Træk filer og mapper (fra et panel eller Stifinder), forbindelser fra
+              Site Manager og menupunkter op på linjen. I Site Manager kan du også
+              højreklikke og vælge "Føj til ikonlinje".
+  Klik        Mappe: åbnes i det aktive panel (eller det lokale). Forbindelse:
+              forbindes (eller bruger panelet, der allerede er forbundet). Sted på en
+              server: forbindes og går til mappen/filen. Kommando: udføres. Fil: åbnes
+              med Windows.
+  Højreklik   Omdøb, Flyt til venstre/højre, Slet. Du kan også trække knapperne rundt
+              på linjen. Er der ikke plads, ligger resten under ».
+  Sikkerhed   Der gemmes aldrig adgangskoder på linjen – kun forbindelsens navn fra
+              Site Manager. Programfiler (.exe, .bat, .cmd, .ps1, .vbs, .js, .msi, .lnk
+              osv.) skal bekræftes med fuld sti, hver gang de startes, og kan slås helt
+              fra. Linjen gør intet af sig selv, når OneSFTP starter – kun når du klikker.
+              Knapperne følger med i eksport/import af indstillinger, og din organisation
+              kan slå linjen til/fra, låse knapperne og blokere programfiler (gruppepolitik).
+
 LYD (Indstillinger → Lyd)
   Små lyde ved færdig overførsel, fejl, forbindelse, afbrydelse og menuklik – vælg
   hver for sig, prøv med "Afspil" og vælg lydstyrken. Lydene findes også i Windows'

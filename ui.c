@@ -66,6 +66,7 @@ static int g_qvImg[2];                  /* hurtigvisningen viser lige nu et bill
 static int g_qvOn;
 static int g_connTarget = -1;          /* do_connect: dette panel i stedet for det sædvanlige */
 static char g_favPend[1024];        /* favorit: mappe, der skal åbnes, når forbindelsen er oprettet */
+static char g_favFocus[512];        /* ikonlinjen: fil, der skal markeres i den mappe */
 static HFONT g_qvFont;
 #define TIMER_QV       5
 #define TIMER_NOTIFY   0x5F7
@@ -101,6 +102,7 @@ static void ui_relang(void);
 static void cmd_portable(void);
 static void save_columns(Panel *p);
 static void layout(void);
+static void toolbar_show(void);
 static void split_set(int pm);
 static void panel_drivebtn(struct Panel *p);
 static void submit(Job *j);
@@ -1114,8 +1116,9 @@ static void on_job_done(Job *j)
         set_active(j->panel);
         SetFocus(p->hList);
         if (g_favPend[0]) {                            /* favorit på en server: gå til mappen */
-            if (strcmp(g_favPend, p->path)) panel_load(p, g_favPend, NULL);
+            if (strcmp(g_favPend, p->path) || g_favFocus[0]) panel_load(p, g_favPend, g_favFocus[0] ? g_favFocus : NULL);
             g_favPend[0] = 0;
+            g_favFocus[0] = 0;
         }
         set_status(L"Forbundet til %s", j->src->site.host);
         break;
@@ -2243,6 +2246,7 @@ static void apply_theme(void)
         InvalidateRect(P[i].hInfo, NULL, TRUE);
     }
     for (int i = 0; i < 8; i++) theme_control(g_hFbar[i], TC_BUTTON);
+    tb_restyle();
     theme_control(g_hStatus, TC_STATUS);
     if (g_hProg) theme_dialog(g_hProg);
     HMENU mb = GetMenu(g_hwndMain);
@@ -2266,6 +2270,8 @@ static void settings_changed(int oldTheme, int imported)
     if (g_set.snd[0] || g_set.snd[1] || g_set.snd[2] || g_set.snd[3] || g_set.snd[4]) sound_register();
     if (!g_set.quickView && g_qvOn) qv_toggle();
     tabs_apply();
+    tb_reload();                                      /* ikonlinjen: knapper, størrelse, tekst, til/fra */
+    toolbar_show();
     {                                                 /* menuerne viser kun de ekstra funktioner, der er slået til */
         HMENU old = GetMenu(g_hwndMain), m = LoadMenuW(g_hInst, MAKEINTRESOURCEW(IDR_MENU));
         if (m) { menu_prepare(m); SetMenu(g_hwndMain, m); if (old) DestroyMenu(old); }
@@ -3325,6 +3331,115 @@ static void fav_menu(void)
 
 void ui_apply_theme(void) { apply_theme(); }
 
+/* ================= Ikonlinjen (ikonlinje.c) – handlingerne ================= */
+static void tbh_command(int id) { PostMessageW(g_hwndMain, WM_COMMAND, (WPARAM)id, 0); }
+
+static void tbh_local_dir(const wchar_t *dir, const wchar_t *focus)
+{
+    char p8[1024], f8[512] = "";
+    w2ub(dir, p8, sizeof p8);
+    if (focus) w2ub(focus, f8, sizeof f8);
+    Panel *q = AP()->conn->islocal ? AP() : OP()->conn->islocal ? OP() : AP();
+    if (busy_check()) return;
+    if (!q->conn->islocal) panel_disconnect(q);
+    set_active(q->id);
+    panel_load(q, p8, f8[0] ? f8 : NULL);
+    SetFocus(q->hList);
+}
+
+/* forbindelse fra Site Manager (kun navnet er gemt på knappen); dir/file = sted på serveren */
+static void tbh_site(const wchar_t *site, const wchar_t *dir, const wchar_t *file)
+{
+    char p8[1024] = "", f8[512] = "";
+    if (dir) w2ub(dir, p8, sizeof p8);
+    if (file) w2ub(file, f8, sizeof f8);
+    if (busy_check()) return;
+    Panel *cand[2] = {AP(), OP()};
+    for (int k = 0; k < 2; k++) {                      /* allerede forbundet: brug det panel */
+        Panel *q = cand[k];
+        if (!q->conn->islocal && !q->depth && !wcscmp(q->conn->site.name, site)) {
+            set_active(q->id);
+            if (p8[0]) panel_load(q, p8, f8[0] ? f8 : NULL);
+            SetFocus(q->hList);
+            return;
+        }
+    }
+    Site s;
+    if (site_load(site, &s)) {
+        msg_info(g_hwndMain, L"Ikonlinje", L"Forbindelsen findes ikke længere i Site Manager.");
+        return;
+    }
+    if (dir) {
+        wcpy(s.rdir, dir, 512);
+        scpy(g_favPend, p8, sizeof g_favPend);
+        scpy(g_favFocus, f8, sizeof g_favFocus);
+    }
+    applog("Ikonlinje: forbinder til %ls", site);
+    do_connect(&s);
+    SecureZeroMemory(s.pass, sizeof s.pass);
+}
+
+static void tbh_changed(void) { settings_save(); }
+
+/* elementer trukket fra et panel op på ikonlinjen */
+static void tb_drop_from_panel(Panel *p, RFile *items, int n, int pos)
+{
+    if (!tb_editable()) { msg_info(g_hwndMain, L"Ikonlinje", L"Knapperne på ikonlinjen er låst og kan ikke ændres."); return; }
+    if (p->depth) { msg_info(g_hwndMain, L"Ikonlinje", L"Filer inde i et arkiv kan ikke lægges på ikonlinjen."); return; }
+    if (p->conn->islocal) {
+        if (!p->path[0]) return;
+        wchar_t **v = calloc((size_t)n, sizeof(wchar_t *));
+        int k = 0;
+        for (int i = 0; i < n && v; i++) {
+            char full[2048];
+            path_join(full, sizeof full, p->path, items[i].name, '\\');
+            v[k] = u2w(full);
+            if (v[k]) k++;
+        }
+        if (k) tb_add_local((const wchar_t *const *)v, k, pos);
+        for (int i = 0; i < k; i++) free(v[i]);
+        free(v);
+        return;
+    }
+    const wchar_t *site = p->conn->site.name;
+    Site chk;
+    int ok = site[0] && !site_load(site, &chk);
+    SecureZeroMemory(&chk, sizeof chk);
+    if (!ok) {
+        msg_info(g_hwndMain, L"Ikonlinje",
+                 L"Kun steder på forbindelser, der er gemt i Site Manager, kan lægges på ikonlinjen. Gem forbindelsen først.");
+        return;
+    }
+    char root[2] = {psep(p), 0};
+    const char *base = p->path[0] ? p->path : root;
+    wchar_t *dir = u2w(base);
+    for (int i = 0; i < n && dir; i++) {
+        wchar_t *nm = u2w(items[i].name);
+        if (!nm) continue;
+        int r;
+        if (items[i].isdir) {
+            char full[2048];
+            path_join(full, sizeof full, base, items[i].name, psep(p));
+            wchar_t *fw = u2w(full);
+            r = fw ? tb_add_remote(site, fw, NULL, pos < 0 ? -1 : pos + i) : -1;
+            free(fw);
+        } else r = tb_add_remote(site, dir, nm, pos < 0 ? -1 : pos + i);
+        free(nm);
+        if (r < 0) break;
+    }
+    free(dir);
+}
+
+static void toolbar_show(void)
+{
+    HWND t = tb_hwnd();
+    if (!t) return;
+    if (g_set.toolbar) tb_ensure_defaults();
+    ShowWindow(t, g_set.toolbar ? SW_SHOWNA : SW_HIDE);
+    tb_restyle();
+    layout();
+}
+
 /* ================= Kommandoafvikling ================= */
 static void sort_by(int col)
 {
@@ -3360,6 +3475,8 @@ static void menu_states(void)
     if (!mb) return;
     CheckMenuItem(mb, IDM_HIDDEN, g_set.showHidden ? MF_CHECKED : MF_UNCHECKED);
     CheckMenuItem(mb, IDM_QUICKVIEW, g_qvOn ? MF_CHECKED : MF_UNCHECKED);
+    CheckMenuItem(mb, IDM_TOOLBAR, g_set.toolbar ? MF_CHECKED : MF_UNCHECKED);
+    EnableMenuItem(mb, IDM_TOOLBAR, policy_locked(L"Toolbar") ? MF_GRAYED : MF_ENABLED);
     CheckMenuRadioItem(mb, IDM_THEME_LIGHT, IDM_THEME_USER, g_set.theme == TH_USER ? IDM_THEME_USER : IDM_THEME_LIGHT + g_set.theme,
                        MF_BYCOMMAND);
     CheckMenuItem(mb, IDM_PORTABLE, portable_active() ? MF_CHECKED : MF_UNCHECKED);
@@ -3408,6 +3525,7 @@ static void menu_prepare(HMENU m)
         mi.hbmpItem = lang_flag(l);
         SetMenuItemInfoW(m, (UINT)(IDM_LANG_DA + l), FALSE, &mi);
     }
+    tb_menu_style(m);                                  /* menupunkter kan trækkes op på ikonlinjen */
 }
 
 /* nyt sprog: menu, knapper, kolonner, statuslinje og titel med det samme; dialoger, når de åbnes */
@@ -3635,15 +3753,25 @@ static void do_command(int id)
         dlg_colors(g_hwndMain, apply_theme);
         apply_theme();
         break;
+    case IDM_TOOLBAR:
+        if (policy_locked(L"Toolbar")) { MessageBeep(MB_ICONWARNING); break; }
+        g_set.toolbar = !g_set.toolbar;
+        toolbar_show();
+        menu_prepare(GetMenu(g_hwndMain));
+        menu_states();
+        settings_save();
+        applogx(LC_SETTINGS, LOG_INFO, "Ikonlinjen er slået %s", g_set.toolbar ? "til" : "fra");
+        break;
     case IDM_APPEARANCE:
     case IDM_SETTINGS:
+    case IDM_TBSETTINGS:
     case IDM_IMPORT: {
         int oldTheme = g_set.theme;
         wchar_t oldLang[8];
         wcpy(oldLang, g_set.language, 8);
         Ini *before = portable_settings();
         int r = id == IDM_SETTINGS ? dlg_settings(g_hwndMain) : id == IDM_APPEARANCE ? dlg_settings_at(g_hwndMain, 1)
-              : cfg_import(g_hwndMain) ? 2 : 0;
+              : id == IDM_TBSETTINGS ? dlg_settings_at(g_hwndMain, 4) : cfg_import(g_hwndMain) ? 2 : 0;
         if (r == 3) {                                  /* backup gendannet: genstart med de gendannede data */
             ini_free(before);
             relaunch_self();
@@ -3931,7 +4059,9 @@ static void layout(void)
     int parts[2] = {(r.right * 55) / 100, -1};
     SendMessageW(g_hStatus, SB_SETPARTS, 2, (LPARAM)parts);
     int fh = S(28), ph = S(24), ih = S(20), gap = S(4);
-    int top = gap, bottom = r.bottom - sh - fh - gap;
+    int th = tb_height();                                      /* ikonlinjen øverst (0 = skjult) */
+    if (tb_hwnd()) MoveWindow(tb_hwnd(), 0, 0, r.right, th, TRUE);
+    int top = th + gap, bottom = r.bottom - sh - fh - gap;
     int lw = split_left_width(r.right), sw = S(SPLIT_W);
     g_splitRc.left = gap + lw;
     g_splitRc.right = gap + lw + sw;
@@ -4107,6 +4237,15 @@ static void create_ui(HWND h)
     g_hStatus = CreateWindowExW(0, STATUSCLASSNAMEW, L"", WS_CHILD | WS_VISIBLE | SBARS_SIZEGRIP, 0, 0, 0, 0, h, NULL, g_hInst, NULL);
     apply_fonts();
     g_hProg = dlgcreate(IDD_PROGRESS, h, prog_proc, 0);
+    {                                                          /* ikonlinjen: ingen fil- eller netværksadgang her */
+        static TbHooks th;
+        th.hwnd = h;
+        th.command = tbh_command;
+        th.local_dir = tbh_local_dir;
+        th.site = tbh_site;
+        th.changed = tbh_changed;
+        if (tb_create(h, &th) && g_set.toolbar) ShowWindow(tb_hwnd(), SW_SHOWNA);
+    }
     menu_prepare(GetMenu(h));
     menu_states();
     static const ScrLockHooks hk = {lock_after_unlock, lock_progress};
@@ -4349,6 +4488,7 @@ static struct { RFile *items; int n, side; } g_dnd;
 /* hvilket panel ligger under punktet (skærmkoordinater)? -1 = intet */
 static int dnd_hit(POINT pt)
 {
+    if (tb_hit_screen(pt)) return tb_editable() ? 2 : -1;     /* ikonlinjen */
     for (int i = 0; i < 2; i++) {
         HWND w[3] = {P[i].hList, P[i].hPath, P[i].hInfo};
         for (int k = 0; k < 3; k++) {
@@ -4405,15 +4545,36 @@ static void dnd_panel_drop(int src, int move)
     int n = g_dnd.n;
     g_dnd.items = NULL;
     g_dnd.n = 0;
+
     if (busy_check()) { free_sel(items, n); return; }
     applog("Sluppet på %s panel: %s %d element(er)", src ? "venstre" : "højre", move ? "flyt" : "kopiér", n);
     set_active(src);
     cmd_copy_items(move, 0, items, n);
 }
 
+/* panelets elementer sluppet på ikonlinjen: bliver knapper – intet kopieres */
+static void dnd_toolbar_drop(int src, POINT pt)
+{
+    tb_hover(NULL);
+    if (!g_dnd.items || g_dnd.side != src) return;
+    RFile *items = g_dnd.items;
+    int n = g_dnd.n;
+    g_dnd.items = NULL;
+    g_dnd.n = 0;
+    tb_drop_from_panel(&P[src], items, n, tb_drop_index(pt));
+    free_sel(items, n);
+}
+
 /* filer sluppet fra Stifinder (eller et andet program) */
 static void on_drop_files(DndFiles *df)
 {
+    if (df->side == 2) {                                       /* på ikonlinjen: knapper til filerne/mapperne */
+        if (!tb_editable()) msg_info(g_hwndMain, L"Ikonlinje", L"Knapperne på ikonlinjen er låst og kan ikke ændres.");
+        else tb_add_local((const wchar_t *const *)df->v, df->n, tb_drop_index(df->pt));
+        tb_hover(NULL);
+        dnd_files_free(df);
+        return;
+    }
     Panel *p = &P[df->side];
     if (!df->n || busy_check() || (p->conn->islocal && !p->path[0]) || !arc_big_check(p->conn)) { dnd_files_free(df); return; }
     Job *j = job_new(J_COPY);
@@ -4466,6 +4627,7 @@ static void on_drop(HDROP hd)
     DndFiles *df = side >= 0 && n ? calloc(1, sizeof *df) : NULL;
     if (df) {
         df->side = side;
+        df->pt = pt;
         df->v = calloc(n, sizeof(wchar_t *));
         for (UINT i = 0; i < n && df->v; i++) {
             UINT l = DragQueryFileW(hd, i, NULL, 0);
@@ -4643,7 +4805,10 @@ static LRESULT CALLBACK wnd_proc(HWND h, UINT m, WPARAM w, LPARAM l)
         on_drop((HDROP)w);
         return 0;
     case WM_APP_DND:
-        dnd_panel_drop((int)w, (int)l);
+        if (w & DND_TOOLBAR) {
+            POINT pt = {(short)LOWORD(l), (short)HIWORD(l)};
+            dnd_toolbar_drop((int)(w & 1), pt);
+        } else dnd_panel_drop((int)w, (int)l);
         return 0;
     case WM_DEVICECHANGE:
         if ((w == DBT_DEVICEARRIVAL || w == DBT_DEVICEREMOVECOMPLETE) && l &&
@@ -4653,6 +4818,17 @@ static LRESULT CALLBACK wnd_proc(HWND h, UINT m, WPARAM w, LPARAM l)
     case WM_APP_DNDFILES:
         on_drop_files((DndFiles *)l);
         return 0;
+    case WM_MENUDRAG: {                                         /* menupunkt trækkes mod ikonlinjen */
+        UINT id = GetMenuItemID((HMENU)l, (int)w);
+        if (id == (UINT)-1 || !tb_cmd_valid((int)id) || !g_set.toolbar || !tb_editable()) return MND_CONTINUE;
+        PostMessageW(h, WM_APP_TBMENUDRAG, (WPARAM)id, 0);
+        return MND_ENDMENU;
+    }
+    case WM_APP_TBMENUDRAG: {
+        int pos = tb_track_drag(h);
+        if (pos >= 0) tb_add_cmd((int)w, pos);
+        return 0;
+    }
     case WM_TIMER:
         if (w == TIMER_QV) { qv_update(); return 0; }
         if (w == TIMER_NOTIFY) { KillTimer(h, TIMER_NOTIFY); notify_clear(); return 0; }
@@ -5797,6 +5973,123 @@ static int run_enterprisetest(const wchar_t *logpath)
     return t_ok ? 0 : 1;
 }
 
+/* ikonlinjen (OneSFTP.exe /toolbartest logfil) */
+static void tb_check(int ok, const char *what) { CHECK(ok, "%s", what); }
+
+static int run_toolbartest(const wchar_t *logpath)
+{
+    g_testmode = 1;
+    g_logfile = wfopen_own(logpath, L"wb", 1);
+    applog("=== OneSFTP %s ikonlinje-test ===", APP_VER_A);
+    wchar_t tmp[MAX_PATH], H[MAX_PATH], B2[MAX_PATH], ini[MAX_PATH], def[MAX_PATH], xf[MAX_PATH], sum[1600];
+    GetTempPathW(MAX_PATH, tmp);
+    _snwprintf(H, MAX_PATH, L"%sonesftp_tb_%lu", tmp, (unsigned long)GetCurrentProcessId());
+    _snwprintf(B2, MAX_PATH, L"%s\\pcB", H);
+    CreateDirectoryW(H, NULL);
+    CreateDirectoryW(B2, NULL);
+    SetEnvironmentVariableW(L"ONESFTP_HOME", H);
+    SetEnvironmentVariableW(L"ONESFTP_NOPOLICY", L"1");
+    _snwprintf(ini, MAX_PATH, L"%s\\settings.ini", H);
+    _snwprintf(def, MAX_PATH, L"%s\\standard.ini", H);
+    _snwprintf(xf, MAX_PATH, L"%s\\eksport.onesftp", H);
+    settings_load();
+    /* --- knapperne: fortolkning og kontrol --- */
+    CHECK(tb_selftest(tb_check), "ikonlinjens egen kontrol");
+    /* --- standard: slået fra, ingen knapper før den slås til --- */
+    CHECK(!g_set.toolbar && !g_set.tbInit && !g_set.tbItem[0][0], "ikonlinjen er slået fra fra start");
+    CHECK(!g_set.tbBlockPrograms && !g_set.tbLocked && g_set.tbSize == 1 && !g_set.tbText, "standardværdier");
+    /* --- gem og læs --- */
+    tb_defaults(g_set.tbItem, TB_MAX);
+    wcpy(g_set.tbItem[7], L"F\tNoter\tC:\\Data\\noter.txt", TB_LINE);
+    wcpy(g_set.tbItem[8], L"F\t\tC:\\Værktøj\\opsæt.exe", TB_LINE);
+    wcpy(g_set.tbItem[9], L"S\t\tKunde – web", TB_LINE);
+    wcpy(g_set.tbItem[10], L"R\tLog\tKunde – web\t/var/log\terror.log", TB_LINE);
+    g_set.toolbar = 1;
+    g_set.tbInit = 1;
+    g_set.tbSize = 2;
+    settings_save();
+    memset(g_set.tbItem, 0, sizeof g_set.tbItem);
+    settings_load();
+    CHECK(g_set.toolbar && g_set.tbInit && g_set.tbSize == 2 && !wcscmp(g_set.tbItem[9], L"S\t\tKunde – web") &&
+          !wcscmp(g_set.tbItem[8], L"F\t\tC:\\Værktøj\\opsæt.exe"), "knapperne gemmes og læses (også æøå)");
+    {
+        wchar_t raw[TB_LINE];
+        GetPrivateProfileStringW(L"Settings", L"Toolbar10", L"", raw, TB_LINE, ini);
+        CHECK(!wcscmp(raw, L"S\t\tKunde – web"), "en forbindelse gemmes kun med navnet fra Site Manager");
+    }
+    CHECK(tb_line_ok(g_set.tbItem[0]) && tb_line_ok(g_set.tbItem[10]) && !tb_line_ok(L"F\t\tnoter.txt"), "gyldige og ugyldige knapper kendes");
+    CHECK(tb_line_is_program(g_set.tbItem[8]) && !tb_line_is_program(g_set.tbItem[7]), "programfil-knap kendes");
+    /* --- fælles standardfil: kan ikke lægge knapper på (fx et program at køre) --- */
+    const char *D = "\xEF\xBB\xBF[Settings]\r\nToolbar11=F\t\tC:\\ondt.exe\r\nToolbar12=F\t\tC:\\ondt2.exe\r\n"
+                    "ToolbarBlockPrograms=1\r\n";
+    t_write(def, D, strlen(D));
+    WritePrivateProfileStringW(L"System", L"DefaultsFile", def, ini);
+    defaults_reset();
+    settings_load();
+    int bad = 0;
+    for (int i = 0; i < TB_MAX; i++) bad |= wcsstr(g_set.tbItem[i], L"ondt") != NULL;
+    CHECK(!bad, "standardfilen kan ikke lægge knapper på ikonlinjen");
+    CHECK(g_set.tbBlockPrograms == 1, "standardfilen kan stramme: Start aldrig programfiler");
+    WritePrivateProfileStringW(L"System", L"DefaultsFile", NULL, ini);
+    defaults_reset();
+    settings_load();
+    /* --- politikker --- */
+    SetEnvironmentVariableW(L"ONESFTP_TESTPOLICY", L"Toolbar=0;ToolbarLocked=1;ToolbarBlockPrograms=1");
+    settings_load();
+    CHECK(!g_set.toolbar && g_set.tbLocked && g_set.tbBlockPrograms, "politik slår ikonlinjen fra, låser og blokerer programmer");
+    CHECK(policy_locked(L"Toolbar") && policy_locked_ctl(IDC_S_TBON) && policy_locked_ctl(IDC_S_TBLOCK) && policy_locked_ctl(IDC_S_TBBLOCK),
+          "felterne er låst i Indstillinger");
+    WritePrivateProfileStringW(L"Settings", L"Toolbar", L"1", ini);
+    settings_load();
+    CHECK(!g_set.toolbar, "brugerens settings.ini kan ikke omgå politikken");
+    SetEnvironmentVariableW(L"ONESFTP_TESTPOLICY", NULL);
+    settings_load();
+    CHECK(g_set.toolbar && !g_set.tbLocked, "uden politik gælder brugerens eget valg igen");
+    /* --- eksport og import --- */
+    wcpy(g_set.tbItem[11], L"F\t\tC:\\a\\..\\b.exe", TB_LINE);              /* ugyldig – skal sorteres fra ved import */
+    settings_save();
+    CHECK(cfg_export_file(xf, 1, NULL, sum, 1600) == 0, "indstillinger med ikonlinjen eksporteret");
+    {
+        size_t n;
+        char *x = t_read(xf, &n);
+        CHECK(x && strstr(x, "Toolbar1=") && strstr(x, "Toolbar=1"), "ikonlinjen er med i eksporten");
+        free(x);
+    }
+    SetEnvironmentVariableW(L"ONESFTP_HOME", B2);
+    settings_load();
+    CHECK(!g_set.toolbar && !g_set.tbItem[0][0], "pc B starter uden ikonlinje");
+    int ns = 0, nh = 0, np = 0;
+    CHECK(cfg_import_info(xf, sum, 1600, &ns, &nh, &np) == 0 && wcsstr(sum, L"programfiler") && wcsstr(sum, L"opsæt.exe") &&
+          wcsstr(sum, L"ugyldig"), "importen advarer om programfil-knapper og ugyldige knapper");
+    g_set.tbBlockPrograms = 1;
+    settings_save();
+    cfg_import_info(xf, sum, 1600, &ns, &nh, &np);
+    CHECK(wcsstr(sum, L"Start aldrig programfiler fra ikonlinjen") != NULL, "importen advarer, når den slår programblokering fra");
+    CHECK(cfg_import_file(xf, 1, NULL, sum, 1600) == 0, "importeret");
+    int nprog = 0, nbad = 0, nitems = 0;
+    for (int i = 0; i < TB_MAX; i++) {
+        if (!g_set.tbItem[i][0]) continue;
+        nitems++;
+        nbad += !tb_line_ok(g_set.tbItem[i]);
+        nprog += tb_line_is_program(g_set.tbItem[i]);
+    }
+    CHECK(g_set.toolbar && nitems == 11 && !nbad && nprog == 1, "gyldige knapper importeret, ugyldig sorteret fra (%d knapper)", nitems);
+    /* låst af politik: importen ændrer ikke knapperne */
+    for (int i = 0; i < TB_MAX; i++) g_set.tbItem[i][0] = 0;
+    wcpy(g_set.tbItem[0], L"C\t\t1043", TB_LINE);
+    settings_save();
+    SetEnvironmentVariableW(L"ONESFTP_TESTPOLICY", L"ToolbarLocked=1");
+    settings_load();
+    cfg_import_file(xf, 1, NULL, sum, 1600);
+    CHECK(!wcscmp(g_set.tbItem[0], L"C\t\t1043") && !g_set.tbItem[1][0], "låst af politik: importen ændrer ikke knapperne");
+    SetEnvironmentVariableW(L"ONESFTP_TESTPOLICY", NULL);
+    SetEnvironmentVariableW(L"ONESFTP_NOPOLICY", NULL);
+    SetEnvironmentVariableW(L"ONESFTP_HOME", NULL);
+    rm_tree(H);
+    applog("TEST RESULTAT: %s", t_ok ? "OK" : "FEJL");
+    return t_ok ? 0 : 1;
+}
+
 static int run_portabletest(const wchar_t *logpath)
 {
     g_testmode = 1;
@@ -6390,6 +6683,7 @@ int WINAPI wWinMain(HINSTANCE hi, HINSTANCE prev, PWSTR cmdline, int show)
     if (argc >= 3 && !_wcsicmp(argv[1], L"/langtest")) return run_langtest(argv[2]);
     if (argc >= 3 && !_wcsicmp(argv[1], L"/portabletest")) return run_portabletest(argv[2]);
     if (argc >= 3 && !_wcsicmp(argv[1], L"/enterprisetest")) return run_enterprisetest(argv[2]);
+    if (argc >= 3 && !_wcsicmp(argv[1], L"/toolbartest")) return run_toolbartest(argv[2]);
     if (argc >= 3 && !_wcsicmp(argv[1], L"/archivetest")) return run_archivetest(argv[2]);
     lang_init();                                       /* selvtestene kører på dansk; programmet på det valgte sprog */
     for (int i = 1; i < argc; i++)                     /* administrator: registrér OneSFTP i Windows' hændelseslog */
@@ -6494,7 +6788,7 @@ int WINAPI wWinMain(HINSTANCE hi, HINSTANCE prev, PWSTR cmdline, int show)
     init_panels();
     if (g_set.tabs) { tabs_apply(); tabs_restore(); }   /* faneblade (ekstra funktion), husket fra sidst */
     {
-        DndCallbacks cb = {h, dnd_hit};
+        DndCallbacks cb = {h, dnd_hit, tb_hover};
         if (dnd_init(&cb)) DragAcceptFiles(h, TRUE);  /* reserve: kun slip fra Stifinder */
     }
     ShowWindow(h, g_set.maximized ? SW_SHOWMAXIMIZED : show);

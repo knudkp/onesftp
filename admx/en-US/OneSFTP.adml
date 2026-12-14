@@ -108,6 +108,12 @@
       <string id="KeepTime_Help">The setting is locked in OneSFTP.</string>
       <string id="Recycle">Delete to Recycle Bin</string>
       <string id="Recycle_Help">The setting is locked in OneSFTP.</string>
+      <string id="Toolbar">Icon bar</string>
+      <string id="Toolbar_Help">Enabled: the icon bar is shown and cannot be hidden. Disabled: the icon bar is off and cannot be turned on. The setting is locked in OneSFTP.</string>
+      <string id="ToolbarLocked">Lock the icon bar buttons</string>
+      <string id="ToolbarLocked_Help">The user cannot add, move, rename or delete buttons. The setting is locked in OneSFTP.</string>
+      <string id="ToolbarBlockPrograms">Never start program files from the icon bar</string>
+      <string id="ToolbarBlockPrograms_Help">Buttons with .exe, .bat, .cmd, .ps1, .vbs, .js, .msi, .lnk etc. cannot be started. When disabled, every start must still be confirmed with the full path. The setting is locked in OneSFTP.</string>
       <string id="ConnPanel">Panel for new connections</string>
       <string id="ConnPanel_Help">The setting is locked in OneSFTP.</string>
       <string id="ConnPanel_0">Right</string>

@@ -86,6 +86,7 @@ BEGIN
     BEGIN
         MENUITEM "&Skjulte filer\tCtrl+Alt+H", IDM_HIDDEN
         MENUITEM "&Hurtigvisning\tCtrl+Q", IDM_QUICKVIEW
+        MENUITEM "&Ikonlinje", IDM_TOOLBAR
         MENUITEM SEPARATOR
         MENUITEM "Sortér efter &navn\tCtrl+F3", IDM_SORT_NAME
         MENUITEM "Sortér efter &endelse\tCtrl+F4", IDM_SORT_EXT
@@ -337,6 +338,23 @@ BEGIN
     AUTOCHECKBOX    "Hurtigvisning", IDC_S_FQV, 26, 194, 300, 10
     LTEXT           "Ctrl+Q: det andet panel viser filen under markøren (tekst, billede eller hex). Afslut flytter til Alt+F4.", IDC_S_FN4, 38, 206, 290, 18
     LTEXT           "Alle ekstra funktioner er slået fra fra start, og deres tastaturgenveje virker kun, når de er slået til.", IDC_S_FN5, 26, 232, 300, 18
+
+    /* Generelt → Ikonlinje (fra fra start) */
+    AUTOCHECKBOX    "Vis ikonlinjen under menuen", IDC_S_TBON, 26, 78, 300, 10
+    LTEXT           "Ikonstørrelse:", IDC_S_TBSIZEL, 26, 96, 80, 9
+    COMBOBOX        IDC_S_TBSIZE, 112, 94, 100, 60, CBS_DROPDOWNLIST | WS_TABSTOP
+    AUTOCHECKBOX    "Vis tekst under ikonerne", IDC_S_TBTEXT, 26, 114, 300, 10
+    LTEXT           "Knapper på linjen:", IDC_S_TBLISTL, 26, 132, 200, 9
+    LISTBOX         IDC_S_TBLIST, 26, 143, 220, 104, LBS_NOTIFY | LBS_NOINTEGRALHEIGHT | WS_VSCROLL | WS_HSCROLL | WS_TABSTOP
+    PUSHBUTTON      "&Op", IDC_S_TBUP, 252, 143, 74, 14
+    PUSHBUTTON      "&Ned", IDC_S_TBDOWN, 252, 161, 74, 14
+    PUSHBUTTON      "&Omdøb...", IDC_S_TBREN, 252, 179, 74, 14
+    PUSHBUTTON      "&Slet", IDC_S_TBDEL, 252, 197, 74, 14
+    PUSHBUTTON      "&Tilføj kommando...", IDC_S_TBADD, 252, 215, 74, 14
+    PUSHBUTTON      "N&ulstil til standard", IDC_S_TBRESET, 252, 233, 74, 14
+    AUTOCHECKBOX    "&Lås knapperne (kan ikke tilføjes, flyttes, omdøbes eller slettes)", IDC_S_TBLOCK, 26, 254, 300, 10
+    AUTOCHECKBOX    "Start &aldrig programfiler fra ikonlinjen", IDC_S_TBBLOCK, 26, 268, 300, 10
+    LTEXT           "Træk filer, mapper, forbindelser fra Site Manager og menupunkter op på linjen. Adgangskoder gemmes aldrig på linjen – kun forbindelsens navn. Programfiler (.exe, .bat, .ps1, .lnk ...) skal bekræftes med fuld sti, hver gang de startes.", IDC_S_TBNOTE, 26, 284, 300, 36
 
     /* Generelt → Sprog og format */
     LTEXT           "Sprog:", IDC_S_LL1, 26, 78, 80, 9

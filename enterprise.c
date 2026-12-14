@@ -67,6 +67,9 @@ static const PolDef POL[] = {
     {L"LimitUpKB", &g_set.limitUpKB, 0, 1000000, 0, IDC_S_LIMUP, L"Maks. upload"},
     {L"LimitDownKB", &g_set.limitDownKB, 0, 1000000, 0, IDC_S_LIMDN, L"Maks. download"},
     {L"UploadPermMode", &g_set.upPermMode, 0, 2, 0, IDC_S_PERMMODE, L"Rettigheder ved upload"},
+    {L"Toolbar", &g_set.toolbar, 0, 1, 0, IDC_S_TBON, L"Ikonlinje"},
+    {L"ToolbarLocked", &g_set.tbLocked, 0, 1, 1, IDC_S_TBLOCK, L"Lås knapperne på ikonlinjen"},
+    {L"ToolbarBlockPrograms", &g_set.tbBlockPrograms, 0, 1, 1, IDC_S_TBBLOCK, L"Start aldrig programfiler fra ikonlinjen"},
 };
 #define NPOL ((int)(sizeof POL / sizeof POL[0]))
 static unsigned char g_locked[NPOL];
@@ -348,6 +351,7 @@ int defaults_str(const wchar_t *sec, const wchar_t *key, wchar_t *out, int cap)
     const wchar_t *v = def_get(sec, key);
     if (!v) return 0;
     if (!wcscmp(key, L"Editor")) return 0;                /* et program at køre: kun fra politik eller brugeren selv */
+    if (!_wcsnicmp(key, L"Toolbar", 7) && key[7] >= L'0' && key[7] <= L'9') return 0;   /* ikonlinjens knapper: kun brugerens egne */
     if (!wcscmp(key, L"UploadFilePerm") || !wcscmp(key, L"UploadDirPerm")) {
         unsigned p = (unsigned)wcstoul(v, NULL, 8);
         if (p & 022) return 0;                             /* aldrig skrivbart for gruppe/alle via standardfilen */

@@ -456,5 +456,25 @@
 #define IDC_S_FN4          795
 #define IDC_S_FN5          796
 
+/* 1.9.0: ikonlinjen */
+#define IDM_TOOLBAR        1200   /* Vis → Ikonlinje (til/fra) */
+#define IDM_TBSETTINGS     1201   /* Indstillinger → Ikonlinje */
+#define IDM_TBADDSITE      1202   /* Site Manager: Føj til ikonlinje */
+#define IDC_TOOLBAR        1600   /* selve linjen */
+#define IDC_S_TBON         1601
+#define IDC_S_TBSIZEL      1602
+#define IDC_S_TBSIZE       1603
+#define IDC_S_TBTEXT       1604
+#define IDC_S_TBLISTL      1605
+#define IDC_S_TBLIST       1606
+#define IDC_S_TBUP         1607
+#define IDC_S_TBDOWN       1608
+#define IDC_S_TBREN        1609
+#define IDC_S_TBDEL        1610
+#define IDC_S_TBADD        1611
+#define IDC_S_TBRESET      1612
+#define IDC_S_TBLOCK       1613
+#define IDC_S_TBBLOCK      1614
+#define IDC_S_TBNOTE       1615
 
 #endif

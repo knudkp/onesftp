@@ -108,6 +108,12 @@
       <string id="KeepTime_Help">Indstillingen låses i OneSFTP.</string>
       <string id="Recycle">Slet til papirkurven</string>
       <string id="Recycle_Help">Indstillingen låses i OneSFTP.</string>
+      <string id="Toolbar">Ikonlinje</string>
+      <string id="Toolbar_Help">Slået til: ikonlinjen vises og kan ikke skjules. Slået fra: ikonlinjen er slået fra og kan ikke slås til. Indstillingen låses i OneSFTP.</string>
+      <string id="ToolbarLocked">Lås knapperne på ikonlinjen</string>
+      <string id="ToolbarLocked_Help">Brugeren kan ikke tilføje, flytte, omdøbe eller slette knapper. Indstillingen låses i OneSFTP.</string>
+      <string id="ToolbarBlockPrograms">Start aldrig programfiler fra ikonlinjen</string>
+      <string id="ToolbarBlockPrograms_Help">Knapper med .exe, .bat, .cmd, .ps1, .vbs, .js, .msi, .lnk osv. kan ikke startes. Slået fra skal hver start stadig bekræftes med fuld sti. Indstillingen låses i OneSFTP.</string>
       <string id="ConnPanel">Panel til nye forbindelser</string>
       <string id="ConnPanel_Help">Indstillingen låses i OneSFTP.</string>
       <string id="ConnPanel_0">Højre</string>

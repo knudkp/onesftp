@@ -191,6 +191,11 @@ static DWORD effect_for(DTgt *t, POINTL pt, DWORD keys, DWORD allowed)
     int side = g_cb.hit ? g_cb.hit(p) : -1;
     if (side < 0) return DROPEFFECT_NONE;
     DWORD e;
+    if (side == 2) {                    /* ikonlinjen: der laves en knap – intet kopieres eller flyttes */
+        if (t->srcSide < 0 && !t->hasFiles) return DROPEFFECT_NONE;
+        if (allowed & DROPEFFECT_LINK) return DROPEFFECT_LINK;
+        return allowed & DROPEFFECT_COPY;
+    }
     if (t->srcSide >= 0) {
         if (side == t->srcSide) return DROPEFFECT_NONE;
         e = (keys & MK_SHIFT) ? DROPEFFECT_MOVE : DROPEFFECT_COPY;
@@ -220,14 +225,23 @@ static HRESULT STDMETHODCALLTYPE dt_enter(IDropTarget *it, IDataObject *d, DWORD
     FORMATETC f = {CF_HDROP, NULL, DVASPECT_CONTENT, -1, TYMED_HGLOBAL};
     t->hasFiles = d->lpVtbl->QueryGetData(d, &f) == S_OK;
     *eff = effect_for(t, pt, keys, *eff);
+    POINT p = {pt.x, pt.y};
+    if (g_cb.hover) g_cb.hover(*eff != DROPEFFECT_NONE ? &p : NULL);
     return S_OK;
 }
 static HRESULT STDMETHODCALLTYPE dt_over(IDropTarget *it, DWORD keys, POINTL pt, DWORD *eff)
 {
     *eff = effect_for((DTgt *)it, pt, keys, *eff);
+    POINT p = {pt.x, pt.y};
+    if (g_cb.hover) g_cb.hover(*eff != DROPEFFECT_NONE ? &p : NULL);
     return S_OK;
 }
-static HRESULT STDMETHODCALLTYPE dt_leave(IDropTarget *it) { (void)it; return S_OK; }
+static HRESULT STDMETHODCALLTYPE dt_leave(IDropTarget *it)
+{
+    (void)it;
+    if (g_cb.hover) g_cb.hover(NULL);
+    return S_OK;
+}
 static HRESULT STDMETHODCALLTYPE dt_drop(IDropTarget *it, IDataObject *d, DWORD keys, POINTL pt, DWORD *eff)
 {
     DTgt *t = (DTgt *)it;
@@ -235,7 +249,13 @@ static HRESULT STDMETHODCALLTYPE dt_drop(IDropTarget *it, IDataObject *d, DWORD 
     POINT p = {pt.x, pt.y};
     int side = g_cb.hit ? g_cb.hit(p) : -1;
     *eff = DROPEFFECT_NONE;
+    if (g_cb.hover) g_cb.hover(NULL);
     if (e == DROPEFFECT_NONE || side < 0) return S_OK;
+    if (side == 2 && t->srcSide >= 0) {  /* panel → ikonlinjen: knapperne laves efter trækket */
+        PostMessageW(g_cb.hwnd, WM_APP_DND, (WPARAM)t->srcSide | DND_TOOLBAR, MAKELPARAM((short)p.x, (short)p.y));
+        *eff = DROPEFFECT_LINK & e ? DROPEFFECT_LINK : DROPEFFECT_COPY;   /* kilden sletter aldrig noget */
+        return S_OK;
+    }
     if (t->srcSide >= 0) {
         /* vores eget panel: selve kopieringen startes, når trækket er slut (ingen dialoger midt i OLE) */
         PostMessageW(g_cb.hwnd, WM_APP_DND, (WPARAM)t->srcSide, e == DROPEFFECT_MOVE);
@@ -251,6 +271,7 @@ static HRESULT STDMETHODCALLTYPE dt_drop(IDropTarget *it, IDataObject *d, DWORD 
     DndFiles *df = n ? calloc(1, sizeof *df) : NULL;
     if (df) {
         df->side = side;
+        df->pt = p;
         df->v = calloc(n, sizeof(wchar_t *));
         for (UINT i = 0; i < n && df->v; i++) {
             UINT l = DragQueryFileW(hd, i, NULL, 0);

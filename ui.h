@@ -41,9 +41,13 @@ HWND log_window_hwnd(void);
 int  log_export_file(const wchar_t *path, int csv, int onlyShown);
 /* dnd.c: træk og slip */
 #define WM_APP_DND       (WM_APP + 42)   /* wParam = kildepanel, lParam = 1: flyt */
+                                         /* wParam | DND_TOOLBAR: sluppet på ikonlinjen, lParam = punktet (skærm) */
+#define DND_TOOLBAR      0x100
 #define WM_APP_DNDFILES  (WM_APP + 43)   /* lParam = DndFiles* (frigives af modtageren) */
-typedef struct DndCallbacks { HWND hwnd; int (*hit)(POINT screen); } DndCallbacks;
-typedef struct DndFiles { int side, n; wchar_t **v; } DndFiles;
+#define WM_APP_TBMENUDRAG (WM_APP + 44)  /* wParam = menupunkt trukket ud af menuen mod ikonlinjen */
+/* hit: 0/1 = panel, 2 = ikonlinjen, -1 = intet. hover: træk over vinduet (NULL = forladt) */
+typedef struct DndCallbacks { HWND hwnd; int (*hit)(POINT screen); void (*hover)(const POINT *screen); } DndCallbacks;
+typedef struct DndFiles { int side, n; wchar_t **v; POINT pt; } DndFiles;
 int   dnd_init(const DndCallbacks *cb);
 void  dnd_done(void);
 DWORD dnd_drag(int side, const wchar_t *const *files, int n);
@@ -120,6 +124,42 @@ int  scrlock_choose_code(HWND owner);
 
 #include "lang.h"
 
+
+/* ikonlinjen (ikonlinje.c) */
+typedef struct TbHooks {
+    HWND hwnd;                                                            /* hovedvinduet */
+    void (*command)(int id);                                              /* menukommando */
+    void (*local_dir)(const wchar_t *dir, const wchar_t *focus);          /* lokal mappe */
+    void (*site)(const wchar_t *site, const wchar_t *dir, const wchar_t *file);   /* forbindelse (+ sted) */
+    void (*changed)(void);                                                /* knapperne er ændret: gem */
+} TbHooks;
+HWND tb_create(HWND parent, const TbHooks *hooks);
+HWND tb_hwnd(void);
+int  tb_height(void);                 /* 0 når linjen er skjult */
+void tb_relayout(void);
+void tb_restyle(void);                /* tema/størrelse/tekst er ændret */
+void tb_reload(void);                 /* g_set.tbItem er ændret udefra (import, Indstillinger) */
+void tb_ensure_defaults(void);
+int  tb_defaults(wchar_t (*out)[TB_LINE], int max);
+int  tb_editable(void);
+int  tb_hit_screen(POINT screen);
+void tb_hover(const POINT *screen);   /* NULL = træk forladt */
+int  tb_drop_index(POINT screen);
+int  tb_add_cmd(int id, int pos);
+int  tb_add_site(const wchar_t *site, int pos);
+int  tb_add_local(const wchar_t *const *paths, int n, int pos);
+int  tb_add_remote(const wchar_t *site, const wchar_t *dir, const wchar_t *file, int pos);
+int  tb_track_drag(HWND capture);     /* eget træk til linjen; indsættelsesplads eller -1 */
+void tb_menu_style(HMENU bar);
+int  tb_pick_command(HWND owner, POINT scr);
+int  tb_cmd_valid(int id);
+int  tb_make_cmd(int id, wchar_t *line, int cap);
+void tb_line_label(const wchar_t *line, wchar_t *out, int cap);
+void tb_line_desc(const wchar_t *line, wchar_t *out, int cap);
+int  tb_line_ok(const wchar_t *line); /* gyldig knap (samme kontrol som ved indlæsning) */
+int  tb_line_is_program(const wchar_t *line);
+int  tb_is_program(const wchar_t *path);
+int  tb_selftest(void (*check)(int ok, const char *what));
 
 /* billeder i hurtigvisning (ekstra.c) */
 int img_kind(const unsigned char *b, size_t n);

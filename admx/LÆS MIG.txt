@@ -42,6 +42,7 @@ ANBEFALET GRUNDPAKKE TIL FIRMAER
     MarkOfTheWeb=1  LockOnWinLock=1  IdleMinutes=30  CaptureProtect=1
     MicrosoftDllsOnly=1  ExtraHardening=1  TransferLog=1  EventLog=1
     UpdateCheck=0 (hvis IT selv udruller nye versioner)
+    ToolbarBlockPrograms=1
 
 
 REVISIONSLOG TIL WINDOWS' HÆNDELSESLOG (SIEM)
@@ -72,8 +73,21 @@ FÆLLES STANDARDER FRA NETVÆRKET
 Standarderne bruges, hvor brugeren ikke selv har valgt noget, og nye forbindelser
 fra filen lægges i Site Manager (én gang – sletter brugeren en, kommer den ikke
 igen). Filen kan ALDRIG svække sikkerheden: værdier, der er svagere end OneSFTP's
-egen standard, afvises, og filen kan ikke vælge et program at køre (Editor).
+egen standard, afvises, og filen kan ikke vælge et program at køre (Editor)
+eller lægge knapper på ikonlinjen.
 Kan netværket ikke nås, bruges kopien fra sidst (højst 4 sekunders ventetid).
+
+
+IKONLINJEN (1.9.0)
+- Toolbar=1: ikonlinjen vises og kan ikke skjules. Toolbar=0: den er slået fra
+  og kan ikke slås til (heller ikke fra menuen Vis).
+- ToolbarLocked=1: brugeren kan ikke tilføje, flytte, omdøbe eller slette knapper,
+  og en import af indstillinger ændrer dem ikke.
+- ToolbarBlockPrograms=1: programfiler (.exe, .bat, .cmd, .ps1, .vbs, .js, .msi,
+  .lnk osv.) kan ikke startes fra ikonlinjen. Uden politikken skal hver start
+  bekræftes med fuld sti.
+Knapperne gemmes aldrig med adgangskoder – en forbindelse står kun med sit navn
+fra Site Manager – og linjen gør intet af sig selv, når OneSFTP starter.
 
 
 DATAMAPPE

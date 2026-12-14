@@ -42,6 +42,23 @@ NYT I 1.9.0
     med Ctrl+musehjul og flyttes med musen; dobbeltklik skifter mellem
     "passer" og 100 %. Baggrunden følger temaet, også når det skiftes.
   - Windows-besked, når en lang overførsel er færdig.
+- Ikonlinje (Vis → Ikonlinje, Indstillinger → Ikonlinje – slået fra fra
+  start): en linje med egne knapper under menuen. Træk filer, mapper
+  (lokale og på servere), forbindelser fra Site Manager og menupunkter op
+  på den. Klik åbner mappen i det aktive panel, forbinder, udfører
+  kommandoen eller åbner filen med Windows. Højreklik: Omdøb, Flyt til
+  venstre/højre, Slet – og knapperne kan trækkes rundt på linjen.
+  Indstillinger: til/fra, ikonstørrelse, tekst under ikonerne, listen med
+  knapper (op/ned/omdøb/slet/tilføj kommando) og "Nulstil til standard"
+  (Forbind, Opdatér, Kopiér, Flyt, Ny mappe, Slet og Søg).
+  Sikkerhed: der gemmes aldrig adgangskoder på linjen – kun forbindelsens
+  navn fra Site Manager. Programfiler (exe, bat, cmd, ps1, vbs, js, msi,
+  lnk osv.) bekræftes med fuld sti hver gang og kan blokeres helt.
+  Ingen netværk og intet automatisk, når programmet starter – kun ved
+  klik. Følger med i eksport/import (hver knap kontrolleres), og firmaer
+  kan styre den med politikkerne Toolbar, ToolbarLocked og
+  ToolbarBlockPrograms (admx). Knapperne er fuzz-testet (fuzz/fz19.c) og
+  har deres egen selvtest (/toolbartest).
 - Sikkerhed: billeder i hurtigvisningen afkodes kun med Windows' egne
   indbyggede afkodere, valgt ud fra filens indhold (aldrig tredjeparts-
   codecs), og billeder over 100 megapixel afvises. winmm.dll (lyd)

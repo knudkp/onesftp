@@ -40,6 +40,14 @@ UndefinedBehaviorSanitizer. Kræver Linux eller WSL med clang.
                                        servere (match_at, buf_contains) – teksten
                                        skal findes i UTF-16, UTF-8 og ANSI; start-
                                        input/18. 1,43 mio. kørsler uden fund)
+    python3 gen19.py && clang $F fz19.c -o fz19
+                                      (1.9.0, ikonlinjen: knapperne fra settings.ini
+                                       og importerede filer (tb_parse, tb_format,
+                                       tb_effective_ext) mod en enkel model – kun
+                                       fulde lokale stier, ingen \\?\, "..", ":"
+                                       eller retningstegn, skriv → læs giver det
+                                       samme, små buffere; startinput/19.
+                                       7,0 mio. kørsler uden fund)
 - Mål 1-9: 1 FTP LIST, 2 MLSD, 3 PASV/EPSV/FEAT, 4 WebDAV, 5 HTTP-
   oversigt, 6 S3, 7 Azure, 8 TFTP, 9 base64/URL/XML/datoer
 - Kør fx:  mkdir k1 && ./fz1 k1 startinput/1 -max_total_time=600

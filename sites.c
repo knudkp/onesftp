@@ -718,6 +718,20 @@ void settings_load(void)
         _snwprintf(k, 16, L"Fav%d", i + 1);
         gps(S, k, L"", g_set.fav[i], 700, ini);
     }
+    /* ikonlinjen: slået fra fra start. Knapperne læses KUN fra brugerens egen settings.ini – aldrig fra den
+       fælles standardfil – og kontrolleres igen af ikonlinje.c (tb_parse), før de bruges. */
+    g_set.toolbar = gpi(S, L"Toolbar", 0, ini) != 0;
+    g_set.tbSize = gpi(S, L"ToolbarSize", 1, ini);
+    if (g_set.tbSize < 0 || g_set.tbSize > 2) g_set.tbSize = 1;
+    g_set.tbText = gpi(S, L"ToolbarText", 0, ini) != 0;
+    g_set.tbLocked = gpi(S, L"ToolbarLocked", 0, ini) != 0;
+    g_set.tbBlockPrograms = gpi(S, L"ToolbarBlockPrograms", 0, ini) != 0;
+    g_set.tbInit = GetPrivateProfileIntW(S, L"ToolbarInit", 0, ini) != 0;
+    for (int i = 0; i < TB_MAX; i++) {
+        wchar_t k[16];
+        _snwprintf(k, 16, L"Toolbar%d", i + 1);
+        GetPrivateProfileStringW(S, k, L"", g_set.tbItem[i], TB_LINE, ini);
+    }
     gps(S, L"Language", L"", g_set.language, 8, ini);
     if (wcscmp(g_set.language, L"da") && wcscmp(g_set.language, L"de") && wcscmp(g_set.language, L"en")) g_set.language[0] = 0;
     g_set.rememberPos = gpi(S, L"RememberPos", 1, ini);
@@ -915,6 +929,17 @@ void settings_write(const wchar_t *ini, int portable)
         wchar_t k[16];
         _snwprintf(k, 16, L"Fav%d", i + 1);
         WritePrivateProfileStringW(L"Settings", k, g_set.fav[i][0] ? g_set.fav[i] : NULL, ini);
+    }
+    wint(L"Toolbar", g_set.toolbar, ini);
+    wint(L"ToolbarSize", g_set.tbSize, ini);
+    wint(L"ToolbarText", g_set.tbText, ini);
+    wint(L"ToolbarLocked", g_set.tbLocked, ini);
+    wint(L"ToolbarBlockPrograms", g_set.tbBlockPrograms, ini);
+    wint(L"ToolbarInit", g_set.tbInit, ini);
+    for (int i = 0; i < TB_MAX; i++) {
+        wchar_t k[16];
+        _snwprintf(k, 16, L"Toolbar%d", i + 1);
+        WritePrivateProfileStringW(L"Settings", k, g_set.tbItem[i][0] ? g_set.tbItem[i] : NULL, ini);
     }
     wint(L"RememberPos", g_set.rememberPos, ini);
     for (int i = 0; i < 2; i++) {

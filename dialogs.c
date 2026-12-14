@@ -285,6 +285,67 @@ static void sites_fill(HWND h, const wchar_t *select)
     if (sel >= 0) SendMessageW(lb, LB_SETCURSEL, sel, 0);
 }
 
+/* forbindelser kan trækkes fra listen op på ikonlinjen (kun navnet gemmes – aldrig vært, bruger eller kode) */
+static LRESULT CALLBACK sitelist_sub(HWND lb, UINT m, WPARAM w, LPARAM l, UINT_PTR id, DWORD_PTR ref)
+{
+    static POINT down;
+    static wchar_t name[128];
+    static int armed;
+    switch (m) {
+    case WM_LBUTTONDOWN: {
+        down.x = (short)LOWORD(l);
+        down.y = (short)HIWORD(l);
+        DWORD r = (DWORD)SendMessageW(lb, LB_ITEMFROMPOINT, 0, l);
+        armed = 0;
+        if (!HIWORD(r) && g_set.toolbar && tb_editable() &&
+            SendMessageW(lb, LB_GETTEXTLEN, LOWORD(r), 0) < 128 && SendMessageW(lb, LB_GETTEXT, LOWORD(r), (LPARAM)name) > 0)
+            armed = 1;
+        break;
+    }
+    case WM_LBUTTONUP: armed = 0; break;
+    case WM_MOUSEMOVE:
+        if (armed && (w & MK_LBUTTON) &&
+            (abs((short)LOWORD(l) - down.x) > GetSystemMetrics(SM_CXDRAG) || abs((short)HIWORD(l) - down.y) > GetSystemMetrics(SM_CYDRAG))) {
+            armed = 0;
+            int pos = tb_track_drag(lb);
+            if (pos >= 0) tb_add_site(name, pos);
+            return 0;
+        }
+        break;
+    case WM_CONTEXTMENU: {
+        POINT pt = {(short)LOWORD(l), (short)HIWORD(l)};
+        if (pt.x == -1 && pt.y == -1) {
+            RECT r;
+            GetWindowRect(lb, &r);
+            pt.x = r.left + 10;
+            pt.y = r.top + 10;
+        } else {
+            POINT c = pt;
+            ScreenToClient(lb, &c);
+            DWORD r = (DWORD)SendMessageW(lb, LB_ITEMFROMPOINT, 0, MAKELPARAM(c.x, c.y));
+            if (!HIWORD(r)) {
+                SendMessageW(lb, LB_SETCURSEL, LOWORD(r), 0);
+                SendMessageW(GetParent(lb), WM_COMMAND, MAKEWPARAM(IDC_SITELIST, LBN_SELCHANGE), (LPARAM)lb);
+            }
+        }
+        int sel = (int)SendMessageW(lb, LB_GETCURSEL, 0, 0);
+        if (sel < 0 || SendMessageW(lb, LB_GETTEXTLEN, sel, 0) >= 128) return 0;
+        wchar_t nm[128];
+        SendMessageW(lb, LB_GETTEXT, sel, (LPARAM)nm);
+        HMENU mn = CreatePopupMenu();
+        AppendMenuW(mn, MF_STRING | (g_set.toolbar && tb_editable() ? 0 : MF_GRAYED), IDM_TBADDSITE, L"&Føj til ikonlinje");
+        int c = TrackPopupMenu(mn, TPM_RETURNCMD | TPM_RIGHTBUTTON, pt.x, pt.y, 0, lb, NULL);
+        DestroyMenu(mn);
+        if (c == IDM_TBADDSITE && tb_add_site(nm, -1) > 0) MessageBeep(MB_OK);
+        return 0;
+    }
+    case WM_NCDESTROY:
+        RemoveWindowSubclass(lb, sitelist_sub, id);
+        break;
+    }
+    return DefSubclassProc(lb, m, w, l);
+}
+
 /* tilpas felternes navne og hvilke felter der giver mening til protokollen */
 static void proto_fields(HWND h, int p)
 {
@@ -422,6 +483,7 @@ static INT_PTR CALLBACK sites_proc(HWND h, UINT m, WPARAM w, LPARAM l)
         g_siteCur[0] = 0;
         site_to_fields(h, &s);
         sites_fill(h, NULL);
+        SetWindowSubclass(GetDlgItem(h, IDC_SITELIST), sitelist_sub, 1, 0);
         if (SendDlgItemMessageW(h, IDC_SITELIST, LB_GETCOUNT, 0, 0) > 0) {
             SendDlgItemMessageW(h, IDC_SITELIST, LB_SETCURSEL, 0, 0);
             SendMessageW(h, WM_COMMAND, MAKEWPARAM(IDC_SITELIST, LBN_SELCHANGE), 0);
@@ -842,6 +904,8 @@ static const int C_VIEW[] = {IDC_S_VL1, IDC_S_THEME, IDC_S_THEMEEDIT, IDC_S_ACCL
 static const int C_SOUND[] = {IDC_S_SND0, IDC_S_SND1, IDC_S_SND2, IDC_S_SND3, IDC_S_SND4, IDC_S_SNDP0, IDC_S_SNDP1, IDC_S_SNDP2,
                               IDC_S_SNDP3, IDC_S_SNDP4, IDC_S_SNDNOTE, IDC_S_SNDWIN, IDC_S_VOLL, IDC_S_VOL, 0};
 static const int C_FEAT[] = {IDC_S_FNOTIFY, IDC_S_FN1, IDC_S_FTABS, IDC_S_FN2, IDC_S_FFAV, IDC_S_FN3, IDC_S_FQV, IDC_S_FN4, IDC_S_FN5, 0};
+static const int C_TBAR[] = {IDC_S_TBON, IDC_S_TBSIZEL, IDC_S_TBSIZE, IDC_S_TBTEXT, IDC_S_TBLISTL, IDC_S_TBLIST, IDC_S_TBUP,
+                             IDC_S_TBDOWN, IDC_S_TBREN, IDC_S_TBDEL, IDC_S_TBADD, IDC_S_TBRESET, IDC_S_TBLOCK, IDC_S_TBBLOCK, IDC_S_TBNOTE, 0};
 static const int C_LANG[] = {IDC_S_LL1, IDC_S_LANG, IDC_S_LL2, IDC_S_DATEFMT, IDC_S_LL3, 0};
 static const int C_SEC[] = {IDC_S_SECSCORE, IDC_S_SECLIST, IDC_S_SECREC, 0};
 static const int C_CRYPT[] = {IDC_S_STRONG, IDC_S_TLSL, IDC_S_TLSVER, IDC_S_REVOKE, IDC_S_STRICT, IDC_S_WARNPLAIN, IDC_S_BLOCKPLAIN, IDC_S_PASV, 0};
@@ -862,7 +926,7 @@ static const int C_ORG[] = {IDC_S_ORGSTAT, IDC_S_DEFL, IDC_S_DEFFILE, IDC_S_DEFB
 static const int C_DICT[] = {IDC_S_ORDLIST, IDC_S_ORDTEXT, 0};
 static const int C_DON[] = {IDC_S_DL1, IDC_S_DL2, IDC_S_DONATE, IDC_S_DL3, 0};
 
-enum { N_GEN, N_FILES, N_START, N_VIEW, N_LANG, N_SOUND, N_FEAT, N_SEC, N_CRYPT, N_PASS, N_PROT, N_PERM, N_LOG, N_CON, N_TIME, N_SPEED,
+enum { N_GEN, N_FILES, N_START, N_VIEW, N_LANG, N_SOUND, N_FEAT, N_TBAR, N_SEC, N_CRYPT, N_PASS, N_PROT, N_PERM, N_LOG, N_CON, N_TIME, N_SPEED,
        N_SYS, N_DATA, N_BACK, N_UPD, N_ORG, N_DICT, N_DON };
 typedef struct { int sub, siid; const wchar_t *name, *title, *desc; const int *ctl; } SetNode;
 static const SetNode NODES[] = {
@@ -873,6 +937,7 @@ static const SetNode NODES[] = {
     {1, SIID_WORLD, L"Sprog og format", NULL, L"Programmets sprog og hvordan datoer vises.", C_LANG},
     {1, SIID_AUDIOFILES, L"Lyd", NULL, L"Små lyde, når noget sker. Alle er slået fra fra start.", C_SOUND},
     {1, SIID_SETTINGS, L"Ekstra funktioner", NULL, L"Funktioner, du selv kan slå til. Alle er slået fra fra start.", C_FEAT},
+    {1, SIID_APPLICATION, L"Ikonlinje", NULL, L"En linje med dine egne knapper under menuen. Den er slået fra fra start.", C_TBAR},
     {0, SIID_SHIELD, L"Sikkerhed", NULL, L"Overblik over din beskyttelse. Grønne punkter er som anbefalet – dobbeltklik på et punkt for at ændre det.", C_SEC},
     {1, SIID_KEY, L"Kryptering og servere", NULL, L"Hvordan forbindelserne krypteres, og hvilke servere og certifikater der godtages.", C_CRYPT},
     {1, SIID_LOCK, L"Adgangskoder og låsning", NULL, L"Beskyttelse af dine gemte adgangskoder, og hvornår OneSFTP låser sig selv.", C_PASS},
@@ -943,6 +1008,9 @@ static const SetHelp HELP[] = {
     {IDC_S_TYPECOL, 0, L"Filnavne farves efter filtypen – fx programfiler røde og arkiver lilla. Vælg en gruppe for at ændre dens farve og endelser (adskilt af mellemrum). Markerede og skjulte filer har altid deres egen farve."},
     {IDC_S_SND0, 0, L"OneSFTP's lyde er små og indbyggede. Du kan også vælge andre lyde i Windows' Lyde-panel under \"OneSFTP\" – det, du vælger dér, bruges i stedet."},
     {IDC_S_FTABS, 0, L"Med faneblade kan hvert panel have flere mapper og forbindelser åbne. Forbindelser i skjulte faneblade holdes åbne. Slår du faneblade fra igen, lukkes de ekstra faneblade."},
+    {IDC_S_TBON, 0, L"Ikonlinjen ligger under menuen. Træk filer, mapper (lokale og på servere), forbindelser fra Site Manager og menupunkter op på den – hver bliver en knap. Højreklik på en knap for at omdøbe, flytte eller slette den. Linjen gør intet af sig selv, når OneSFTP starter – kun når du klikker."},
+    {IDC_S_TBLIST, 0, L"Knapperne i den rækkefølge, de står på linjen. Forbindelser gemmes kun med navnet fra Site Manager – aldrig adgangskode, vært eller brugernavn. Du kan også trække knapperne rundt direkte på linjen."},
+    {IDC_S_TBBLOCK, 1, L"Programfiler (.exe, .bat, .cmd, .ps1, .vbs, .js, .msi, .lnk osv.) kan køre kode på din pc. Uden dette valg skal de bekræftes med fuld sti, hver gang de startes fra ikonlinjen. Med valget startes de slet ikke."},
     {IDC_S_FQV, 0, L"Hurtigvisning viser tekstfiler som tekst og andre filer som hex (de første 256 KB). Filer på en server hentes kun, hvis de fylder højst 1 MB. Indholdet vises aldrig som andet end tekst."},
     {IDC_S_LANG, 0, L"Sproget i menuer, vinduer og hjælp. \"Automatisk\" følger Windows (dansk, tysk – ellers engelsk). Loggen er altid på dansk."},
     {IDC_S_DATEFMT, 0, L"Hvordan \"Ændret\"-tidspunkter vises i panelerne: dansk (07-12-2026), ISO (2026-12-07) eller som i Windows."},
@@ -1645,6 +1713,145 @@ static int pick_color(HWND owner, unsigned *col)
 
 static int g_setStart;                          /* side, Indstillinger åbner på (0 = Generelt) */
 
+/* ---- siden Ikonlinje: arbejder på en kopi af knapperne, som først gemmes ved OK ---- */
+static wchar_t s_tb[TB_MAX][TB_LINE];
+static int s_tbN, s_tbDirty;
+
+static void tb_page_list(HWND h, int sel)
+{
+    HWND lb = GetDlgItem(SP(h), IDC_S_TBLIST);
+    SendMessageW(lb, LB_RESETCONTENT, 0, 0);
+    for (int i = 0; i < s_tbN; i++) {
+        wchar_t lab[64], d[1200], t[1300];
+        tb_line_label(s_tb[i], lab, 64);
+        tb_line_desc(s_tb[i], d, 1200);
+        _snwprintf(t, 1300, L"%s   \x2013   %s", lab, d);
+        t[1299] = 0;
+        SendMessageW(lb, LB_ADDSTRING, 0, (LPARAM)t);
+    }
+    if (sel >= s_tbN) sel = s_tbN - 1;
+    if (sel >= 0) SendMessageW(lb, LB_SETCURSEL, (WPARAM)sel, 0);
+    SendMessageW(lb, LB_SETHORIZONTALEXTENT, 2000, 0);
+}
+
+static void tb_page_enable(HWND h)
+{
+    HWND s = SP(h);
+    int lockedPol = policy_locked_ctl(IDC_S_TBLOCK) && g_set.tbLocked;
+    int ed = !lockedPol && IsDlgButtonChecked(s, IDC_S_TBLOCK) != BST_CHECKED;
+    int sel = (int)SendDlgItemMessageW(s, IDC_S_TBLIST, LB_GETCURSEL, 0, 0);
+    EnableWindow(GetDlgItem(s, IDC_S_TBUP), ed && sel > 0);
+    EnableWindow(GetDlgItem(s, IDC_S_TBDOWN), ed && sel >= 0 && sel < s_tbN - 1);
+    EnableWindow(GetDlgItem(s, IDC_S_TBREN), ed && sel >= 0);
+    EnableWindow(GetDlgItem(s, IDC_S_TBDEL), ed && sel >= 0);
+    EnableWindow(GetDlgItem(s, IDC_S_TBADD), ed && s_tbN < TB_MAX);
+    EnableWindow(GetDlgItem(s, IDC_S_TBRESET), ed);
+}
+
+static void tb_page_fill(HWND h)
+{
+    HWND s = SP(h);
+    s_tbN = 0;
+    s_tbDirty = 0;
+    if (!g_set.tbInit) s_tbN = tb_defaults(s_tb, TB_MAX);      /* standardlinjen er klar, når den slås til */
+    else
+        for (int i = 0; i < TB_MAX; i++)
+            if (g_set.tbItem[i][0] && tb_line_ok(g_set.tbItem[i])) wcpy(s_tb[s_tbN++], g_set.tbItem[i], TB_LINE);
+    CheckDlgButton(s, IDC_S_TBON, g_set.toolbar);
+    CheckDlgButton(s, IDC_S_TBTEXT, g_set.tbText);
+    CheckDlgButton(s, IDC_S_TBLOCK, g_set.tbLocked);
+    CheckDlgButton(s, IDC_S_TBBLOCK, g_set.tbBlockPrograms);
+    SendDlgItemMessageW(s, IDC_S_TBSIZE, CB_SETCURSEL, (WPARAM)(g_set.tbSize >= 0 && g_set.tbSize <= 2 ? g_set.tbSize : 1), 0);
+    tb_page_list(h, 0);
+    tb_page_enable(h);
+}
+
+static void tb_page_apply(HWND h)
+{
+    HWND s = SP(h);
+    g_set.toolbar = IsDlgButtonChecked(s, IDC_S_TBON) == BST_CHECKED;
+    g_set.tbText = IsDlgButtonChecked(s, IDC_S_TBTEXT) == BST_CHECKED;
+    g_set.tbLocked = IsDlgButtonChecked(s, IDC_S_TBLOCK) == BST_CHECKED;
+    g_set.tbBlockPrograms = IsDlgButtonChecked(s, IDC_S_TBBLOCK) == BST_CHECKED;
+    int sz = (int)SendDlgItemMessageW(s, IDC_S_TBSIZE, CB_GETCURSEL, 0, 0);
+    if (sz >= 0 && sz <= 2) g_set.tbSize = sz;
+    if (s_tbDirty || g_set.tbInit || g_set.toolbar) {
+        for (int i = 0; i < TB_MAX; i++) {
+            if (i < s_tbN) wcpy(g_set.tbItem[i], s_tb[i], TB_LINE);
+            else g_set.tbItem[i][0] = 0;
+        }
+        g_set.tbInit = 1;
+    }
+}
+
+static void tb_page_cmd(HWND h, int id)
+{
+    HWND s = SP(h);
+    int sel = (int)SendDlgItemMessageW(s, IDC_S_TBLIST, LB_GETCURSEL, 0, 0);
+    wchar_t t[TB_LINE];
+    switch (id) {
+    case IDC_S_TBUP:
+    case IDC_S_TBDOWN: {
+        int o = id == IDC_S_TBUP ? sel - 1 : sel + 1;
+        if (sel < 0 || o < 0 || o >= s_tbN) return;
+        wcpy(t, s_tb[sel], TB_LINE);
+        wcpy(s_tb[sel], s_tb[o], TB_LINE);
+        wcpy(s_tb[o], t, TB_LINE);
+        sel = o;
+        break;
+    }
+    case IDC_S_TBDEL:
+        if (sel < 0) return;
+        memmove(s_tb[sel], s_tb[sel + 1], sizeof s_tb[0] * (size_t)(s_tbN - sel - 1));
+        s_tbN--;
+        break;
+    case IDC_S_TBREN: {
+        if (sel < 0) return;
+        /* felterne: K \t navn \t resten */
+        wchar_t *tab1 = wcschr(s_tb[sel], L'\t'), *tab2 = tab1 ? wcschr(tab1 + 1, L'\t') : NULL;
+        if (!tab2) return;
+        wchar_t nm[64], cur[64];
+        tb_line_label(s_tb[sel], cur, 64);
+        wcpy(nm, cur, 64);
+        if (!dlg_input(h, L"Omdøb knap", L"Knappens navn (tomt = standardnavnet):", nm, 64, 0)) return;
+        size_t l = wcslen(nm);
+        while (l && nm[l - 1] == L' ') nm[--l] = 0;
+        if (!wcscmp(nm, cur)) return;
+        _snwprintf(t, TB_LINE, L"%c\t%s%s", s_tb[sel][0], nm, tab2);
+        t[TB_LINE - 1] = 0;
+        if (!tb_line_ok(t)) { msg_info(h, L"Ikonlinje", L"Navnet indeholder tegn, der ikke er tilladt."); return; }
+        wcpy(s_tb[sel], t, TB_LINE);
+        break;
+    }
+    case IDC_S_TBADD: {
+        if (s_tbN >= TB_MAX) return;
+        RECT r;
+        GetWindowRect(GetDlgItem(s, IDC_S_TBADD), &r);
+        POINT pt = {r.left, r.bottom};
+        int cmd = tb_pick_command(h, pt);
+        if (!cmd || tb_make_cmd(cmd, t, TB_LINE)) return;
+        for (int i = 0; i < s_tbN; i++) if (!wcscmp(s_tb[i], t)) { sel = i; goto done; }
+        int at = sel < 0 ? s_tbN : sel + 1;
+        memmove(s_tb[at + 1], s_tb[at], sizeof s_tb[0] * (size_t)(s_tbN - at));
+        wcpy(s_tb[at], t, TB_LINE);
+        s_tbN++;
+        sel = at;
+        break;
+    }
+    case IDC_S_TBRESET:
+        if (!confirm(h, L"Nulstil ikonlinjen", L"Erstat alle knapperne med standardlinjen (Forbind, Opdatér, Kopiér, Flyt, Ny mappe, Slet og Søg)?"))
+            return;
+        s_tbN = tb_defaults(s_tb, TB_MAX);
+        sel = 0;
+        break;
+    default: return;
+    }
+done:
+    s_tbDirty = 1;
+    tb_page_list(h, sel);
+    tb_page_enable(h);
+}
+
 static void settings_page(HWND h, int pg)
 {
     if (pg < 0 || pg >= NNODE) pg = 0;
@@ -1664,6 +1871,7 @@ static void settings_page(HWND h, int pg)
     else if (pg == N_DATA) data_page(h);
     else if (pg == N_ORG) org_page(h);
     else if (pg == N_VIEW) look_sync(h);
+    else if (pg == N_TBAR) tb_page_enable(h);
     pane_update(pane);
     InvalidateRect(pane, NULL, TRUE);
     HWND tv = settings_tree(h);                       /* træet følger med, hvis siden skiftes fra koden */
@@ -1866,6 +2074,7 @@ static int settings_apply(HWND h)
         int sl = (int)GetDlgItemInt(s, IDC_S_SCRLOCK, &okn, FALSE);
         g_set.screenLockMin = okn && sl >= 0 && sl <= 1440 ? sl : 0;
     }
+    tb_page_apply(h);
     g_set.connTimeout = tmo;
     g_set.keepaliveSec = kal;
     g_set.limitUpKB = lup;
@@ -1923,6 +2132,7 @@ static void settings_fill(HWND h)
     CheckDlgButton(s, IDC_S_FTABS, g_set.tabs);
     CheckDlgButton(s, IDC_S_FFAV, g_set.favorites);
     CheckDlgButton(s, IDC_S_FQV, g_set.quickView);
+    tb_page_fill(h);
     SendDlgItemMessageW(s, IDC_S_DATEFMT, CB_SETCURSEL, (WPARAM)g_set.dateFormat, 0);
     SendDlgItemMessageW(s, IDC_S_LANG, CB_SETCURSEL, !g_set.language[0] ? 0 : !wcscmp(g_set.language, L"da") ? 1 : !wcscmp(g_set.language, L"de") ? 2 : 3, 0);
     SetDlgItemTextW(s, IDC_S_DEFFILE, g_set.defaultsFile);
@@ -2021,6 +2231,7 @@ static INT_PTR CALLBACK settings_proc(HWND h, UINT m, WPARAM w, LPARAM l)
             {IDC_S_DATEFMT, {L"07-12-2026 14:30 (dansk)", L"2026-12-07 14:30 (ISO)", L"Som i Windows", NULL}},
             {IDC_S_TLSVER, {L"TLS 1.2 og 1.3 (anbefalet)", L"Kun TLS 1.3 (strengest)", L"Kun TLS 1.2 (kompatibilitet)", NULL}},
             {IDC_S_EXEDL, {L"Tillad", L"Advar før download (anbefalet)", L"Bloker", NULL}},
+            {IDC_S_TBSIZE, {L"Lille", L"Mellem", L"Stor", NULL}},
             {IDC_S_DDMODE, {L"AppData – kun denne Windows-bruger (standard)", L"Ved siden af programmet (bærbar, fx USB-stik)",
                             L"En mappe, du vælger (fx dit netværksdrev)", NULL}},
         };
@@ -2269,6 +2480,14 @@ static INT_PTR CALLBACK settings_proc(HWND h, UINT m, WPARAM w, LPARAM l)
             }
             break;
         case IDC_S_TYPECOL: if (HIWORD(w) == BN_CLICKED) look_sync(h); break;
+        case IDC_S_TBLIST:
+            if (HIWORD(w) == LBN_SELCHANGE) tb_page_enable(h);
+            else if (HIWORD(w) == LBN_DBLCLK && IsWindowEnabled(GetDlgItem(s, IDC_S_TBREN))) tb_page_cmd(h, IDC_S_TBREN);
+            break;
+        case IDC_S_TBLOCK: if (HIWORD(w) == BN_CLICKED) tb_page_enable(h); break;
+        case IDC_S_TBUP: case IDC_S_TBDOWN: case IDC_S_TBREN: case IDC_S_TBDEL: case IDC_S_TBADD: case IDC_S_TBRESET:
+            if (HIWORD(w) == BN_CLICKED) tb_page_cmd(h, id);
+            break;
         case IDC_S_TYPEGRP:
             if (HIWORD(w) == CBN_SELCHANGE) {
                 type_store(h);
@@ -2352,7 +2571,7 @@ static INT_PTR CALLBACK settings_proc(HWND h, UINT m, WPARAM w, LPARAM l)
 
 int dlg_settings_at(HWND owner, int page)
 {
-    g_setStart = page == 1 ? N_VIEW : page == 2 ? N_SOUND : page == 3 ? N_FEAT : 0;
+    g_setStart = page == 1 ? N_VIEW : page == 2 ? N_SOUND : page == 3 ? N_FEAT : page == 4 ? N_TBAR : 0;
     return (int)dlgbox(IDD_SETTINGS, owner, settings_proc, 0);
 }
 

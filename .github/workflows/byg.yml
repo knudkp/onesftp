@@ -4,7 +4,7 @@ name: Byg OneSFTP
 
 on:
   push:
-    branches: [main]
+    branches: [main, udvikling]     # udvikling: OneSFTP.exe gemmes som artifact til afprøvning
     tags: ['v*']
   pull_request:
   workflow_dispatch:
@@ -55,7 +55,8 @@ jobs:
 
       # Programmets egne selvtest: hemmelighedsboksen (DPAPI/Argon2id), indstillinger
       # og import, loggen, import fra andre programmer, sprog, bærbar tilstand,
-      # central styring og arkiver (zip/7z/tar i sandkassen: åbn, udpak, pak, gem). Hver test skriver en log og afslutter med 0 = OK.
+      # central styring, arkiver (zip/7z/tar i sandkassen: åbn, udpak, pak, gem) og ikonlinjen.
+      # Hver test skriver en log og afslutter med 0 = OK.
       - name: Kør selvtestene
         timeout-minutes: 15
         env:
@@ -63,7 +64,7 @@ jobs:
         run: |
           mkdir -p testlog
           FEJL=0
-          for t in vaulttest cfgtest logtest importtest langtest portabletest enterprisetest archivetest; do
+          for t in vaulttest cfgtest logtest importtest langtest portabletest enterprisetest archivetest toolbartest; do
             L="$(cygpath -w "$PWD/testlog/$t.log")"
             if timeout 300 ./OneSFTP.exe "/$t" "$L"; then
               echo "$t: $(grep -a 'TEST RESULTAT' "testlog/$t.log" | tail -1)"

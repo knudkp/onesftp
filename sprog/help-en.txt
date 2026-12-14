@@ -122,6 +122,26 @@ EXTRA FEATURES (Settings → Extra features – all are off by default)
                  Alt+F4.
   Windows notification when a long transfer finishes and OneSFTP is not in front.
 
+ICON BAR (View → Icon bar, Settings → Icon bar – off by default)
+  A bar with your own buttons below the menu. The first time it is switched on it has
+  Connect, Refresh, Copy, Move, New folder, Delete and Search.
+  Add         Drag files and folders (from a panel or Explorer), connections from Site
+              Manager and menu items onto the bar. In Site Manager you can also
+              right-click and choose "Add to icon bar".
+  Click       Folder: opens in the active panel (or the local one). Connection:
+              connects (or uses the panel that is already connected). Place on a
+              server: connects and goes to the folder/file. Command: runs. File: opens
+              with Windows.
+  Right-click Rename, Move left/right, Delete. You can also drag the buttons around on
+              the bar. If there is no room, the rest are under ».
+  Security    Passwords are never stored on the bar – only the connection's name from
+              Site Manager. Program files (.exe, .bat, .cmd, .ps1, .vbs, .js, .msi, .lnk
+              etc.) must be confirmed with their full path every time they are started,
+              and can be blocked entirely. The bar does nothing by itself when OneSFTP
+              starts – only when you click. The buttons are included in settings
+              export/import, and your organisation can switch the bar on/off, lock the
+              buttons and block program files (Group Policy).
+
 SOUND (Settings → Sound)
   Small sounds for finished transfer, error, connect, disconnect and menu clicks –
   choose each one, try it with "Play" and pick the volume. The sounds are also in the

@@ -128,6 +128,28 @@ ZUSATZFUNKTIONEN (Einstellungen → Zusatzfunktionen – alle sind anfangs aus)
   Windows-Benachrichtigung, wenn eine lange Übertragung fertig ist und OneSFTP nicht
   im Vordergrund ist.
 
+SYMBOLLEISTE (Ansicht → Symbolleiste, Einstellungen → Symbolleiste – anfangs aus)
+  Eine Leiste mit Ihren eigenen Schaltflächen unter dem Menü. Beim ersten Einschalten
+  enthält sie Verbinden, Aktualisieren, Kopieren, Verschieben, Neuer Ordner, Löschen
+  und Suchen.
+  Hinzufügen  Ziehen Sie Dateien und Ordner (aus einem Bereich oder dem Explorer),
+              Verbindungen aus dem Site Manager und Menüpunkte auf die Leiste. Im Site
+              Manager auch per Rechtsklick „Zur Symbolleiste hinzufügen“.
+  Klick       Ordner: wird im aktiven (oder lokalen) Bereich geöffnet. Verbindung:
+              wird verbunden (oder der schon verbundene Bereich wird benutzt). Ort auf
+              einem Server: verbindet und geht zum Ordner/zur Datei. Befehl: wird
+              ausgeführt. Datei: wird mit Windows geöffnet.
+  Rechtsklick Umbenennen, Nach links/rechts, Löschen. Die Schaltflächen lassen sich
+              auch auf der Leiste verschieben. Ist kein Platz, liegt der Rest unter ».
+  Sicherheit  Auf der Leiste werden nie Passwörter gespeichert – nur der Name der
+              Verbindung aus dem Site Manager. Programmdateien (.exe, .bat, .cmd, .ps1,
+              .vbs, .js, .msi, .lnk usw.) müssen bei jedem Start mit vollem Pfad
+              bestätigt werden und lassen sich ganz sperren. Die Leiste tut beim Start
+              von OneSFTP nichts von selbst – nur wenn Sie klicken. Die Schaltflächen
+              sind im Export/Import der Einstellungen enthalten, und Ihre Organisation
+              kann die Leiste ein-/ausschalten, die Schaltflächen sperren und
+              Programmdateien blockieren (Gruppenrichtlinie).
+
 KLANG (Einstellungen → Klang)
   Kleine Klänge bei fertiger Übertragung, Fehler, Verbinden, Trennen und Menüklick –
   einzeln wählbar, mit „Abspielen“ testen und Lautstärke wählen. Die Klänge stehen auch
