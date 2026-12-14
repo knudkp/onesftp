@@ -231,7 +231,15 @@ Exportdateien
   (DependentLoadFlags) – schon bevor die erste Programmzeile läuft.
 - DLLs, die nicht zu den festen „KnownDLLs“ von Windows gehören, werden
   zusätzlich verzögert und nur aus System32 geladen (winhttp, crypt32,
-  mpr, netapi32, secur32, uxtheme, bcrypt, dwmapi, wtsapi32).
+  mpr, netapi32, secur32, uxtheme, bcrypt, dwmapi, wtsapi32, winmm).
+- Bilder in der Schnellansicht (1.9.0) werden mit der Windows Imaging
+  Component (WIC) dekodiert, aber nur mit den eingebauten PNG-, JPEG-,
+  GIF- und BMP-Decodern von Windows, die direkt anhand der ersten Bytes
+  der Datei gewählt werden – Codecs von Drittanbietern (z. B. RAW- oder
+  HEIC-Pakete) werden nie in OneSFTP geladen. Bilder über 100 Megapixel
+  werden vor dem Dekodieren abgelehnt und auf höchstens 2048 Pixel
+  verkleinert. Lokale Bilder werden bis 20 MB, Bilder auf Servern bis
+  1 MB gelesen – nur im Arbeitsspeicher.
 - Control Flow Guard (CFG): Das ganze Programm – auch OpenSSL und
   libssh2 – ist mit -mguard=cf kompiliert. Dasselbe gilt für die Teile
   der C-Laufzeit von mingw, die Windows selbst aufruft (TLS-Callbacks,

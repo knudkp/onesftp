@@ -211,7 +211,14 @@ Eksportfiler
   allerede før programmets første linje kører.
 - DLL'er, der ikke er en del af Windows' faste "KnownDLLs", indlæses
   desuden forsinket og kun fra System32 (winhttp, crypt32, mpr,
-  netapi32, secur32, uxtheme, bcrypt, dwmapi, wtsapi32).
+  netapi32, secur32, uxtheme, bcrypt, dwmapi, wtsapi32, winmm).
+- Billeder i hurtigvisningen (1.9.0) afkodes med Windows' Imaging
+  Component (WIC), men kun med Windows' indbyggede PNG-, JPEG-, GIF- og
+  BMP-afkodere, som vælges direkte ud fra filens første bytes – så
+  tredjeparts-codecs (fx RAW- eller HEIC-pakker) aldrig indlæses i
+  OneSFTP. Billeder over 100 megapixel afvises før afkodning, og der
+  skaleres ned til højst 2048 punkter. Lokale billeder læses højst
+  20 MB, billeder på servere højst 1 MB – kun i hukommelsen.
 - Control Flow Guard (CFG): hele programmet – også OpenSSL og libssh2 –
   er oversat med -mguard=cf. Det samme gælder de dele af mingw's
   C-runtime, som Windows selv kalder (TLS-callbacks, initialisering og

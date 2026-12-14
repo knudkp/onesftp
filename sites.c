@@ -679,6 +679,45 @@ void settings_load(void)
             q = *e ? e + 1 : e;
         }
     }
+    g_set.accentMode = gpi(S, L"AccentMode", 0, ini);
+    if (g_set.accentMode < 0 || g_set.accentMode > 2) g_set.accentMode = 0;
+    g_set.accentCol = (unsigned)gpi(S, L"AccentColor", (int)RGB(0, 120, 212), ini) & 0xFFFFFFu;
+    g_set.typeColors = gpi(S, L"TypeColors", 0, ini) != 0;
+    for (int i = 0; i < 6; i++) {
+        wchar_t k[24];
+        _snwprintf(k, 24, L"TypeColor%d", i);
+        int v = gpi(S, k, -1, ini);
+        g_set.typeCol[i] = v < 0 ? 0xFF000000u : ((unsigned)v & 0xFFFFFFu);
+        _snwprintf(k, 24, L"TypeExt%d", i);
+        gps(S, k, L"", g_set.typeExt[i], 200, ini);
+    }
+    for (int i = 0; i < 5; i++) {
+        wchar_t k[16];
+        _snwprintf(k, 16, L"Sound%d", i);
+        g_set.snd[i] = gpi(S, k, 0, ini) != 0;
+    }
+    g_set.notify = gpi(S, L"Notify", 0, ini) != 0;
+    g_set.tabs = gpi(S, L"Tabs", 0, ini) != 0;
+    g_set.favorites = gpi(S, L"Favorites", 0, ini) != 0;
+    g_set.quickView = gpi(S, L"QuickView", 0, ini) != 0;
+    g_set.listZoom = gpi(S, L"ListZoom", 100, ini);
+    if (g_set.listZoom < 70 || g_set.listZoom > 200) g_set.listZoom = 100;
+    g_set.sndVol = gpi(S, L"SoundVolume", 60, ini);
+    if (g_set.sndVol < 10 || g_set.sndVol > 100) g_set.sndVol = 60;
+    for (int sd = 0; sd < 2; sd++) {
+        wchar_t k[24];
+        _snwprintf(k, 24, L"TabCur%d", sd);
+        g_set.tabCur[sd] = gpi(S, k, 0, ini);
+        for (int i = 0; i < 16; i++) {
+            _snwprintf(k, 24, L"Tab%d_%d", sd, i + 1);
+            gps(S, k, L"", g_set.tabSave[sd][i], 700, ini);
+        }
+    }
+    for (int i = 0; i < 20; i++) {
+        wchar_t k[16];
+        _snwprintf(k, 16, L"Fav%d", i + 1);
+        gps(S, k, L"", g_set.fav[i], 700, ini);
+    }
     gps(S, L"Language", L"", g_set.language, 8, ini);
     if (wcscmp(g_set.language, L"da") && wcscmp(g_set.language, L"de") && wcscmp(g_set.language, L"en")) g_set.language[0] = 0;
     g_set.rememberPos = gpi(S, L"RememberPos", 1, ini);
@@ -841,6 +880,42 @@ void settings_write(const wchar_t *ini, int portable)
         WritePrivateProfileStringW(L"Settings", L"UserColors", uc, ini);
     }
     WritePrivateProfileStringW(L"Settings", L"Language", g_set.language[0] ? g_set.language : NULL, ini);
+    wint(L"AccentMode", g_set.accentMode, ini);
+    wint(L"AccentColor", (int)g_set.accentCol, ini);
+    wint(L"TypeColors", g_set.typeColors, ini);
+    for (int i = 0; i < 6; i++) {
+        wchar_t k[24];
+        _snwprintf(k, 24, L"TypeColor%d", i);
+        if (g_set.typeCol[i] & 0xFF000000u) WritePrivateProfileStringW(L"Settings", k, NULL, ini);
+        else wint(k, (int)g_set.typeCol[i], ini);
+        _snwprintf(k, 24, L"TypeExt%d", i);
+        WritePrivateProfileStringW(L"Settings", k, g_set.typeExt[i][0] ? g_set.typeExt[i] : NULL, ini);
+    }
+    for (int i = 0; i < 5; i++) {
+        wchar_t k[16];
+        _snwprintf(k, 16, L"Sound%d", i);
+        wint(k, g_set.snd[i], ini);
+    }
+    wint(L"Notify", g_set.notify, ini);
+    wint(L"Tabs", g_set.tabs, ini);
+    wint(L"Favorites", g_set.favorites, ini);
+    wint(L"QuickView", g_set.quickView, ini);
+    wint(L"ListZoom", g_set.listZoom, ini);
+    wint(L"SoundVolume", g_set.sndVol, ini);
+    for (int sd = 0; sd < 2; sd++) {
+        wchar_t k[24];
+        _snwprintf(k, 24, L"TabCur%d", sd);
+        wint(k, g_set.tabCur[sd], ini);
+        for (int i = 0; i < 16; i++) {
+            _snwprintf(k, 24, L"Tab%d_%d", sd, i + 1);
+            WritePrivateProfileStringW(L"Settings", k, g_set.tabSave[sd][i][0] ? g_set.tabSave[sd][i] : NULL, ini);
+        }
+    }
+    for (int i = 0; i < 20; i++) {
+        wchar_t k[16];
+        _snwprintf(k, 16, L"Fav%d", i + 1);
+        WritePrivateProfileStringW(L"Settings", k, g_set.fav[i][0] ? g_set.fav[i] : NULL, ini);
+    }
     wint(L"RememberPos", g_set.rememberPos, ini);
     for (int i = 0; i < 2; i++) {
         wchar_t k[24], ord[64] = L"";

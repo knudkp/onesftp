@@ -42,6 +42,11 @@ DATEIEN
   F8 / Entf            Löschen (auch Shift+Entf)
   F9 / Alt+Enter       Eigenschaften und Rechte (chmod)
   Ctrl+Shift+C         Vollständigen Pfad/URL in die Zwischenablage kopieren
+  Alt+F7               Dateien suchen – ab dem Ordner im aktiven Bereich, lokal, auf
+                       Servern und in Archiven. Namen mit * und ? (mehrere durch ;
+                       getrennt), wahlweise mit Unterordnern. „Enthält den Text“ sucht
+                       im Inhalt (nur lokal; UTF-8, ANSI und UTF-16; ohne Groß/klein).
+                       Doppelklick oder „Zur Datei“ springt zur Datei im Bereich.
 
 ARCHIVE ALS ORDNER (zip, 7z, rar, tar.gz, tar.xz, tar.zst, iso, cab …)
   Enter                Archiv wie einen Ordner öffnen – lokal, auf Servern und in Archiven in
@@ -76,6 +81,8 @@ MARKIEREN (rote Dateien)
 SONSTIGES
   Ctrl+S               Aktives Panel → anderes Panel synchronisieren (mit Vorschau)
   Ctrl+T               Befehl auf dem Server ausführen (SSH) oder roher FTP-Befehl
+                       (Ctrl+Shift+T, wenn Registerkarten eingeschaltet sind)
+  Ctrl+Mausrad         Größere/kleinere Schrift in den Bereichen (auch Ansicht → Darstellung)
   Ctrl+Alt+H           Versteckte Dateien ein-/ausblenden
   Ctrl+Alt+← / →       Trennlinie zwischen den Bereichen verschieben (oder ziehen)
   Ctrl+Alt+0           Gleich große Bereiche (oder Doppelklick auf die Trennlinie)
@@ -100,8 +107,27 @@ SITE MANAGER (Ctrl+N)
     das Sie dem Empfänger auf anderem Weg geben.
   Importieren...: aus anderen Programmen oder aus einer OneSFTP-Datei.
 
-DESIGN (Ansicht → Design)
-  Hell (Standard), Dunkel, Hoher Kontrast oder Eigene Farben. Ist hoher Kontrast in
+ZUSATZFUNKTIONEN (Einstellungen → Zusatzfunktionen – alle sind anfangs aus)
+  Registerkarten Ctrl+T neu, Ctrl+W schließen, Ctrl+Tab / Ctrl+Shift+Tab wechseln,
+                 Ctrl+Klick auf eine Karte schließt sie. Die Karten bleiben nach dem
+                 Schließen von OneSFTP erhalten: lokale Ordner öffnen sofort, Server (○)
+                 verbinden erst beim Klick auf die Karte. Verbindungen in verdeckten
+                 Karten erhalten Lebenszeichen, damit der Server sie nicht schließt.
+  Favoriten      Ctrl+D – aktuellen Ordner speichern (auch auf einem gespeicherten
+                 Server) und später dorthin springen.
+  Schnellansicht Ctrl+Q – der andere Bereich zeigt die Datei unter dem Cursor: Text,
+                 Bilder (PNG, JPEG, GIF, BMP – mit den Decodern von Windows) oder Hex.
+                 Auf Servern höchstens 1 MB. Beenden wird zu Alt+F4.
+  Windows-Benachrichtigung, wenn eine lange Übertragung fertig ist und OneSFTP nicht
+  im Vordergrund ist.
+
+KLANG (Einstellungen → Klang)
+  Kleine Klänge bei fertiger Übertragung, Fehler, Verbinden, Trennen und Menüklick –
+  einzeln wählbar, mit „Abspielen“ testen und Lautstärke wählen. Die Klänge stehen auch
+  in der Windows-Soundsteuerung unter OneSFTP, wo Sie andere Klänge wählen können.
+
+DARSTELLUNG (Ansicht → Darstellung)
+  Design: Hell (Standard), Dunkel, Hoher Kontrast oder Eigene Farben. Ist hoher Kontrast in
   Windows eingeschaltet, folgt OneSFTP automatisch den Farben von Windows.
   Eigene Farben anpassen...: 15 Farben selbst wählen – z. B. einen roten Auswahlbalken,
   Hintergrund, Text, markierte und versteckte Dateien, Pfadzeilen und Statusleiste –

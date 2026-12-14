@@ -1,4 +1,4 @@
-OneSFTP 1.8.0 – filoverførselsklient til Windows 11
+OneSFTP 1.9.0 – filoverførselsklient til Windows 11
 ====================================================
 SFTP · SCP · FTP · FTPES · FTPS · WebDAV · Amazon S3 (+ R2, B2, Wasabi,
 DigitalOcean Spaces, MinIO) · Azure Blob · Windows-deling (SMB) ·
@@ -10,6 +10,34 @@ Total Commander – samme tastatur, samme arbejdsgang. Skrevet i ren C
 (Win32) og leveret som én selvstændig OneSFTP.exe uden installation og
 uden DLL'er.
 
+
+NYT I 1.9.0
+-----------
+- Vis → Udseende...: tema, accentfarve (fx Windows' egen), farver efter
+  filtype (som i Total Commander) og skriftstørrelse i panelerne – også
+  med Ctrl+musehjul. Session-menuen er igen uden røde/grønne punkter;
+  de farvede knapper sidder nu kun i Site Manager.
+- Søg efter filer (Alt+F7): lokalt, på alle slags servere og i arkiver,
+  med * og ?, undermapper og – lokalt – tekst i filernes indhold
+  (UTF-8, ANSI og UTF-16, store/små bogstaver ens). "Gå til fil" hopper
+  direkte til filen.
+- Lyd (Indstillinger → Lyd): små lyde ved færdig overførsel, fejl,
+  forbindelse, afbrydelse og menuklik, med lydstyrke. Lydene ligger også
+  i Windows' Lyde-panel, hvor du kan skifte dem ud. Alle er slået fra fra
+  start.
+- Ekstra funktioner (Indstillinger → Ekstra funktioner, alle slået fra
+  fra start):
+  - Faneblade i panelerne (Ctrl+T / Ctrl+W / Ctrl+Tab). De huskes ved
+    genstart; servere forbindes først, når du klikker på fanebladet, og
+    forbindelser i skjulte faneblade holdes i live.
+  - Favoritmapper (Ctrl+D) – også på servere.
+  - Hurtigvisning (Ctrl+Q): det andet panel viser tekst, billeder (PNG,
+    JPEG, GIF, BMP) eller hex for filen under markøren.
+  - Windows-besked, når en lang overførsel er færdig.
+- Sikkerhed: billeder i hurtigvisningen afkodes kun med Windows' egne
+  indbyggede afkodere, valgt ud fra filens indhold (aldrig tredjeparts-
+  codecs), og billeder over 100 megapixel afvises. winmm.dll (lyd)
+  indlæses forsinket som programmets andre ikke-faste DLL'er.
 
 NYT I 1.8.0
 -----------

@@ -836,7 +836,12 @@ int lock_screen(HWND owner)
 static const int C_GEN[] = {IDC_S_OVTEXT, 0};
 static const int C_FILES[] = {IDC_S_GL1, IDC_S_EDITOR, IDC_S_BROWSE, IDC_S_CONFDEL, IDC_S_CONFOW, IDC_S_KEEPTIME, IDC_S_RECYCLE, IDC_S_REMPOS, 0};
 static const int C_START[] = {IDC_S_GL2, IDC_S_LMODE, IDC_S_LDIR, IDC_S_LBROWSE, IDC_S_GL3, IDC_S_RMODE, IDC_S_RDIR, IDC_S_RBROWSE, 0};
-static const int C_VIEW[] = {IDC_S_VL1, IDC_S_THEME, IDC_S_HIDDEN, IDC_S_VL2, 0};
+static const int C_VIEW[] = {IDC_S_VL1, IDC_S_THEME, IDC_S_THEMEEDIT, IDC_S_ACCL, IDC_S_ACCENT, IDC_S_ACCPICK, IDC_S_ACCSW, IDC_S_HIDDEN,
+                             IDC_S_BTNL, IDC_S_GREENBTN, IDC_S_REDBTN, IDC_S_TYPECOL, IDC_S_TYPEL1, IDC_S_TYPEGRP, IDC_S_TYPEPICK,
+                             IDC_S_TYPESW, IDC_S_TYPEL2, IDC_S_TYPEEXT, IDC_S_TYPEDEF, IDC_S_ZOOML, IDC_S_ZOOM, IDC_S_VL2, 0};
+static const int C_SOUND[] = {IDC_S_SND0, IDC_S_SND1, IDC_S_SND2, IDC_S_SND3, IDC_S_SND4, IDC_S_SNDP0, IDC_S_SNDP1, IDC_S_SNDP2,
+                              IDC_S_SNDP3, IDC_S_SNDP4, IDC_S_SNDNOTE, IDC_S_SNDWIN, IDC_S_VOLL, IDC_S_VOL, 0};
+static const int C_FEAT[] = {IDC_S_FNOTIFY, IDC_S_FN1, IDC_S_FTABS, IDC_S_FN2, IDC_S_FFAV, IDC_S_FN3, IDC_S_FQV, IDC_S_FN4, IDC_S_FN5, 0};
 static const int C_LANG[] = {IDC_S_LL1, IDC_S_LANG, IDC_S_LL2, IDC_S_DATEFMT, IDC_S_LL3, 0};
 static const int C_SEC[] = {IDC_S_SECSCORE, IDC_S_SECLIST, IDC_S_SECREC, 0};
 static const int C_CRYPT[] = {IDC_S_STRONG, IDC_S_TLSL, IDC_S_TLSVER, IDC_S_REVOKE, IDC_S_STRICT, IDC_S_WARNPLAIN, IDC_S_BLOCKPLAIN, IDC_S_PASV, 0};
@@ -857,15 +862,17 @@ static const int C_ORG[] = {IDC_S_ORGSTAT, IDC_S_DEFL, IDC_S_DEFFILE, IDC_S_DEFB
 static const int C_DICT[] = {IDC_S_ORDLIST, IDC_S_ORDTEXT, 0};
 static const int C_DON[] = {IDC_S_DL1, IDC_S_DL2, IDC_S_DONATE, IDC_S_DL3, 0};
 
-enum { N_GEN, N_FILES, N_START, N_VIEW, N_LANG, N_SEC, N_CRYPT, N_PASS, N_PROT, N_PERM, N_LOG, N_CON, N_TIME, N_SPEED,
+enum { N_GEN, N_FILES, N_START, N_VIEW, N_LANG, N_SOUND, N_FEAT, N_SEC, N_CRYPT, N_PASS, N_PROT, N_PERM, N_LOG, N_CON, N_TIME, N_SPEED,
        N_SYS, N_DATA, N_BACK, N_UPD, N_ORG, N_DICT, N_DON };
 typedef struct { int sub, siid; const wchar_t *name, *title, *desc; const int *ctl; } SetNode;
 static const SetNode NODES[] = {
     {0, SIID_SETTINGS, L"Generelt", NULL, L"Grundindstillinger for, hvordan OneSFTP arbejder med dine filer. Vælg et punkt i menuen for at ændre det.", C_GEN},
     {1, SIID_DOCNOASSOC, L"Filer og editor", NULL, L"Hvilket program F4 åbner filer i, og hvad OneSFTP spørger om, før noget slettes eller overskrives.", C_FILES},
     {1, SIID_FOLDER, L"Startmapper", NULL, L"Den mappe, hvert panel viser, når OneSFTP starter.", C_START},
-    {1, SIID_DESKTOPPC, L"Visning", NULL, L"Tema og hvilke filer der vises i panelerne.", C_VIEW},
+    {1, SIID_DESKTOPPC, L"Udseende", NULL, L"Tema, accentfarve, farver efter filtype og hvilke filer der vises i panelerne.", C_VIEW},
     {1, SIID_WORLD, L"Sprog og format", NULL, L"Programmets sprog og hvordan datoer vises.", C_LANG},
+    {1, SIID_AUDIOFILES, L"Lyd", NULL, L"Små lyde, når noget sker. Alle er slået fra fra start.", C_SOUND},
+    {1, SIID_SETTINGS, L"Ekstra funktioner", NULL, L"Funktioner, du selv kan slå til. Alle er slået fra fra start.", C_FEAT},
     {0, SIID_SHIELD, L"Sikkerhed", NULL, L"Overblik over din beskyttelse. Grønne punkter er som anbefalet – dobbeltklik på et punkt for at ændre det.", C_SEC},
     {1, SIID_KEY, L"Kryptering og servere", NULL, L"Hvordan forbindelserne krypteres, og hvilke servere og certifikater der godtages.", C_CRYPT},
     {1, SIID_LOCK, L"Adgangskoder og låsning", NULL, L"Beskyttelse af dine gemte adgangskoder, og hvornår OneSFTP låser sig selv.", C_PASS},
@@ -928,7 +935,15 @@ static const SetHelp HELP[] = {
                          L"hvor du har arbejdet."},
     {IDC_S_EVLOG, 1, L"Logins, overførsler, sletninger og sikkerhedshændelser skrives også til Windows' hændelseslog (Program). "
                      L"Så kan firmaets overvågning (SIEM, fx Microsoft Sentinel eller Splunk) samle dem op. Adgangskoder logges aldrig."},
-    {IDC_S_THEME, 0, L"Lyst, mørkt eller høj kontrast – eller dine egne farver (vælges i menuen Vis → Tema)."},
+    {IDC_S_THEME, 0, L"Lyst, mørkt eller høj kontrast – eller dine egne farver (Tilpas egne farver)."},
+    {IDC_S_ACCENT, 0, L"Farven på markeringen i panelerne og den aktive stilinje. \"Windows' accentfarve\" følger den farve, du har valgt i Windows (Indstillinger → Personlige indstillinger → Farver)."},
+    {IDC_S_GREENBTN, 0, L"Forbind- og Afbryd forbindelse-knapperne i Site Manager kan være grøn og rød med en svag glød. Gløden følger Windows' indstilling for animationer."},
+    {IDC_S_ZOOM, 0, L"Skriftstørrelsen i fillisterne. Du kan også holde Ctrl nede og rulle med musehjulet over et panel."},
+    {IDC_S_VOL, 0, L"Lydstyrken for OneSFTP's indbyggede lyde. Lyde, du har valgt i Windows' Lyde-panel, afspilles i deres egen styrke."},
+    {IDC_S_TYPECOL, 0, L"Filnavne farves efter filtypen – fx programfiler røde og arkiver lilla. Vælg en gruppe for at ændre dens farve og endelser (adskilt af mellemrum). Markerede og skjulte filer har altid deres egen farve."},
+    {IDC_S_SND0, 0, L"OneSFTP's lyde er små og indbyggede. Du kan også vælge andre lyde i Windows' Lyde-panel under \"OneSFTP\" – det, du vælger dér, bruges i stedet."},
+    {IDC_S_FTABS, 0, L"Med faneblade kan hvert panel have flere mapper og forbindelser åbne. Forbindelser i skjulte faneblade holdes åbne. Slår du faneblade fra igen, lukkes de ekstra faneblade."},
+    {IDC_S_FQV, 0, L"Hurtigvisning viser tekstfiler som tekst og andre filer som hex (de første 256 KB). Filer på en server hentes kun, hvis de fylder højst 1 MB. Indholdet vises aldrig som andet end tekst."},
     {IDC_S_LANG, 0, L"Sproget i menuer, vinduer og hjælp. \"Automatisk\" følger Windows (dansk, tysk – ellers engelsk). Loggen er altid på dansk."},
     {IDC_S_DATEFMT, 0, L"Hvordan \"Ændret\"-tidspunkter vises i panelerne: dansk (07-12-2026), ISO (2026-12-07) eller som i Windows."},
     {IDC_S_BKAUTO, 0, L"Hver gang du ændrer indstillinger eller forbindelser, gemmes en kopi. De 10 seneste beholdes, og du kan gendanne "
@@ -1519,7 +1534,7 @@ static void overview(HWND h, int node)
         cb_text(s, IDC_S_DATEFMT, c, 200);
         _snwprintf(t, 3000, TR(L"Editor (F4):  %s\r\nSprog:  %s\r\nTema:  %s\r\nDatoformat:  %s\r\n"
                                L"Bekræft før sletning:  %s\r\nSlet til papirkurven:  %s\r\nVis skjulte filer:  %s\r\n\r\n"
-                               L"Vælg Filer og editor, Startmapper, Visning eller Sprog og format i menuen for at ændre noget."),
+                               L"Vælg Filer og editor, Startmapper, Udseende, Sprog og format, Lyd eller Ekstra funktioner i menuen for at ændre noget."),
                    ed, a, b, c, onoff(s, IDC_S_CONFDEL), onoff(s, IDC_S_RECYCLE), onoff(s, IDC_S_HIDDEN));
     } else if (node == N_CON) {
         cb_text(s, IDC_S_CONNPANEL, a, 200);
@@ -1573,6 +1588,63 @@ static void org_page(HWND h)
     SetDlgItemTextW(s, IDC_S_DEFNOTE, t);
 }
 
+/* ---- Udseende: accentfarve og farve efter filtype (ændringer gælder først ved OK) ---- */
+static unsigned s_typeCol[6], s_accCol;
+static wchar_t s_typeExt[6][200];
+static int s_typeCur;
+
+static void swatch(HWND pane, int id, COLORREF c)
+{
+    HWND st = GetDlgItem(pane, id);
+    RECT r;
+    GetClientRect(st, &r);
+    int w = (int)(INT_PTR)GetPropW(st, L"sw.w"), hh = (int)(INT_PTR)GetPropW(st, L"sw.h");
+    if (!w) { w = r.right > 4 ? r.right : 20; hh = r.bottom > 4 ? r.bottom : 16; SetPropW(st, L"sw.w", (HANDLE)(INT_PTR)w); SetPropW(st, L"sw.h", (HANDLE)(INT_PTR)hh); }
+    HBITMAP old = (HBITMAP)SendMessageW(st, STM_SETIMAGE, IMAGE_BITMAP, (LPARAM)swatch_bitmap(c, w, hh));
+    if (old) DeleteObject(old);
+}
+
+static void look_sync(HWND h)
+{
+    HWND s = SP(h);
+    int am = (int)SendDlgItemMessageW(s, IDC_S_ACCENT, CB_GETCURSEL, 0, 0);
+    swatch(s, IDC_S_ACCSW, am == 2 ? (COLORREF)s_accCol : am == 1 ? accent_windows() : GetSysColor(COLOR_BTNFACE));
+    ShowWindow(GetDlgItem(s, IDC_S_ACCSW), am > 0 && IsWindowVisible(GetDlgItem(s, IDC_S_ACCENT)) ? SW_SHOW : SW_HIDE);
+    int on = IsDlgButtonChecked(s, IDC_S_TYPECOL) == BST_CHECKED;
+    const int ids[] = {IDC_S_TYPEL1, IDC_S_TYPEGRP, IDC_S_TYPEPICK, IDC_S_TYPEL2, IDC_S_TYPEEXT, IDC_S_TYPEDEF};
+    for (int i = 0; i < 6; i++) EnableWindow(GetDlgItem(s, ids[i]), on);
+    swatch(s, IDC_S_TYPESW, s_typeCol[s_typeCur] & 0xFF000000u ? typecol_default(s_typeCur) : (COLORREF)s_typeCol[s_typeCur]);
+}
+
+static void type_store(HWND h)                  /* endelserne i feltet hører til den viste gruppe */
+{
+    GetDlgItemTextW(SP(h), IDC_S_TYPEEXT, s_typeExt[s_typeCur], 200);
+    if (!wcscmp(s_typeExt[s_typeCur], typecol_default_ext(s_typeCur))) s_typeExt[s_typeCur][0] = 0;
+}
+
+static void type_show(HWND h)
+{
+    SetDlgItemTextW(SP(h), IDC_S_TYPEEXT, s_typeExt[s_typeCur][0] ? s_typeExt[s_typeCur] : typecol_default_ext(s_typeCur));
+    look_sync(h);
+}
+
+static int pick_color(HWND owner, unsigned *col)
+{
+    static COLORREF cust[16];
+    CHOOSECOLORW cc;
+    memset(&cc, 0, sizeof cc);
+    cc.lStructSize = sizeof cc;
+    cc.hwndOwner = owner;
+    cc.rgbResult = (COLORREF)(*col & 0xFFFFFFu);
+    cc.lpCustColors = cust;
+    cc.Flags = CC_RGBINIT | CC_FULLOPEN;
+    if (!ChooseColorW(&cc)) return 0;
+    *col = cc.rgbResult;
+    return 1;
+}
+
+static int g_setStart;                          /* side, Indstillinger åbner på (0 = Generelt) */
+
 static void settings_page(HWND h, int pg)
 {
     if (pg < 0 || pg >= NNODE) pg = 0;
@@ -1591,6 +1663,7 @@ static void settings_page(HWND h, int pg)
     else if (pg == N_LOG) ev_note(h);
     else if (pg == N_DATA) data_page(h);
     else if (pg == N_ORG) org_page(h);
+    else if (pg == N_VIEW) look_sync(h);
     pane_update(pane);
     InvalidateRect(pane, NULL, TRUE);
     HWND tv = settings_tree(h);                       /* træet følger med, hvis siden skiftes fra koden */
@@ -1614,7 +1687,7 @@ static void settings_page(HWND h, int pg)
 
 static void settings_tree_sel(HWND h, LPARAM node)
 {
-    if (node < 0 || node >= NNODE) return;
+    if (node < 0 || node >= NNODE || GetPropW(h, L"startpage")) return;
     SetPropW(h, L"page", (HANDLE)(INT_PTR)node);
     settings_page(h, (int)node);
 }
@@ -1674,17 +1747,17 @@ static int settings_apply(HWND h)
     int ldn = (int)GetDlgItemInt(s, IDC_S_LIMDN, &ok4, FALSE);
     if (!ok1 || tmo < 5 || tmo > 120) {
         msg_info(h, L"Forbindelse", L"Tidsgrænsen skal være mellem 5 og 120 sekunder.");
-        SetPropW(h, L"page", (HANDLE)2); settings_page(h, 2); SetFocus(GetDlgItem(s, IDC_S_TIMEOUT));
+        SetPropW(h, L"page", (HANDLE)N_TIME); settings_page(h, N_TIME); SetFocus(GetDlgItem(s, IDC_S_TIMEOUT));
         return -1;
     }
     if (!ok2 || kal > 3600 || (kal > 0 && kal < 10)) {
         msg_info(h, L"Forbindelse", L"Livstegn: skriv 0 (fra) eller mellem 10 og 3600 sekunder.");
-        SetPropW(h, L"page", (HANDLE)2); settings_page(h, 2); SetFocus(GetDlgItem(s, IDC_S_KEEPALIVE));
+        SetPropW(h, L"page", (HANDLE)N_TIME); settings_page(h, N_TIME); SetFocus(GetDlgItem(s, IDC_S_KEEPALIVE));
         return -1;
     }
     if (!ok3 || !ok4 || lup > 1000000 || ldn > 1000000) {
         msg_info(h, L"Forbindelse", L"Hastighedsgrænsen skal være et tal i KB/s (0 = ubegrænset).");
-        SetPropW(h, L"page", (HANDLE)2); settings_page(h, 2);
+        SetPropW(h, L"page", (HANDLE)N_SPEED); settings_page(h, N_SPEED);
         return -1;
     }
     for (int i = 0; i < 2; i++) {
@@ -1732,6 +1805,25 @@ static int settings_apply(HWND h)
     {
         int th = (int)SendDlgItemMessageW(s, IDC_S_THEME, CB_GETCURSEL, 0, 0);
         if (th >= 0 && th <= 3) g_set.theme = th;
+        int am = (int)SendDlgItemMessageW(s, IDC_S_ACCENT, CB_GETCURSEL, 0, 0);
+        if (am >= 0 && am <= 2) g_set.accentMode = am;
+        g_set.accentCol = s_accCol & 0xFFFFFFu;
+        g_set.greenConnect = IsDlgButtonChecked(s, IDC_S_GREENBTN) == BST_CHECKED;
+        g_set.redDisconnect = IsDlgButtonChecked(s, IDC_S_REDBTN) == BST_CHECKED;
+        g_set.typeColors = IsDlgButtonChecked(s, IDC_S_TYPECOL) == BST_CHECKED;
+        type_store(h);
+        memcpy(g_set.typeCol, s_typeCol, sizeof s_typeCol);
+        memcpy(g_set.typeExt, s_typeExt, sizeof s_typeExt);
+        for (int i = 0; i < 5; i++) g_set.snd[i] = IsDlgButtonChecked(s, IDC_S_SND0 + i) == BST_CHECKED;
+        {
+            int zi = (int)SendDlgItemMessageW(s, IDC_S_ZOOM, CB_GETCURSEL, 0, 0), vi = (int)SendDlgItemMessageW(s, IDC_S_VOL, CB_GETCURSEL, 0, 0);
+            if (zi >= 0) g_set.listZoom = (int)SendDlgItemMessageW(s, IDC_S_ZOOM, CB_GETITEMDATA, (WPARAM)zi, 0);
+            if (vi >= 0) g_set.sndVol = (int)SendDlgItemMessageW(s, IDC_S_VOL, CB_GETITEMDATA, (WPARAM)vi, 0);
+        }
+        g_set.notify = IsDlgButtonChecked(s, IDC_S_FNOTIFY) == BST_CHECKED;
+        g_set.tabs = IsDlgButtonChecked(s, IDC_S_FTABS) == BST_CHECKED;
+        g_set.favorites = IsDlgButtonChecked(s, IDC_S_FFAV) == BST_CHECKED;
+        g_set.quickView = IsDlgButtonChecked(s, IDC_S_FQV) == BST_CHECKED;
         int df = (int)SendDlgItemMessageW(s, IDC_S_DATEFMT, CB_GETCURSEL, 0, 0);
         if (df >= 0 && df <= 2) g_set.dateFormat = df;
         static const wchar_t *const LC[] = {L"", L"da", L"de", L"en"};
@@ -1782,6 +1874,7 @@ static int settings_apply(HWND h)
     return 0;
 }
 
+
 /* sæt felternes værdier ud fra g_set (bruges ved åbning og efter import) */
 static void settings_fill(HWND h)
 {
@@ -1807,6 +1900,29 @@ static void settings_fill(HWND h)
     CheckDlgButton(s, IDC_S_EVLOG, g_set.eventLog);
     CheckDlgButton(s, IDC_S_BKAUTO, g_set.autoBackup);
     SendDlgItemMessageW(s, IDC_S_THEME, CB_SETCURSEL, (WPARAM)g_set.theme, 0);
+    SendDlgItemMessageW(s, IDC_S_ACCENT, CB_SETCURSEL, (WPARAM)g_set.accentMode, 0);
+    s_accCol = g_set.accentCol;
+    CheckDlgButton(s, IDC_S_GREENBTN, g_set.greenConnect);
+    CheckDlgButton(s, IDC_S_REDBTN, g_set.redDisconnect);
+    CheckDlgButton(s, IDC_S_TYPECOL, g_set.typeColors);
+    memcpy(s_typeCol, g_set.typeCol, sizeof s_typeCol);
+    memcpy(s_typeExt, g_set.typeExt, sizeof s_typeExt);
+    s_typeCur = 0;
+    SendDlgItemMessageW(s, IDC_S_TYPEGRP, CB_SETCURSEL, 0, 0);
+    type_show(h);
+    for (int i = 0; i < 5; i++) CheckDlgButton(s, IDC_S_SND0 + i, g_set.snd[i]);
+    {
+        HWND zc = GetDlgItem(s, IDC_S_ZOOM), vc = GetDlgItem(s, IDC_S_VOL);
+        int best = 2;
+        for (int z = 0; z < 8; z++) if (abs((int)SendMessageW(zc, CB_GETITEMDATA, (WPARAM)z, 0) - g_set.listZoom) <
+                                        abs((int)SendMessageW(zc, CB_GETITEMDATA, (WPARAM)best, 0) - g_set.listZoom)) best = z;
+        SendMessageW(zc, CB_SETCURSEL, (WPARAM)best, 0);
+        SendMessageW(vc, CB_SETCURSEL, (WPARAM)(g_set.sndVol / 10 - 1), 0);
+    }
+    CheckDlgButton(s, IDC_S_FNOTIFY, g_set.notify);
+    CheckDlgButton(s, IDC_S_FTABS, g_set.tabs);
+    CheckDlgButton(s, IDC_S_FFAV, g_set.favorites);
+    CheckDlgButton(s, IDC_S_FQV, g_set.quickView);
     SendDlgItemMessageW(s, IDC_S_DATEFMT, CB_SETCURSEL, (WPARAM)g_set.dateFormat, 0);
     SendDlgItemMessageW(s, IDC_S_LANG, CB_SETCURSEL, !g_set.language[0] ? 0 : !wcscmp(g_set.language, L"da") ? 1 : !wcscmp(g_set.language, L"de") ? 2 : 3, 0);
     SetDlgItemTextW(s, IDC_S_DEFFILE, g_set.defaultsFile);
@@ -1868,6 +1984,26 @@ static INT_PTR CALLBACK settings_proc(HWND h, UINT m, WPARAM w, LPARAM l)
         SendMessageW(cb, CB_ADDSTRING, 0, (LPARAM)TR(L"Windows Hello (fingeraftryk, ansigt, pinkode)"));
         SendMessageW(cb, CB_ADDSTRING, 0, (LPARAM)TR(L"Master-adgangskoden"));
         SendMessageW(cb, CB_ADDSTRING, 0, (LPARAM)TR(L"Egen låsekode"));
+        cb = GetDlgItem(s, IDC_S_ACCENT);
+        SendMessageW(cb, CB_ADDSTRING, 0, (LPARAM)TR(L"Temaets egne farver"));
+        SendMessageW(cb, CB_ADDSTRING, 0, (LPARAM)TR(L"Windows' accentfarve"));
+        SendMessageW(cb, CB_ADDSTRING, 0, (LPARAM)TR(L"Egen farve"));
+        cb = GetDlgItem(s, IDC_S_ZOOM);
+        static const int zz[] = {80, 90, 100, 110, 125, 150, 175, 200};
+        for (int z = 0; z < 8; z++) {
+            wchar_t t[16];
+            _snwprintf(t, 16, L"%d %%", zz[z]);
+            SendMessageW(cb, CB_ADDSTRING, 0, (LPARAM)t);
+            SendMessageW(cb, CB_SETITEMDATA, (WPARAM)z, zz[z]);
+        }
+        cb = GetDlgItem(s, IDC_S_VOL);
+        for (int v = 10; v <= 100; v += 10) {
+            wchar_t t[16];
+            _snwprintf(t, 16, L"%d %%", v);
+            SendMessageW(cb, CB_SETITEMDATA, (WPARAM)SendMessageW(cb, CB_ADDSTRING, 0, (LPARAM)t), v);
+        }
+        cb = GetDlgItem(s, IDC_S_TYPEGRP);
+        for (int g = 0; g < 6; g++) SendMessageW(cb, CB_ADDSTRING, 0, (LPARAM)TR(typecol_name(g)));
         cb = GetDlgItem(s, IDC_S_LOCKWINMODE);
         SendMessageW(cb, CB_ADDSTRING, 0, (LPARAM)TR(L"Skærmlås – overførsler fortsætter (anbefalet)"));
         SendMessageW(cb, CB_ADDSTRING, 0, (LPARAM)TR(L"Afbryd alt og glem master-adgangskoden"));
@@ -1930,12 +2066,17 @@ static INT_PTR CALLBACK settings_proc(HWND h, UINT m, WPARAM w, LPARAM l)
         }
         settings_tree_build(h);
         settings_locks(h);
-        SetPropW(h, L"page", (HANDLE)0);
+        SetPropW(h, L"page", (HANDLE)(INT_PTR)g_setStart);
+        SetPropW(h, L"startpage", (HANDLE)(INT_PTR)(g_setStart + 1));   /* træet vælger selv roden, når det får fokus */
+        g_setStart = 0;
         PostMessageW(h, WM_APP + 50, 0, 0);       /* efter temaet er lagt på */
         center_on(h, GetParent(h));
         return TRUE;
     }
     case WM_APP + 50:
+        if (GetPropW(h, L"startpage")) {
+            SetPropW(h, L"page", (HANDLE)((INT_PTR)RemovePropW(h, L"startpage") - 1));
+        }
         settings_page(h, (int)(INT_PTR)GetPropW(h, L"page"));
         return TRUE;
     case WM_NOTIFY: {
@@ -2119,6 +2260,46 @@ static INT_PTR CALLBACK settings_proc(HWND h, UINT m, WPARAM w, LPARAM l)
             }
             break;
         case IDC_S_LMODE: case IDC_S_RMODE: if (HIWORD(w) == CBN_SELCHANGE) startdir_enable(h); break;
+        case IDC_S_THEMEEDIT: if (HIWORD(w) == BN_CLICKED) { dlg_colors(h, ui_apply_theme); ui_apply_theme(); } break;
+        case IDC_S_ACCENT: if (HIWORD(w) == CBN_SELCHANGE) look_sync(h); break;
+        case IDC_S_ACCPICK:
+            if (HIWORD(w) == BN_CLICKED && pick_color(h, &s_accCol)) {
+                SendDlgItemMessageW(SP(h), IDC_S_ACCENT, CB_SETCURSEL, 2, 0);
+                look_sync(h);
+            }
+            break;
+        case IDC_S_TYPECOL: if (HIWORD(w) == BN_CLICKED) look_sync(h); break;
+        case IDC_S_TYPEGRP:
+            if (HIWORD(w) == CBN_SELCHANGE) {
+                type_store(h);
+                int g = (int)SendDlgItemMessageW(SP(h), IDC_S_TYPEGRP, CB_GETCURSEL, 0, 0);
+                s_typeCur = g >= 0 && g < 6 ? g : 0;
+                type_show(h);
+            }
+            break;
+        case IDC_S_TYPEPICK: {
+            if (HIWORD(w) != BN_CLICKED) break;
+            unsigned c = s_typeCol[s_typeCur] & 0xFF000000u ? typecol_default(s_typeCur) : s_typeCol[s_typeCur];
+            if (pick_color(h, &c)) { s_typeCol[s_typeCur] = c & 0xFFFFFFu; look_sync(h); }
+            break;
+        }
+        case IDC_S_TYPEDEF:
+            if (HIWORD(w) == BN_CLICKED) { s_typeCol[s_typeCur] = 0xFF000000u; s_typeExt[s_typeCur][0] = 0; type_show(h); }
+            break;
+        case IDC_S_SNDP0: case IDC_S_SNDP1: case IDC_S_SNDP2: case IDC_S_SNDP3: case IDC_S_SNDP4:
+            if (HIWORD(w) == BN_CLICKED) {          /* med den valgte lydstyrke */
+                int old = g_set.sndVol, vi = (int)SendDlgItemMessageW(SP(h), IDC_S_VOL, CB_GETCURSEL, 0, 0);
+                if (vi >= 0) g_set.sndVol = (vi + 1) * 10;
+                sound_play(id - IDC_S_SNDP0, 1);
+                g_set.sndVol = old;
+            }
+            break;
+        case IDC_S_SNDWIN:
+            if (HIWORD(w) == BN_CLICKED) {
+                sound_register();                   /* så OneSFTP står i listen */
+                ShellExecuteW(h, L"open", L"control.exe", L"mmsys.cpl,,2", NULL, SW_SHOWNORMAL);
+            }
+            break;
         case IDC_S_LBROWSE: browse_folder(h, IDC_S_LDIR); break;
         case IDC_S_RBROWSE: browse_folder(h, IDC_S_RDIR); break;
         case IDC_S_VLEVEL: if (HIWORD(w) == CBN_SELCHANGE) master_level_changed(h); break;
@@ -2167,6 +2348,12 @@ static INT_PTR CALLBACK settings_proc(HWND h, UINT m, WPARAM w, LPARAM l)
     }
     }
     return FALSE;
+}
+
+int dlg_settings_at(HWND owner, int page)
+{
+    g_setStart = page == 1 ? N_VIEW : page == 2 ? N_SOUND : page == 3 ? N_FEAT : 0;
+    return (int)dlgbox(IDD_SETTINGS, owner, settings_proc, 0);
 }
 
 int dlg_settings(HWND owner)

@@ -16,6 +16,8 @@ HWND g_hwndMain;
 HINSTANCE g_hInst;
 int g_testmode = 0;
 
+typedef struct ArcFrame { Conn *conn; char path[1024], name[512]; } ArcFrame;
+
 typedef struct Panel {
     int id;
     HWND hList, hPath, hInfo, hDrive;
@@ -28,7 +30,7 @@ typedef struct Panel {
     int sortCol, sortDesc;
     char localPath[1024];
     int vis[8], nvis;          /* kolonne-indeks -> logisk kolonne */
-    struct { Conn *conn; char path[1024], name[512]; } stk[4];   /* arkiver: hvor vi kom fra */
+    ArcFrame stk[4];           /* arkiver: hvor vi kom fra */
     int depth;                 /* antal arkiver, panelet er inde i */
 } Panel;
 
@@ -43,7 +45,7 @@ typedef struct Watch {
 static Panel P[2];
 static int g_active = 0;
 static HWND g_hStatus, g_hFbar[8], g_hProg;
-static HFONT g_font;
+static HFONT g_font, g_listFont;
 static HIMAGELIST g_il;
 static int g_dirIcon = 0;
 static Job *g_job;
@@ -59,6 +61,14 @@ static WNDPROC g_oldEditProc;
 static wchar_t *g_tmpdirs[256];
 static int g_ntmp;
 static DWORD g_lastInput;
+static HWND g_hTab[2], g_hQV[2], g_hQI[2];   /* faneblade, hurtigvisning (tekst / billede) */
+static int g_qvImg[2];                  /* hurtigvisningen viser lige nu et billede */        /* faneblade og hurtigvisning (ekstra funktioner) */
+static int g_qvOn;
+static int g_connTarget = -1;          /* do_connect: dette panel i stedet for det sædvanlige */
+static char g_favPend[1024];        /* favorit: mappe, der skal åbnes, når forbindelsen er oprettet */
+static HFONT g_qvFont;
+#define TIMER_QV       5
+#define TIMER_NOTIFY   0x5F7
 
 #define S(x) MulDiv((x), (int)g_dpi, 96)
 #define TIMER_PROGRESS 1
@@ -68,6 +78,20 @@ static DWORD g_lastInput;
 static DWORD g_clipSeq;
 
 static void panel_load(Panel *p, const char *path, const char *focus);
+static void tab_label_update(Panel *p);
+static void qv_retarget(void);
+static void qv_schedule(void);
+static void job_feedback(Job *j, int cancelled);
+static void qv_peek_done(Job *j);
+static void qv_update(void);
+static void tabs_apply(void);
+static void qv_toggle(void);
+static void search_open(void);
+static void tabs_rebuild(int side);
+static void qv_mode(int side, int img);
+static void search_done(Job *j, int cancelled);
+static void list_zoom(int delta);
+static void tabs_save(void);
 static void panel_reload(Panel *p, const char *focus);
 static void dnd_begin(Panel *p, int item);
 static void update_status(void);
@@ -322,6 +346,8 @@ static void panel_set_list(Panel *p, const char *path, RList *l, const char *foc
     }
     update_title();
     update_status();
+    tab_label_update(p);
+    if (p == AP()) qv_schedule();
 }
 
 static void panel_load(Panel *p, const char *path, const char *focus)
@@ -385,6 +411,7 @@ static void set_active(int i)
 {
     if (g_active == i) return;
     g_active = i;
+    qv_retarget();
     InvalidateRect(P[0].hPath, NULL, TRUE);
     InvalidateRect(P[1].hPath, NULL, TRUE);
     update_status();
@@ -926,6 +953,7 @@ static void panel_disconnect(Panel *p)
     Conn *c = p->conn;
     watch_remove_conn(c);
     applogx(LC_CONN, LOG_INFO, "Forbindelsen til %ls (%ls) er afbrudt", c->site.host, g_protoSchemes[c->site.proto]);
+    sound_play(3, 0);
     if (c->priv) c->ops->disconnect(c);
     free(c);
     p->conn = &g_localConn;
@@ -982,6 +1010,7 @@ static void do_connect(Site *s)
     int pref = g_set.connPanel == 1 ? 0 : g_set.connPanel == 2 ? g_active : 1;
     int target = pref;
     if (!P[pref].conn->islocal) target = P[1 - pref].conn->islocal ? 1 - pref : g_active;
+    if (g_connTarget >= 0) { target = g_connTarget; g_connTarget = -1; }       /* et faneblad, der forbinder */
     Conn *c = calloc(1, sizeof *c);
     c->site = *s;
     SecureZeroMemory(s->pass, sizeof s->pass);
@@ -1057,7 +1086,10 @@ static void on_job_done(Job *j)
     if (j->type != J_LIST && j->type != J_KEEPALIVE) g_status[0] = 0;
     Panel *p = &P[j->panel], *o = &P[j->other & 1];
     int cancelled = CANCELLED();
+    job_feedback(j, cancelled);
     switch (j->type) {
+    case J_PEEK: qv_peek_done(j); break;
+    case J_SEARCH: search_done(j, cancelled); break;
     case J_CONNECT:
         if (j->result) {
             msg_error(g_hwndMain, L"Kunne ikke forbinde", j->err);
@@ -1081,6 +1113,10 @@ static void on_job_done(Job *j)
         g_active = -1;
         set_active(j->panel);
         SetFocus(p->hList);
+        if (g_favPend[0]) {                            /* favorit på en server: gå til mappen */
+            if (strcmp(g_favPend, p->path)) panel_load(p, g_favPend, NULL);
+            g_favPend[0] = 0;
+        }
         set_status(L"Forbundet til %s", j->src->site.host);
         break;
     case J_ARCOPEN:
@@ -2168,10 +2204,9 @@ static void apply_theme(void)
     if (!g_hwndMain || !g_hStatus) return;
     theme_init(g_set.theme);
     theme_window(g_hwndMain);
-    green_menu(GetMenu(g_hwndMain), IDM_CONNECT, g_set.greenConnect);   /* høj kontrast: ingen grøn */
-    color_menu(GetMenu(g_hwndMain), IDM_DISCONNECT, g_set.redDisconnect, 1);
     for (int i = 0; i < 2; i++) {
         theme_control(P[i].hList, TC_LIST);
+        if (g_hQV[i]) theme_control(g_hQV[i], TC_EDIT);
         theme_control(P[i].hPath, TC_EDIT);
         theme_control(P[i].hDrive, TC_BUTTON);
         InvalidateRect(P[i].hInfo, NULL, TRUE);
@@ -2195,7 +2230,17 @@ static void settings_changed(int oldTheme, int imported)
     tls_set13(g_set.allowTls13);
     tls_set_policy(g_set.tls13Only, g_set.strictRevocation);
     log_disk(g_set.logToDisk && vault_level() != VL_FULL);
-    if (g_set.theme != oldTheme) apply_theme();
+    (void)oldTheme;
+    apply_theme();                                    /* tema, accentfarve og farve efter filtype */
+    if (g_set.snd[0] || g_set.snd[1] || g_set.snd[2] || g_set.snd[3] || g_set.snd[4]) sound_register();
+    if (!g_set.quickView && g_qvOn) qv_toggle();
+    tabs_apply();
+    {                                                 /* menuerne viser kun de ekstra funktioner, der er slået til */
+        HMENU old = GetMenu(g_hwndMain), m = LoadMenuW(g_hInst, MAKEINTRESOURCEW(IDR_MENU));
+        if (m) { menu_prepare(m); SetMenu(g_hwndMain, m); if (old) DestroyMenu(old); }
+        menu_states();
+        DrawMenuBar(g_hwndMain);
+    }
     if (imported)                                     /* kolonner og sortering kan også være importeret */
         for (int i = 0; i < 2; i++) {
             rebuild_columns(&P[i]);
@@ -2205,6 +2250,904 @@ static void settings_changed(int oldTheme, int imported)
     CheckMenuItem(GetMenu(g_hwndMain), IDM_HIDDEN, g_set.showHidden ? MF_CHECKED : MF_UNCHECKED);
     if (!g_job) { panel_reload(&P[0], NULL); panel_reload(&P[1], NULL); }
 }
+
+/* ================= Lyd og Windows-besked efter et job ================= */
+static int is_transfer(int t) { return t == J_COPY || t == J_ARCNEW || t == J_SYNCRUN; }
+
+static void job_feedback(Job *j, int cancelled)
+{
+    if (j->type == J_KEEPALIVE || j->type == J_PEEK) return;
+    if (j->type == J_CONNECT) { sound_play(j->result ? 1 : 2, 0); return; }
+    if (cancelled) return;
+    if (j->result && !j->silent) sound_play(1, 0);
+    else if (!j->result && is_transfer(j->type)) sound_play(0, 0);
+    if (!is_transfer(j->type) || !g_set.notify) return;
+    DWORD ms = GetTickCount() - j->started;
+    if (ms < 10000 || (!IsIconic(g_hwndMain) && GetForegroundWindow() == g_hwndMain)) return;
+    wchar_t t[300], d[40];
+    _snwprintf(d, 40, L"%lu:%02lu", (unsigned long)(ms / 60000), (unsigned long)((ms / 1000) % 60));
+    if (j->result) _snwprintf(t, 300, TR(L"Overførslen gav fejl efter %s – se OneSFTP."), d);
+    else _snwprintf(t, 300, TR(L"%d fil(er) overført på %s."), j->okcount, d);
+    t[299] = 0;
+    notify_show(g_hwndMain, TR(j->result ? L"OneSFTP: fejl" : L"OneSFTP: overførsel færdig"), t);
+}
+
+/* ================= Faneblade (Indstillinger → Ekstra funktioner) ================= */
+typedef struct TabSt {
+    Conn *conn;
+    char path[1024], localPath[1024], focus[512];
+    int sortCol, sortDesc, depth;
+    ArcFrame stk[4];
+    wchar_t lazySite[128];         /* husket server-faneblad: forbindes først, når der klikkes på det */
+    char lazyPath[1024];
+} TabSt;
+#define MAXTABS 16
+static TabSt g_tabs[2][MAXTABS];
+static int g_ntab[2] = {1, 1}, g_ctab[2];
+
+static void tab_label_text(Conn *c, const char *path, int depth, const ArcFrame *stk, wchar_t *out, int cap)
+{
+    wchar_t *w = u2w(path);
+    const wchar_t *last = w;
+    for (const wchar_t *q = w; *q; q++) if ((*q == L'\\' || *q == L'/') && q[1]) last = q + 1;
+    if (depth > 0 && c->isarchive) {
+        wchar_t *an = u2w(stk[depth - 1].name);
+        if (!wcscmp(w, L"/")) _snwprintf(out, cap, L"%s", an);
+        else _snwprintf(out, cap, L"%s › %s", an, last);
+        free(an);
+    } else if (c->islocal) {
+        if (!w[0]) wcpy(out, TR(L"Drev"), cap);
+        else if (wcslen(w) <= 3 && w[1] == L':') _snwprintf(out, cap, L"%c:", w[0]);
+        else _snwprintf(out, cap, L"%s", last);
+    } else {
+        const wchar_t *who = c->site.name[0] ? c->site.name : c->site.host;
+        if (!wcscmp(w, L"/") || !w[0]) _snwprintf(out, cap, L"%s", who);
+        else _snwprintf(out, cap, L"%s: %s", who, last);
+    }
+    out[cap - 1] = 0;
+    size_t l = wcslen(out);
+    if (l > 30) wcscpy(out + 28, L"…");
+    free(w);
+}
+
+static void tab_set_text(int side, int k, const wchar_t *t)
+{
+    TCITEMW it;
+    memset(&it, 0, sizeof it);
+    it.mask = TCIF_TEXT;
+    it.pszText = (wchar_t *)t;
+    TabCtrl_SetItem(g_hTab[side], k, &it);
+}
+
+static void tab_label_update(Panel *p)
+{
+    if (!g_hTab[p->id] || !g_set.tabs) return;
+    wchar_t t[80];
+    tab_label_text(p->conn, p->path, p->depth, p->stk, t, 80);
+    tab_set_text(p->id, g_ctab[p->id], t);
+}
+
+static void tab_save(Panel *p, TabSt *t)
+{
+    t->conn = p->conn;
+    scpy(t->path, p->path, sizeof t->path);
+    scpy(t->localPath, p->localPath, sizeof t->localPath);
+    t->sortCol = p->sortCol;
+    t->sortDesc = p->sortDesc;
+    t->depth = p->depth;
+    memcpy(t->stk, p->stk, sizeof t->stk);
+    RFile *f = panel_file(p, panel_cursor(p));
+    scpy(t->focus, f ? f->name : "", sizeof t->focus);
+}
+
+/* vis faneblad k i panelet (uden at gemme det, der var der) */
+static void tab_load(int side, int k)
+{
+    Panel *p = &P[side];
+    TabSt *t = &g_tabs[side][k];
+    g_ctab[side] = k;
+    p->conn = t->conn;
+    p->depth = t->depth;
+    memcpy(p->stk, t->stk, sizeof p->stk);
+    scpy(p->localPath, t->localPath, sizeof p->localPath);
+    p->sortCol = t->sortCol;
+    p->sortDesc = t->sortDesc;
+    RList empty = {0};
+    panel_set_list(p, t->path, &empty, NULL);         /* tomt, indtil mappen er hentet */
+    panel_load(p, t->path, t->focus[0] ? t->focus : NULL);
+    panel_drivebtn(p);
+    TabCtrl_SetCurSel(g_hTab[side], k);
+    update_title();
+}
+
+static void tab_activate(int side, int k)
+{
+    if (k == g_ctab[side] || k < 0 || k >= g_ntab[side]) return;
+    if (busy_check()) { TabCtrl_SetCurSel(g_hTab[side], g_ctab[side]); return; }
+    tab_save(&P[side], &g_tabs[side][g_ctab[side]]);
+    TabSt *t = &g_tabs[side][k];
+    if (t->lazySite[0]) {                                /* husket server: forbind nu */
+        wchar_t site[128];
+        char path[1024];
+        wcpy(site, t->lazySite, 128);
+        scpy(path, t->lazyPath, sizeof path);
+        t->lazySite[0] = 0;
+        t->lazyPath[0] = 0;
+        tab_load(side, k);                               /* lokal pladsholder, til forbindelsen er oprettet */
+        tabs_rebuild(side);
+        set_active(side);
+        Site st;
+        if (site_load(site, &st)) {
+            msg_info(g_hwndMain, L"Faneblade", L"Forbindelsen findes ikke længere i Site Manager.");
+            return;
+        }
+        if (path[0]) {
+            wchar_t *w = u2w(path);
+            wcpy(st.rdir, w, 512);
+            free(w);
+            scpy(g_favPend, path, sizeof g_favPend);
+        }
+        g_connTarget = side;
+        do_connect(&st);
+        g_connTarget = -1;
+        SecureZeroMemory(st.pass, sizeof st.pass);
+        return;
+    }
+    tab_load(side, k);
+    set_active(side);
+    SetFocus(P[side].hList);
+}
+
+/* luk forbindelser og arkiver i et faneblad, der ikke vises */
+static void tab_release(TabSt *t)
+{
+    while (t->depth > 0) {
+        Conn *c = t->conn;
+        watch_remove_conn(c);
+        if (c->priv) c->ops->disconnect(c);
+        free(c);
+        t->depth--;
+        t->conn = t->stk[t->depth].conn;
+    }
+    if (t->conn && !t->conn->islocal) {
+        watch_remove_conn(t->conn);
+        applogx(LC_CONN, LOG_INFO, "Forbindelsen til %ls i et lukket faneblad er afbrudt", t->conn->site.host);
+        if (t->conn->priv) t->conn->ops->disconnect(t->conn);
+        free(t->conn);
+        sound_play(3, 0);
+    }
+    t->conn = &g_localConn;
+}
+
+static void tabs_rebuild(int side)
+{
+    TabCtrl_DeleteAllItems(g_hTab[side]);
+    for (int k = 0; k < g_ntab[side]; k++) {
+        wchar_t t[80];
+        TabSt *s = &g_tabs[side][k];
+        if (k == g_ctab[side]) tab_label_text(P[side].conn, P[side].path, P[side].depth, P[side].stk, t, 80);
+        else if (s->lazySite[0]) {                      /* ikke forbundet endnu */
+            wchar_t *w = u2w(s->lazyPath);
+            const wchar_t *last = w;
+            for (const wchar_t *q = w; *q; q++) if ((*q == L'/' || *q == L'\\') && q[1]) last = q + 1;
+            if (!wcscmp(w, L"/") || !w[0]) _snwprintf(t, 80, L"○ %s", s->lazySite);
+            else _snwprintf(t, 80, L"○ %s: %s", s->lazySite, last);
+            t[79] = 0;
+            if (wcslen(t) > 30) wcscpy(t + 28, L"…");
+            free(w);
+        } else tab_label_text(s->conn, s->path, s->depth, s->stk, t, 80);
+        TCITEMW it;
+        memset(&it, 0, sizeof it);
+        it.mask = TCIF_TEXT;
+        it.pszText = t;
+        TabCtrl_InsertItem(g_hTab[side], k, &it);
+    }
+    TabCtrl_SetCurSel(g_hTab[side], g_ctab[side]);
+}
+
+static void layout(void);
+/* Indstillinger ændret: vis/skjul fanebladene (slås de fra, lukkes de ekstra) */
+static void tabs_apply(void)
+{
+    for (int side = 0; side < 2; side++) {
+        if (!g_set.tabs && g_ntab[side] > 1) {
+            for (int k = 0; k < g_ntab[side]; k++) if (k != g_ctab[side]) tab_release(&g_tabs[side][k]);
+            g_ntab[side] = 1;
+            g_ctab[side] = 0;
+        }
+        if (g_hTab[side]) {
+            if (g_set.tabs) tabs_rebuild(side);
+            ShowWindow(g_hTab[side], g_set.tabs ? SW_SHOW : SW_HIDE);
+        }
+    }
+    layout();
+}
+
+static void tab_new(void)
+{
+    Panel *p = AP();
+    int side = p->id;
+    if (busy_check()) return;
+    if (g_ntab[side] >= MAXTABS) { msg_info(g_hwndMain, L"Faneblade", L"Højst 16 faneblade pr. panel."); return; }
+    tab_save(p, &g_tabs[side][g_ctab[side]]);
+    int k = g_ntab[side]++;
+    TabSt *t = &g_tabs[side][k];
+    memset(t, 0, sizeof *t);
+    t->conn = &g_localConn;                              /* nyt faneblad: samme lokale mappe */
+    scpy(t->path, p->conn->islocal ? p->path : p->localPath, sizeof t->path);
+    scpy(t->localPath, t->path, sizeof t->localPath);
+    t->sortCol = p->sortCol;
+    t->sortDesc = p->sortDesc;
+    tabs_rebuild(side);
+    tab_load(side, k);
+    SetFocus(p->hList);
+}
+
+static void tab_close_at(int side, int k)
+{
+    if (g_ntab[side] <= 1 || busy_check()) return;
+    Panel *p = &P[side];
+    if (k == g_ctab[side]) {
+        TabSt dead;
+        tab_save(p, &dead);
+        int nk = k + 1 < g_ntab[side] ? k + 1 : k - 1;
+        tab_load(side, nk);                              /* panellet viser nu naboen … */
+        tab_release(&dead);                              /* … så det lukkede kan frigives */
+    } else tab_release(&g_tabs[side][k]);
+    memmove(&g_tabs[side][k], &g_tabs[side][k + 1], sizeof(TabSt) * (size_t)(g_ntab[side] - k - 1));
+    g_ntab[side]--;
+    if (g_ctab[side] > k) g_ctab[side]--;
+    tabs_rebuild(side);
+    update_title();
+}
+
+static void tab_close(void) { tab_close_at(g_active, g_ctab[g_active]); }
+
+static void tab_cycle(int dir)
+{
+    int side = g_active, n = g_ntab[side];
+    if (n > 1) tab_activate(side, (g_ctab[side] + dir + n) % n);
+}
+
+/* ved lukning: frigiv alle faneblade, der ikke vises */
+static void tabs_release_all(void)
+{
+    for (int side = 0; side < 2; side++)
+        for (int k = 0; k < g_ntab[side]; k++)
+            if (k != g_ctab[side]) tab_release(&g_tabs[side][k]);
+}
+
+/* ---- faneblade huskes ved genstart ----
+   Gemmes som "L<tab>mappe" (lokalt) eller "R<tab>site<tab>mappe" (server fra Site Manager).
+   Inde i et arkiv huskes mappen, arkivet ligger i. Servere uden navn i Site Manager huskes som lokal mappe. */
+static void tab_entry(Conn *c, const char *path, const char *localPath, int depth, const ArcFrame *stk,
+                      const wchar_t *lazySite, const char *lazyPath, wchar_t *out, int cap)
+{
+    out[0] = 0;
+    if (lazySite && lazySite[0]) {
+        wchar_t *w = u2w(lazyPath);
+        _snwprintf(out, cap, L"R\t%s\t%s", lazySite, w);
+        free(w);
+    } else {
+        if (depth > 0) { path = stk[0].path; c = stk[0].conn; }
+        if (!c->islocal && c->site.name[0]) {
+            wchar_t *w = u2w(path);
+            _snwprintf(out, cap, L"R\t%s\t%s", c->site.name, w);
+            free(w);
+        } else {
+            wchar_t *w = u2w(c->islocal ? path : localPath);
+            _snwprintf(out, cap, L"L\t%s", w);
+            free(w);
+        }
+    }
+    out[cap - 1] = 0;
+}
+
+static void tabs_save(void)
+{
+    for (int side = 0; side < 2; side++) {
+        for (int k = 0; k < MAXTABS; k++) g_set.tabSave[side][k][0] = 0;
+        g_set.tabCur[side] = 0;
+        if (!g_set.tabs || g_set.clearHistory) continue;
+        for (int k = 0; k < g_ntab[side]; k++) {
+            if (k == g_ctab[side]) {
+                Panel *p = &P[side];
+                tab_entry(p->conn, p->path, p->localPath, p->depth, p->stk, NULL, NULL, g_set.tabSave[side][k], 700);
+            } else {
+                TabSt *t = &g_tabs[side][k];
+                tab_entry(t->conn, t->path, t->localPath, t->depth, t->stk, t->lazySite, t->lazyPath, g_set.tabSave[side][k], 700);
+            }
+        }
+        g_set.tabCur[side] = g_ctab[side];
+    }
+}
+
+/* ved start: genskab fanebladene. Lokale mapper åbnes, servere venter på et klik. */
+static void tabs_restore(void)
+{
+    if (!g_set.tabs) return;
+    for (int side = 0; side < 2; side++) {
+        int n = 0;
+        TabSt *v = g_tabs[side];
+        for (int k = 0; k < MAXTABS; k++) {
+            wchar_t *e = g_set.tabSave[side][k];
+            if (!e[0] || e[1] != L'\t') continue;
+            TabSt *t = &v[n];
+            memset(t, 0, sizeof *t);
+            t->conn = &g_localConn;
+            t->sortCol = P[side].sortCol;
+            t->sortDesc = P[side].sortDesc;
+            if (e[0] == L'L') {
+                w2ub(e + 2, t->path, sizeof t->path);
+                scpy(t->localPath, t->path, sizeof t->localPath);
+            } else if (e[0] == L'R') {
+                const wchar_t *tab = wcschr(e + 2, L'\t');
+                if (!tab || tab == e + 2 || tab - (e + 2) >= 128) continue;
+                wmemcpy(t->lazySite, e + 2, (size_t)(tab - (e + 2)));
+                t->lazySite[tab - (e + 2)] = 0;
+                w2ub(tab + 1, t->lazyPath, sizeof t->lazyPath);
+                scpy(t->path, P[side].path, sizeof t->path);           /* pladsholder: panelets lokale mappe */
+                scpy(t->localPath, P[side].path, sizeof t->localPath);
+            } else continue;
+            if (k == g_set.tabCur[side]) g_ctab[side] = n;
+            n++;
+        }
+        if (!n) continue;
+        int cur = g_ctab[side] < n ? g_ctab[side] : 0;
+        if (v[cur].lazySite[0]) {                       /* aktivt faneblad var en server: vis første lokale */
+            cur = -1;
+            for (int k = 0; k < n; k++) if (!v[k].lazySite[0]) { cur = k; break; }
+            if (cur < 0) {                              /* kun servere: læg panelets mappe forrest */
+                if (n >= MAXTABS) n = MAXTABS - 1;
+                memmove(&v[1], &v[0], sizeof(TabSt) * (size_t)n);
+                memset(&v[0], 0, sizeof v[0]);
+                v[0].conn = &g_localConn;
+                scpy(v[0].path, P[side].path, sizeof v[0].path);
+                scpy(v[0].localPath, P[side].path, sizeof v[0].localPath);
+                v[0].sortCol = P[side].sortCol;
+                v[0].sortDesc = P[side].sortDesc;
+                n++;
+                cur = 0;
+            }
+        }
+        g_ntab[side] = n;
+        tab_load(side, cur);
+        tabs_rebuild(side);
+    }
+}
+
+/* livstegn til forbindelser i skjulte faneblade, så serveren ikke lukker dem */
+static int keep_queued(Conn *c)
+{
+    for (int i = 0; i < g_nq; i++) if (g_queue[i]->type == J_KEEPALIVE && g_queue[i]->src == c) return 1;
+    return g_job && g_job->type == J_KEEPALIVE && g_job->src == c;
+}
+
+static void tabs_keepalive(void)
+{
+    if (!g_set.tabs) return;
+    for (int side = 0; side < 2; side++)
+        for (int k = 0; k < g_ntab[side]; k++) {
+            if (k == g_ctab[side]) continue;
+            TabSt *t = &g_tabs[side][k];
+            Conn *kc = t->depth ? t->stk[0].conn : t->conn;
+            if (!kc || kc->islocal || !kc->connected || kc->lost || !kc->ops->keepalive || keep_queued(kc)) continue;
+            Job *j = job_new(J_KEEPALIVE);
+            j->src = kc;
+            j->panel = side;
+            j->silent = 1;
+            submit(j);
+        }
+}
+
+/* ================= Skriftstørrelse i panelerne (Ctrl+hjul) ================= */
+static void make_font(void);
+static void apply_fonts(void);
+static void list_zoom(int delta)
+{
+    int z = g_set.listZoom + delta;
+    if (z < 70) z = 70;
+    if (z > 200) z = 200;
+    if (z == g_set.listZoom) return;
+    g_set.listZoom = z;
+    make_font();
+    apply_fonts();
+    set_status(TR(L"Skrift i panelerne: %d %%"), z);
+}
+
+/* ================= Hurtigvisning (Ctrl+Q) ================= */
+static char g_qvWant[1200];
+
+static void qv_info(int side, const wchar_t *t) { SetWindowTextW(P[side].hInfo, t); }
+
+static void qv_retarget(void)
+{
+    for (int i = 0; i < 2; i++) {
+        if (!g_hQV[i]) continue;
+        int show = g_qvOn && i != g_active;
+        ShowWindow(g_hQV[i], show && !g_qvImg[i] ? SW_SHOW : SW_HIDE);
+        if (g_hQI[i]) ShowWindow(g_hQI[i], show && g_qvImg[i] ? SW_SHOW : SW_HIDE);
+        ShowWindow(P[i].hList, show ? SW_HIDE : SW_SHOW);
+        if (!show) panel_info(&P[i]);
+    }
+    if (g_qvOn) qv_schedule();
+}
+
+static void qv_schedule(void)
+{
+    if (g_qvOn) SetTimer(g_hwndMain, TIMER_QV, 150, NULL);
+}
+
+static void qv_toggle(void)
+{
+    g_qvOn = !g_qvOn;
+    qv_retarget();
+    CheckMenuItem(GetMenu(g_hwndMain), IDM_QUICKVIEW, g_qvOn ? MF_CHECKED : MF_UNCHECKED);
+    if (!g_qvOn) { SetWindowTextW(g_hQV[1 - g_active], L""); qv_mode(1 - g_active, 0); }
+}
+
+/* skift hurtigvisningen mellem tekst og billede */
+static void qv_mode(int side, int img)
+{
+    if (!img && g_hQI[side]) img_set(g_hQI[side], NULL, g_th.panelBg);
+    if (g_qvImg[side] == img) return;
+    g_qvImg[side] = img;
+    if (g_qvOn && side != g_active) {
+        ShowWindow(g_hQV[side], img ? SW_HIDE : SW_SHOW);
+        if (g_hQI[side]) ShowWindow(g_hQI[side], img ? SW_SHOW : SW_HIDE);
+    }
+}
+
+/* billede? (PNG/JPEG/GIF/BMP, genkendt på indholdet) → vis det og returnér 1 */
+static int qv_image(int side, const char *b, int n, const char *name, u64 size)
+{
+    if (!g_hQI[side] || !img_kind((const unsigned char *)b, (size_t)n)) return 0;
+    int w = 0, h = 0;
+    HBITMAP bmp = img_decode(b, (size_t)n, &w, &h);
+    if (!bmp) return 0;
+    qv_mode(side, 1);
+    img_set(g_hQI[side], bmp, g_th.panelBg);
+    wchar_t sz[40], t[600], *nm = u2w(name);
+    fmt_size_short(size, sz, 40);
+    _snwprintf(t, 600, TR(L"Hurtigvisning: %s (%s) – billede %d × %d"), nm, sz, w, h);
+    t[599] = 0;
+    qv_info(side, t);
+    free(nm);
+    return 1;
+}
+
+/* vis indholdet: tekst (UTF-8 eller Windows' tegnsæt) eller hex for binære filer */
+static void qv_show(int side, const char *b, int n, const char *name, u64 size, int truncated)
+{
+    if (!truncated && qv_image(side, b, n, name, size)) return;
+    qv_mode(side, 0);
+    int bin = 0;
+    for (int i = 0; i < n && i < 8192; i++) if (!b[i]) { bin = 1; break; }
+    wchar_t *out = NULL;
+    if (!bin) {
+        int off = n >= 3 && (unsigned char)b[0] == 0xEF && (unsigned char)b[1] == 0xBB && (unsigned char)b[2] == 0xBF ? 3 : 0;
+        UINT cp = CP_UTF8;
+        int wl = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, b + off, n - off, NULL, 0);
+        if (wl <= 0 && n - off > 0) {
+            int cut = n - off;                       /* en afskåret UTF-8-sekvens til sidst er ok */
+            while (cut > 0 && cut > n - off - 4 && ((unsigned char)b[off + cut - 1] & 0xC0) == 0x80) cut--;
+            if (cut > 0 && (unsigned char)b[off + cut - 1] >= 0xC0) cut--;
+            wl = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, b + off, cut, NULL, 0);
+            if (wl > 0) n = off + cut;
+            else { cp = CP_ACP; wl = MultiByteToWideChar(CP_ACP, 0, b + off, n - off, NULL, 0); }
+        }
+        wchar_t *w = calloc((size_t)wl + 1, sizeof(wchar_t));
+        if (wl > 0) MultiByteToWideChar(cp, 0, b + off, n - off, w, wl);
+        out = calloc((size_t)wl * 2 + 2, sizeof(wchar_t));      /* \n -> \r\n */
+        int o = 0;
+        for (int i = 0; i < wl; i++) {
+            wchar_t c = w[i];
+            if (c == L'\r') continue;
+            if (c == L'\n') { out[o++] = L'\r'; out[o++] = L'\n'; continue; }
+            if (c < 0x20 && c != L'\t') c = L'·';
+            out[o++] = c;
+        }
+        free(w);
+    } else {
+        int m = n < 4096 ? n : 4096;
+        out = calloc((size_t)(m / 16 + 2) * 80, sizeof(wchar_t));
+        int o = 0;
+        for (int i = 0; i < m; i += 16) {
+            o += swprintf(out + o, 80, L"%08X  ", i);
+            for (int k = 0; k < 16; k++)
+                o += i + k < m ? swprintf(out + o, 8, L"%02X ", (unsigned char)b[i + k]) : swprintf(out + o, 8, L"   ");
+            out[o++] = L' ';
+            for (int k = 0; k < 16 && i + k < m; k++) {
+                unsigned char c = (unsigned char)b[i + k];
+                out[o++] = c >= 0x20 && c < 0x7F ? (wchar_t)c : L'.';
+            }
+            out[o++] = L'\r';
+            out[o++] = L'\n';
+        }
+        out[o] = 0;
+    }
+    SetWindowTextW(g_hQV[side], out ? out : L"");
+    free(out);
+    wchar_t sz[40], t[600], *nm = u2w(name);
+    fmt_size_short(size, sz, 40);
+    _snwprintf(t, 600, TR(L"Hurtigvisning: %s (%s)%s"), nm, sz,
+               bin ? TR(L" – hex, første 4 KB") : truncated ? TR(L" – første 256 KB") : L"");
+    t[599] = 0;
+    qv_info(side, t);
+    free(nm);
+}
+
+static void qv_update(void)
+{
+    KillTimer(g_hwndMain, TIMER_QV);
+    if (!g_qvOn) return;
+    Panel *p = AP();
+    int side = 1 - g_active;
+    RFile *f = panel_file(p, panel_cursor(p));
+    if (!f || f->isdir) {
+        qv_mode(side, 0);
+        SetWindowTextW(g_hQV[side], L"");
+        qv_info(side, TR(L"Hurtigvisning: vælg en fil"));
+        g_qvWant[0] = 0;
+        return;
+    }
+    char full[2048];
+    if (p->conn->islocal && !p->path[0]) return;
+    path_join(full, sizeof full, p->path, f->name, psep(p));
+    if (p->conn->islocal) {
+        wchar_t *w = u2w(full);
+        HANDLE h = CreateFileW(w, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL, OPEN_EXISTING, 0, NULL);
+        free(w);
+        if (h == INVALID_HANDLE_VALUE) { qv_mode(side, 0); SetWindowTextW(g_hQV[side], TR(L"Filen kan ikke åbnes.")); return; }
+        unsigned char head[16];
+        DWORD hn = 0, cap = 256 * 1024;
+        if (ReadFile(h, head, sizeof head, &hn, NULL) && img_kind(head, hn) && f->size <= 20u * 1024 * 1024)
+            cap = (DWORD)f->size;                       /* billede: hele filen (højst 20 MB) */
+        SetFilePointer(h, 0, NULL, FILE_BEGIN);
+        char *b = malloc((size_t)cap + 1);
+        DWORD n = 0;
+        if (!b) { CloseHandle(h); return; }
+        ReadFile(h, b, cap, &n, NULL);
+        CloseHandle(h);
+        qv_show(side, b, (int)n, f->name, f->size, f->size > n);
+        free(b);
+        return;
+    }
+    if (f->size > 1024 * 1024) {
+        qv_mode(side, 0);
+        SetWindowTextW(g_hQV[side], TR(L"Filer over 1 MB på en server eller i et arkiv vises ikke i hurtigvisning (tryk F3)."));
+        qv_info(side, TR(L"Hurtigvisning"));
+        g_qvWant[0] = 0;
+        return;
+    }
+    if (g_job) { SetTimer(g_hwndMain, TIMER_QV, 500, NULL); return; }   /* vent, til det andet er færdigt */
+    snprintf(g_qvWant, sizeof g_qvWant, "%d|%s", p->id, full);
+    qv_mode(side, 0);
+    SetWindowTextW(g_hQV[side], TR(L"Henter …"));
+    Job *j = job_new(J_PEEK);
+    {
+        const char *dot = strrchr(f->name, '.');                /* billeder: hent hele filen (højst 1 MB) */
+        if (dot && (!_stricmp(dot, ".png") || !_stricmp(dot, ".jpg") || !_stricmp(dot, ".jpeg") || !_stricmp(dot, ".gif") ||
+                    !_stricmp(dot, ".bmp"))) j->arg2[0] = 'I';
+    }
+    j->src = p->conn;
+    j->panel = p->id;
+    j->silent = 1;
+    scpy(j->arg, full, sizeof j->arg);
+    scpy(j->focus, f->name, sizeof j->focus);
+    j->items = calloc(1, sizeof(RFile));
+    j->nitems = 1;
+    j->items[0] = *f;
+    j->items[0].name = xstrdup(f->name);
+    submit(j);
+}
+
+static void qv_peek_done(Job *j)
+{
+    char want[1200];
+    snprintf(want, sizeof want, "%d|%s", j->panel, j->arg);
+    if (!g_qvOn || strcmp(want, g_qvWant)) { qv_schedule(); return; }   /* markøren er flyttet imens */
+    int side = 1 - g_active;
+    if (j->result) {
+        wchar_t *e = u2w(j->err);
+        qv_mode(side, 0);
+        SetWindowTextW(g_hQV[side], e);
+        free(e);
+        return;
+    }
+    qv_show(side, j->output ? j->output : "", j->outlen, j->focus, j->items ? j->items[0].size : (u64)j->outlen,
+            j->items && j->items[0].size > (u64)j->outlen);
+}
+
+/* ================= Søg efter filer (Alt+F7) =================
+   Ikke-modal boks: søger fra mappen i det aktive panel (lokalt, på serveren eller i et arkiv).
+   Tekstsøgning i filernes indhold kun i lokale mapper (på en server ville det kræve, at alt hentes). */
+static HWND g_hSearch;
+static RList g_srch;                     /* fundne filer (sti i forhold til g_srchBase) */
+static Conn *g_srchConn;
+static int g_srchSide, g_srchRun;
+static char g_srchBase[1024], g_srchSep = '/';
+
+static void search_where(HWND d)
+{
+    Panel *p = AP();
+    wchar_t t[1200], *w = u2w(p->path);
+    const wchar_t *who = p->depth ? TR(L"arkiv") : p->conn->islocal ? TR(L"lokalt") : p->conn->site.host;
+    _snwprintf(t, 1200, TR(L"Søger i: %s  (%s)"), w[0] ? w : TR(L"(vælg en mappe)"), who);
+    t[1199] = 0;
+    SetDlgItemTextW(d, IDC_FS_WHERE, t);
+    free(w);
+    int local = p->conn->islocal;
+    EnableWindow(GetDlgItem(d, IDC_FS_TEXT), local);
+    EnableWindow(GetDlgItem(d, IDC_FS_L2), local);
+}
+
+static void search_go(HWND d)
+{
+    int sel = (int)SendDlgItemMessageW(d, IDC_FS_LIST, LB_GETCURSEL, 0, 0);
+    if (sel < 0 || sel >= g_srch.n) return;
+    Panel *p = &P[g_srchSide];
+    if (p->conn != g_srchConn || busy_check()) {
+        if (p->conn != g_srchConn) msg_info(d, L"Søg efter filer", L"Panelet viser ikke længere det sted, der blev søgt i. Søg igen.");
+        return;
+    }
+    const char *rel = g_srch.v[sel].name;
+    const char *slash = strrchr(rel, g_srchSep);
+    char dir[2048];
+    if (slash) {
+        char sub[1024];
+        size_t l = (size_t)(slash - rel);
+        if (l >= sizeof sub) return;
+        memcpy(sub, rel, l);
+        sub[l] = 0;
+        path_join(dir, sizeof dir, g_srchBase, sub, g_srchSep);
+    } else scpy(dir, g_srchBase, sizeof dir);
+    set_active(g_srchSide);
+    panel_load(p, dir, slash ? slash + 1 : rel);
+    SetForegroundWindow(g_hwndMain);
+    SetFocus(p->hList);
+}
+
+static void search_start(HWND d)
+{
+    if (g_srchRun) { InterlockedExchange(&g_cancel, 1); return; }        /* knappen er "Stop" */
+    if (busy_check()) return;
+    Panel *p = AP();
+    if (p->conn->islocal && !p->path[0]) {
+        msg_info(d, L"Søg efter filer", L"Vælg først en mappe eller et drev i panelet.");
+        return;
+    }
+    wchar_t wn[400], wt[400];
+    GetDlgItemTextW(d, IDC_FS_NAME, wn, 400);
+    GetDlgItemTextW(d, IDC_FS_TEXT, wt, 400);
+    if (!p->conn->islocal) wt[0] = 0;
+    if (!wn[0] && !wt[0]) wcscpy(wn, L"*");
+    Job *j = job_new(J_SEARCH);
+    j->src = p->conn;
+    j->panel = p->id;
+    j->silent = 1;
+    j->move = IsDlgButtonChecked(d, IDC_FS_SUB) == BST_CHECKED;
+    scpy(j->arg, p->path, sizeof j->arg);
+    w2ub(wn, j->arg2, sizeof j->arg2);
+    w2ub(wt, j->focus, sizeof j->focus);
+    rlist_free(&g_srch);
+    memset(&g_srch, 0, sizeof g_srch);
+    g_srchConn = p->conn;
+    g_srchSide = p->id;
+    g_srchSep = psep(p);
+    scpy(g_srchBase, p->path, sizeof g_srchBase);
+    SendDlgItemMessageW(d, IDC_FS_LIST, LB_RESETCONTENT, 0, 0);
+    SetDlgItemTextW(d, IDC_FS_COUNT, TR(L"Søger … (Stop afbryder)"));
+    SetDlgItemTextW(d, IDC_FS_FIND, TR(L"S&top"));
+    g_srchRun = 1;
+    submit(j);
+}
+
+static void search_done(Job *j, int cancelled)
+{
+    g_srchRun = 0;
+    g_srch = j->list;                     /* overtag listen */
+    memset(&j->list, 0, sizeof j->list);
+    if (!g_hSearch) return;
+    HWND lb = GetDlgItem(g_hSearch, IDC_FS_LIST);
+    SendMessageW(lb, WM_SETREDRAW, FALSE, 0);
+    int wmax = 0;
+    HDC dc = GetDC(lb);
+    HGDIOBJ of = SelectObject(dc, (HFONT)SendMessageW(lb, WM_GETFONT, 0, 0));
+    for (int i = 0; i < g_srch.n; i++) {
+        wchar_t *w = u2w(g_srch.v[i].name);
+        if (g_srch.v[i].isdir) {
+            size_t l = wcslen(w);
+            wchar_t *w2 = realloc(w, (l + 3) * sizeof(wchar_t));
+            if (w2) { w = w2; w[l] = (wchar_t)g_srchSep; w[l + 1] = 0; }
+        }
+        SendMessageW(lb, LB_ADDSTRING, 0, (LPARAM)w);
+        SIZE sz;
+        if (GetTextExtentPoint32W(dc, w, (int)wcslen(w), &sz) && sz.cx > wmax) wmax = sz.cx;
+        free(w);
+    }
+    SelectObject(dc, of);
+    ReleaseDC(lb, dc);
+    SendMessageW(lb, LB_SETHORIZONTALEXTENT, (WPARAM)(wmax + 20), 0);
+    SendMessageW(lb, WM_SETREDRAW, TRUE, 0);
+    InvalidateRect(lb, NULL, TRUE);
+    if (g_srch.n) SendMessageW(lb, LB_SETCURSEL, 0, 0);
+    wchar_t t[200];
+    if (j->result && !cancelled) {
+        wchar_t *e = u2w(j->err[0] ? j->err : "Søgningen mislykkedes");
+        _snwprintf(t, 200, L"%s", e);
+        free(e);
+    } else if (cancelled) _snwprintf(t, 200, TR(L"Afbrudt – %d fundet indtil da"), g_srch.n);
+    else if (g_srch.n >= 5000) _snwprintf(t, 200, TR(L"%d fundet (stoppede ved 5000 – gør søgningen mere præcis)"), g_srch.n);
+    else _snwprintf(t, 200, TR(L"%d fundet"), g_srch.n);
+    t[199] = 0;
+    SetDlgItemTextW(g_hSearch, IDC_FS_COUNT, t);
+    SetDlgItemTextW(g_hSearch, IDC_FS_FIND, TR(L"&Søg"));
+    EnableWindow(GetDlgItem(g_hSearch, IDC_FS_GO), g_srch.n > 0);
+}
+
+static INT_PTR CALLBACK search_proc(HWND d, UINT m, WPARAM w, LPARAM l)
+{
+    switch (m) {
+    case WM_INITDIALOG:
+        lang_dialog(d);
+        CheckDlgButton(d, IDC_FS_SUB, BST_CHECKED);
+        EnableWindow(GetDlgItem(d, IDC_FS_GO), FALSE);
+        search_where(d);
+        return TRUE;
+    case WM_ACTIVATE:
+        if (LOWORD(w) != WA_INACTIVE && !g_srchRun) search_where(d);     /* panelet kan være skiftet */
+        break;
+    case WM_COMMAND:
+        switch (LOWORD(w)) {
+        case IDC_FS_FIND: search_start(d); return TRUE;
+        case IDC_FS_GO: search_go(d); return TRUE;
+        case IDC_FS_LIST:
+            if (HIWORD(w) == LBN_DBLCLK) search_go(d);
+            return TRUE;
+        case IDCANCEL:
+            if (g_srchRun) InterlockedExchange(&g_cancel, 1);
+            DestroyWindow(d);
+            return TRUE;
+        }
+        break;
+    case WM_DESTROY:
+        g_hSearch = NULL;
+        break;
+    }
+    INT_PTR tr;
+    if (theme_dlgmsg(d, m, w, l, &tr)) return tr;
+    return FALSE;
+}
+
+static void search_open(void)
+{
+    if (g_hSearch) {
+        search_where(g_hSearch);
+        SetForegroundWindow(g_hSearch);
+        SetFocus(GetDlgItem(g_hSearch, IDC_FS_NAME));
+        return;
+    }
+    g_hSearch = CreateDialogParamW(g_hInst, MAKEINTRESOURCEW(IDD_SEARCH), g_hwndMain, search_proc, 0);
+    if (g_hSearch) {
+        theme_dialog(g_hSearch);
+        ShowWindow(g_hSearch, SW_SHOW);
+        SetFocus(GetDlgItem(g_hSearch, IDC_FS_NAME));
+    }
+}
+
+/* ================= Favoritmapper (Ctrl+D) ================= */
+
+static int fav_split(int i, wchar_t *site, int sc, wchar_t *path, int pc)
+{
+    const wchar_t *t = wcschr(g_set.fav[i], L'\t');
+    if (!g_set.fav[i][0] || !t) return 0;
+    int l = (int)(t - g_set.fav[i]);
+    if (l >= sc) l = sc - 1;
+    wmemcpy(site, g_set.fav[i], (size_t)l);
+    site[l] = 0;
+    wcpy(path, t + 1, pc);
+    return 1;
+}
+
+static void fav_add(Panel *p)
+{
+    if (p->depth) { msg_info(g_hwndMain, L"Favoritmapper", L"Mapper inde i et arkiv kan ikke gemmes som favorit."); return; }
+    if (p->conn->islocal && !p->path[0]) return;
+    if (!p->conn->islocal && !p->conn->site.name[0]) {
+        msg_info(g_hwndMain, L"Favoritmapper", L"Forbindelsen er ikke gemt i Site Manager. Gem den først, så kan mappen blive en favorit.");
+        return;
+    }
+    wchar_t e[700], *w = u2w(p->path);
+    _snwprintf(e, 700, L"%s\t%s", p->conn->islocal ? L"" : p->conn->site.name, w);
+    e[699] = 0;
+    free(w);
+    int slot = -1;
+    for (int i = 0; i < 20; i++) {
+        if (!wcscmp(g_set.fav[i], e)) { set_status(L"%s", TR(L"Mappen er allerede en favorit")); return; }
+        if (!g_set.fav[i][0] && slot < 0) slot = i;
+    }
+    if (slot < 0) { msg_info(g_hwndMain, L"Favoritmapper", L"Der er plads til 20 favoritter. Slet en først."); return; }
+    wcpy(g_set.fav[slot], e, 700);
+    settings_save();
+    set_status(L"%s", TR(L"Mappen er gemt som favorit (Ctrl+D)"));
+}
+
+static void fav_go(int i)
+{
+    wchar_t site[128], path[640];
+    if (!fav_split(i, site, 128, path, 640)) return;
+    char p8[1024];
+    w2ub(path, p8, sizeof p8);
+    if (!site[0]) {                                  /* lokal mappe: helst i et lokalt panel */
+        Panel *q = AP()->conn->islocal ? AP() : OP()->conn->islocal ? OP() : AP();
+        if (!q->conn->islocal && busy_check()) return;
+        if (!q->conn->islocal) panel_disconnect(q);
+        set_active(q->id);
+        panel_load(q, p8, NULL);
+        SetFocus(q->hList);
+        return;
+    }
+    Panel *cand[2] = {AP(), OP()};
+    for (int k = 0; k < 2; k++) {
+        Panel *q = cand[k];
+        if (!q->conn->islocal && !q->depth && !wcscmp(q->conn->site.name, site)) {
+            if (busy_check()) return;
+            set_active(q->id);
+            panel_load(q, p8, NULL);
+            SetFocus(q->hList);
+            return;
+        }
+    }
+    if (busy_check()) return;
+    Site s;
+    if (site_load(site, &s)) { msg_info(g_hwndMain, L"Favoritmapper", L"Forbindelsen findes ikke længere i Site Manager."); return; }
+    wcpy(s.rdir, path, 512);
+    scpy(g_favPend, p8, sizeof g_favPend);
+    do_connect(&s);
+    SecureZeroMemory(s.pass, sizeof s.pass);
+}
+
+static void fav_menu(void)
+{
+    Panel *p = AP();
+    HMENU m = CreatePopupMenu(), del = CreatePopupMenu();
+    AppendMenuW(m, MF_STRING | (p->depth || (p->conn->islocal && !p->path[0]) ? MF_GRAYED : 0), IDM_FAVADD, TR(L"&Tilføj denne mappe"));
+    AppendMenuW(m, MF_SEPARATOR, 0, NULL);
+    int n = 0;
+    for (int i = 0; i < 20; i++) {
+        wchar_t site[128], path[640], t[800];
+        if (!fav_split(i, site, 128, path, 640)) continue;
+        if (site[0]) _snwprintf(t, 800, L"%s: %s", site, path);
+        else wcpy(t, path, 800);
+        t[799] = 0;
+        for (wchar_t *q = t; *q; q++) if (*q == L'&') *q = L'+';      /* & ville blive en genvej */
+        AppendMenuW(m, MF_STRING, IDM_FAV_BASE + i, t);
+        AppendMenuW(del, MF_STRING, IDM_FAVDEL_BASE + i, t);
+        n++;
+    }
+    if (!n) AppendMenuW(m, MF_STRING | MF_GRAYED, 0, TR(L"(ingen favoritter endnu)"));
+    else {
+        AppendMenuW(m, MF_SEPARATOR, 0, NULL);
+        AppendMenuW(m, MF_POPUP, (UINT_PTR)del, TR(L"&Slet favorit"));
+    }
+    RECT r;
+    int row = panel_cursor(p);
+    if (row < 0 || !ListView_GetItemRect(p->hList, row, &r, LVIR_LABEL)) GetClientRect(p->hList, &r);
+    POINT pt = {r.left + S(20), r.bottom};
+    ClientToScreen(p->hList, &pt);
+    int cmd = (int)TrackPopupMenu(m, TPM_RETURNCMD | TPM_LEFTALIGN | TPM_TOPALIGN, pt.x, pt.y, 0, g_hwndMain, NULL);
+    DestroyMenu(m);
+    if (!n) DestroyMenu(del);
+    if (cmd == IDM_FAVADD) fav_add(p);
+    else if (cmd >= IDM_FAV_BASE && cmd < IDM_FAV_BASE + 20) fav_go(cmd - IDM_FAV_BASE);
+    else if (cmd >= IDM_FAVDEL_BASE && cmd < IDM_FAVDEL_BASE + 20) {
+        g_set.fav[cmd - IDM_FAVDEL_BASE][0] = 0;
+        settings_save();
+    }
+}
+
+void ui_apply_theme(void) { apply_theme(); }
 
 /* ================= Kommandoafvikling ================= */
 static void sort_by(int col)
@@ -2240,8 +3183,7 @@ static void menu_states(void)
     HMENU mb = GetMenu(g_hwndMain);
     if (!mb) return;
     CheckMenuItem(mb, IDM_HIDDEN, g_set.showHidden ? MF_CHECKED : MF_UNCHECKED);
-    CheckMenuItem(mb, IDM_GREENCONN, g_set.greenConnect ? MF_CHECKED : MF_UNCHECKED);
-    CheckMenuItem(mb, IDM_REDDISC, g_set.redDisconnect ? MF_CHECKED : MF_UNCHECKED);
+    CheckMenuItem(mb, IDM_QUICKVIEW, g_qvOn ? MF_CHECKED : MF_UNCHECKED);
     CheckMenuRadioItem(mb, IDM_THEME_LIGHT, IDM_THEME_USER, g_set.theme == TH_USER ? IDM_THEME_USER : IDM_THEME_LIGHT + g_set.theme,
                        MF_BYCOMMAND);
     CheckMenuItem(mb, IDM_PORTABLE, portable_active() ? MF_CHECKED : MF_UNCHECKED);
@@ -2266,8 +3208,24 @@ static void menu_states(void)
 static void menu_prepare(HMENU m)
 {
     lang_menu(m);
-    green_menu(m, IDM_CONNECT, g_set.greenConnect);
-    color_menu(m, IDM_DISCONNECT, g_set.redDisconnect, 1);
+    /* ekstra funktioner, der er slået fra, står ikke i menuerne */
+    if (!g_set.favorites) DeleteMenu(m, IDM_FAVS, MF_BYCOMMAND);
+    if (!g_set.quickView) DeleteMenu(m, IDM_QUICKVIEW, MF_BYCOMMAND);
+    if (!g_set.tabs) {
+        DeleteMenu(m, IDM_TABNEW, MF_BYCOMMAND);
+        DeleteMenu(m, IDM_TABCLOSE, MF_BYCOMMAND);
+        for (int k = 0; k < GetMenuItemCount(m); k++) {            /* overflødig skillelinje nederst i Kommandoer */
+            HMENU sub = GetSubMenu(m, k);
+            int n = sub ? GetMenuItemCount(sub) : 0;
+            if (n && (GetMenuState(sub, (UINT)(n - 1), MF_BYPOSITION) & MF_SEPARATOR)) DeleteMenu(sub, (UINT)(n - 1), MF_BYPOSITION);
+        }
+    } else {                                                        /* Ctrl+T er nu nyt faneblad */
+        wchar_t t[160];
+        if (GetMenuStringW(m, IDM_CMD, t, 160, MF_BYCOMMAND)) {
+            wchar_t *tab = wcschr(t, L'\t');
+            if (tab) { wcscpy(tab, L"\tCtrl+Shift+T"); ModifyMenuW(m, IDM_CMD, MF_BYCOMMAND | MF_STRING, IDM_CMD, t); }
+        }
+    }
     for (int l = 0; l < LG_N; l++) {
         MENUITEMINFOW mi = {sizeof mi};
         mi.fMask = MIIM_BITMAP;
@@ -2446,18 +3404,11 @@ static void do_command(int id)
         if (!p->conn->islocal && busy_check()) break;
         panel_parent(p);
         break;
-    case IDM_GREENCONN:
-        g_set.greenConnect = !g_set.greenConnect;
-        green_menu(GetMenu(g_hwndMain), IDM_CONNECT, g_set.greenConnect);
-        CheckMenuItem(GetMenu(g_hwndMain), IDM_GREENCONN, g_set.greenConnect ? MF_CHECKED : MF_UNCHECKED);
-        DrawMenuBar(g_hwndMain);
-        break;
-    case IDM_REDDISC:
-        g_set.redDisconnect = !g_set.redDisconnect;
-        color_menu(GetMenu(g_hwndMain), IDM_DISCONNECT, g_set.redDisconnect, 1);
-        CheckMenuItem(GetMenu(g_hwndMain), IDM_REDDISC, g_set.redDisconnect ? MF_CHECKED : MF_UNCHECKED);
-        DrawMenuBar(g_hwndMain);
-        break;
+    case IDM_FAVS: if (g_set.favorites) fav_menu(); break;
+    case IDM_SEARCH: search_open(); break;
+    case IDM_TABNEW: if (g_set.tabs) tab_new(); break;
+    case IDM_TABCLOSE: if (g_set.tabs) tab_close(); break;
+    case IDM_QUICKVIEW: if (g_set.quickView) qv_toggle(); break;
     case IDM_HIDDEN:
         if (busy_check()) break;
         g_set.showHidden = !g_set.showHidden;
@@ -2508,13 +3459,15 @@ static void do_command(int id)
         dlg_colors(g_hwndMain, apply_theme);
         apply_theme();
         break;
+    case IDM_APPEARANCE:
     case IDM_SETTINGS:
     case IDM_IMPORT: {
         int oldTheme = g_set.theme;
         wchar_t oldLang[8];
         wcpy(oldLang, g_set.language, 8);
         Ini *before = portable_settings();
-        int r = id == IDM_SETTINGS ? dlg_settings(g_hwndMain) : cfg_import(g_hwndMain) ? 2 : 0;
+        int r = id == IDM_SETTINGS ? dlg_settings(g_hwndMain) : id == IDM_APPEARANCE ? dlg_settings_at(g_hwndMain, 1)
+              : cfg_import(g_hwndMain) ? 2 : 0;
         if (r == 3) {                                  /* backup gendannet: genstart med de gendannede data */
             ini_free(before);
             relaunch_self();
@@ -2588,6 +3541,7 @@ static int handle_key(HWND hw, UINT vk)
         case VK_F2: do_command(IDM_DRIVE_R); return 1;
         case VK_RETURN: do_command(IDM_PROPS); return 1;
         case VK_F5: do_command(IDM_ARCNEW); return 1;          /* Alt+F5: pak i nyt arkiv */
+        case VK_F7: do_command(IDM_SEARCH); return 1;          /* Alt+F7: søg efter filer */
         }
         return 0;
     }
@@ -2597,6 +3551,8 @@ static int handle_key(HWND hw, UINT vk)
         case 'C': do_command(IDM_COPYPATH); return 1;
         case 'M': do_command(IDM_TARGET_EQ); return 1;
         case 'L': do_command(IDM_LOCK); return 1;
+        case 'T': do_command(IDM_CMD); return 1;                 /* kommando på serveren (altid her; Ctrl+T, når faneblade er fra) */
+        case VK_TAB: if (g_set.tabs) { tab_cycle(-1); return 1; } return 0;
         }
         return 0;
     }
@@ -2618,9 +3574,12 @@ static int handle_key(HWND hw, UINT vk)
         case 'L': do_command(IDM_LOG); return 1;
         case 'H': do_command(IDM_HOME); return 1;
         case 'S': do_command(IDM_SYNC); return 1;
-        case 'T': do_command(IDM_CMD); return 1;
+        case 'T': do_command(g_set.tabs ? IDM_TABNEW : IDM_CMD); return 1;
+        case 'W': if (g_set.tabs) { do_command(IDM_TABCLOSE); return 1; } return 0;
+        case VK_TAB: if (g_set.tabs) { tab_cycle(1); return 1; } return 0;
+        case 'D': if (g_set.favorites) { do_command(IDM_FAVS); return 1; } return 0;
         case 'A': do_command(IDM_SEL_ALL); return 1;
-        case 'Q': do_command(IDM_EXIT); return 1;
+        case 'Q': do_command(g_set.quickView ? IDM_QUICKVIEW : IDM_EXIT); return 1;
         case VK_SUBTRACT: do_command(IDM_SEL_NONE); return 1;
         case VK_PRIOR: do_command(IDM_PARENT); return 1;
         case VK_NEXT: do_command(IDM_ARCOPEN); return 1;       /* Ctrl+PgDn: ind i arkivet (som Total Commander) */
@@ -2710,16 +3669,25 @@ static void make_font(void)
     if (!SystemParametersInfoForDpi(SPI_GETNONCLIENTMETRICS, sizeof nm, &nm, 0, g_dpi))
         SystemParametersInfoW(SPI_GETNONCLIENTMETRICS, sizeof nm, &nm, 0);
     g_font = CreateFontIndirectW(&nm.lfMessageFont);
+    if (g_listFont) DeleteObject(g_listFont);              /* panelernes skrift (Ctrl+hjul / Udseende) */
+    LOGFONTW lf = nm.lfMessageFont;
+    lf.lfHeight = MulDiv(lf.lfHeight, g_set.listZoom > 0 ? g_set.listZoom : 100, 100);
+    g_listFont = CreateFontIndirectW(&lf);
 }
 
 static void apply_fonts(void)
 {
     for (int i = 0; i < 2; i++) {
-        SendMessageW(P[i].hList, WM_SETFONT, (WPARAM)g_font, TRUE);
+        SendMessageW(P[i].hList, WM_SETFONT, (WPARAM)(g_listFont ? g_listFont : g_font), TRUE);
         SendMessageW(P[i].hPath, WM_SETFONT, (WPARAM)g_font, TRUE);
         SendMessageW(P[i].hDrive, WM_SETFONT, (WPARAM)g_font, TRUE);
         SendMessageW(P[i].hInfo, WM_SETFONT, (WPARAM)g_font, TRUE);
+        if (g_hTab[i]) SendMessageW(g_hTab[i], WM_SETFONT, (WPARAM)g_font, TRUE);
     }
+    if (g_qvFont) DeleteObject(g_qvFont);                 /* hurtigvisning: fast tegnbredde */
+    g_qvFont = CreateFontW(-S(13), 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
+                           CLEARTYPE_QUALITY, FIXED_PITCH | FF_MODERN, L"Consolas");
+    for (int i = 0; i < 2; i++) if (g_hQV[i]) SendMessageW(g_hQV[i], WM_SETFONT, (WPARAM)g_qvFont, TRUE);
     for (int i = 0; i < 8; i++) SendMessageW(g_hFbar[i], WM_SETFONT, (WPARAM)g_font, TRUE);
 }
 
@@ -2794,13 +3762,17 @@ static void layout(void)
     g_splitRc.top = top;
     g_splitRc.bottom = bottom;
     InvalidateRect(g_hwndMain, &g_splitRc, TRUE);
+    int tt = g_set.tabs && g_hTab[0] ? S(26) : 0;             /* fanebladene over hvert panel */
     for (int i = 0; i < 2; i++) {
         int x = i ? g_splitRc.right : gap;
         int w = i ? r.right - gap - g_splitRc.right : lw;
-        int dw = S(78);
-        MoveWindow(P[i].hDrive, x, top, dw, ph, TRUE);
-        MoveWindow(P[i].hPath, x + dw + S(2), top, w - dw - S(2), ph, TRUE);
-        MoveWindow(P[i].hList, x, top + ph + S(2), w, bottom - top - ph - ih - S(4), TRUE);
+        int dw = S(78), t2 = top + tt;
+        if (tt) MoveWindow(g_hTab[i], x, top, w, tt, TRUE);
+        MoveWindow(P[i].hDrive, x, t2, dw, ph, TRUE);
+        MoveWindow(P[i].hPath, x + dw + S(2), t2, w - dw - S(2), ph, TRUE);
+        MoveWindow(P[i].hList, x, t2 + ph + S(2), w, bottom - t2 - ph - ih - S(4), TRUE);
+        if (g_hQV[i]) MoveWindow(g_hQV[i], x, t2 + ph + S(2), w, bottom - t2 - ph - ih - S(4), TRUE);
+        if (g_hQI[i]) MoveWindow(g_hQI[i], x, t2 + ph + S(2), w, bottom - t2 - ph - ih - S(4), TRUE);
         MoveWindow(P[i].hInfo, x, bottom - ih, w, ih, TRUE);
     }
     for (int i = 0; i < 2; i++) {          /* navnekolonnen fylder resten af bredden */
@@ -2945,6 +3917,12 @@ static void create_ui(HWND h)
         rebuild_columns(p);
         p->hInfo = CreateWindowExW(0, L"STATIC", L"", WS_CHILD | WS_VISIBLE | SS_LEFT | SS_CENTERIMAGE | SS_ENDELLIPSIS, 0, 0,
                                    10, 10, h, NULL, g_hInst, NULL);
+        g_hTab[i] = CreateWindowExW(0, WC_TABCONTROLW, L"", WS_CHILD | WS_CLIPSIBLINGS | TCS_FOCUSNEVER | TCS_SINGLELINE | TCS_TOOLTIPS,
+                                    0, 0, 10, 10, h, (HMENU)(INT_PTR)(520 + i), g_hInst, NULL);
+        g_hQV[i] = CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT", L"", WS_CHILD | WS_VSCROLL | WS_HSCROLL | ES_MULTILINE | ES_READONLY |
+                                       ES_AUTOHSCROLL | ES_AUTOVSCROLL | ES_NOHIDESEL, 0, 0, 10, 10, h, NULL, g_hInst, NULL);
+        SendMessageW(g_hQV[i], EM_SETLIMITTEXT, 4 * 1024 * 1024, 0);
+        g_hQI[i] = img_window(h, 540 + i);
     }
     const int fid[8] = {IDM_VIEW, IDM_EDIT, IDM_COPY, IDM_MOVE, IDM_MKDIR, IDM_DELETE, IDM_PROPS, IDM_EXIT};
     for (int i = 0; i < 8; i++)
@@ -3011,10 +3989,27 @@ static LRESULT on_notify(NMHDR *nh)
             column_menu(&P[i]);
             return 1;
         }
+    for (int i = 0; i < 2; i++)                   /* klik på et faneblad */
+        if (g_hTab[i] && nh->hwndFrom == g_hTab[i]) {
+            if (nh->code == TCN_SELCHANGE) tab_activate(i, TabCtrl_GetCurSel(g_hTab[i]));
+            else if (nh->code == NM_CLICK && GetKeyState(VK_CONTROL) < 0) {     /* Ctrl+klik lukker */
+                TCHITTESTINFO ht = {{0, 0}, 0};
+                GetCursorPos(&ht.pt);
+                ScreenToClient(g_hTab[i], &ht.pt);
+                int k = TabCtrl_HitTest(g_hTab[i], &ht);
+                if (k >= 0) tab_close_at(i, k);
+            }
+            return 0;
+        }
     int side = nh->hwndFrom == P[0].hList ? 0 : nh->hwndFrom == P[1].hList ? 1 : -1;
     if (side < 0) return 0;
     Panel *p = &P[side];
     switch (nh->code) {
+    case LVN_ITEMCHANGED: {
+        const NMLISTVIEW *lv = (const NMLISTVIEW *)nh;
+        if (g_qvOn && side == g_active && ((lv->uNewState ^ lv->uOldState) & LVIS_FOCUSED)) qv_schedule();
+        return 0;
+    }
     case LVN_GETDISPINFOW: {
         NMLVDISPINFOW *di = (NMLVDISPINFOW *)nh;
         LVITEMW *it = &di->item;
@@ -3075,7 +4070,9 @@ static LRESULT on_notify(NMHDR *nh)
             int row = (int)cd->nmcd.dwItemSpec, i = row - p->hasParent;
             int marked = i >= 0 && i < p->files.n && p->marks[i];
             int hid = i >= 0 && i < p->files.n && p->files.v[i].hidden;
-            if (TH_OWN()) {
+            COLORREF tc = 0;
+            int typed = i >= 0 && i < p->files.n && !p->files.v[i].isdir && typecol_for(p->files.v[i].name, &tc);
+            if (TH_OWN() || g_th.accent) {
                 int sel = ListView_GetItemState(p->hList, row, LVIS_SELECTED) & LVIS_SELECTED;
                 if (sel) {
                     cd->clrTextBk = side == g_active ? g_th.selBg : g_th.selInBg;
@@ -3084,12 +4081,13 @@ static LRESULT on_notify(NMHDR *nh)
                     cd->nmcd.uItemState &= ~(CDIS_SELECTED | CDIS_FOCUS);
                 } else {
                     cd->clrTextBk = g_th.panelBg;
-                    cd->clrText = marked ? g_th.mark : hid ? g_th.hidden : g_th.panelFg;
+                    cd->clrText = marked ? g_th.mark : hid ? g_th.hidden : typed ? tc : g_th.panelFg;
                 }
                 return CDRF_NEWFONT;
             }
             if (marked) cd->clrText = g_th.mark;
             else if (hid) cd->clrText = g_th.hidden;
+            else if (typed) cd->clrText = tc;
             return CDRF_DODEFAULT;
         }
         return CDRF_DODEFAULT;
@@ -3403,6 +4401,11 @@ static LRESULT CALLBACK wnd_proc(HWND h, UINT m, WPARAM w, LPARAM l)
         break;
     }
     case WM_CTLCOLORSTATIC:
+        if ((HWND)l && ((HWND)l == g_hQV[0] || (HWND)l == g_hQV[1])) {   /* hurtigvisning: som et panel */
+            SetTextColor((HDC)w, g_th.panelFg);
+            SetBkColor((HDC)w, g_th.panelBg);
+            return (LRESULT)theme_brush(g_th.panelBg);
+        }
         if (TH_OWN()) {
             SetTextColor((HDC)w, g_th.fg);
             SetBkColor((HDC)w, g_th.bg);
@@ -3449,6 +4452,7 @@ static LRESULT CALLBACK wnd_proc(HWND h, UINT m, WPARAM w, LPARAM l)
         if (HIWORD(w) == BN_CLICKED || HIWORD(w) == 0 || HIWORD(w) == 1) {
             int id = LOWORD(w);
             if (id >= IDM_CONNECT && id < IDM_DRIVE_BASE) {
+                if (HIWORD(w) == 0 && !l) sound_play(4, 0);        /* klik i menuen */
                 do_command(id);
                 if (l) SetFocus(AP()->hList);
             }
@@ -3473,6 +4477,8 @@ static LRESULT CALLBACK wnd_proc(HWND h, UINT m, WPARAM w, LPARAM l)
         on_drop_files((DndFiles *)l);
         return 0;
     case WM_TIMER:
+        if (w == TIMER_QV) { qv_update(); return 0; }
+        if (w == TIMER_NOTIFY) { KillTimer(h, TIMER_NOTIFY); notify_clear(); return 0; }
         if (w == TIMER_CLIP) {
             KillTimer(h, TIMER_CLIP);
             if (GetClipboardSequenceNumber() == g_clipSeq && OpenClipboard(h)) {
@@ -3502,14 +4508,15 @@ static LRESULT CALLBACK wnd_proc(HWND h, UINT m, WPARAM w, LPARAM l)
                  GetTickCount() - g_lastActivity > (DWORD)g_set.keepaliveSec * 1000u) {
             for (int i = 0; i < 2; i++) {
                 Conn *kc = P[i].depth ? P[i].stk[0].conn : P[i].conn;     /* inde i et arkiv: hold serveren vågen */
-                if (!kc->islocal && kc->connected && !kc->lost && kc->ops->keepalive && !g_job) {
+                if (!kc->islocal && kc->connected && !kc->lost && kc->ops->keepalive && !keep_queued(kc)) {
                     Job *j = job_new(J_KEEPALIVE);
                     j->src = kc;
                     j->panel = i;
                     j->silent = 1;
-                    submit(j);
+                    submit(j);                                            /* står i kø, hvis noget andet kører */
                 }
             }
+            tabs_keepalive();                                             /* også forbindelser i skjulte faneblade */
             g_lastActivity = GetTickCount();
         }
         return 0;
@@ -3527,6 +4534,13 @@ static LRESULT CALLBACK wnd_proc(HWND h, UINT m, WPARAM w, LPARAM l)
     }
     case WM_APP_UPDATE:
         update_result(l);
+        return 0;
+    case WM_APP + 90:                               /* Windows-beskeden (ekstra.c) */
+        if (LOWORD(l) == NIN_BALLOONUSERCLICK || LOWORD(l) == WM_LBUTTONUP) {
+            if (IsIconic(h)) ShowWindow(h, SW_RESTORE);
+            SetForegroundWindow(h);
+            notify_clear();
+        } else if (LOWORD(l) == NIN_BALLOONTIMEOUT || LOWORD(l) == NIN_BALLOONHIDE) notify_clear();
         return 0;
     case WM_APP_JOBDONE:
         on_job_done((Job *)l);
@@ -3562,14 +4576,18 @@ static LRESULT CALLBACK wnd_proc(HWND h, UINT m, WPARAM w, LPARAM l)
                 if (lp[0]) u2wb(lp, g_set.lastLocal[i], MAX_PATH);
                 if (g_set.clearHistory) g_set.lastLocal[i][0] = 0;     /* ryd historik ved lukning */
             }
+            tabs_save();                                /* faneblade huskes til næste gang */
             if (g_set.clearHistory) applogx(LC_SECURITY, LOG_INFO, "Historik ryddet ved lukning (seneste mapper)");
             if (!g_skipSaveOnExit) settings_save();
         }
-        if (!g_job)
+        notify_clear();
+        if (!g_job) {
+            tabs_release_all();                         /* forbindelser i skjulte faneblade */
             for (int i = 0; i < 2; i++) {
                 if (P[i].depth) arc_leave(&P[i], 2);    /* luk arkiver (sletter midlertidige kopier) */
                 if (!P[i].conn->islocal && P[i].conn->priv) P[i].conn->ops->disconnect(P[i].conn);
             }
+        }
         DestroyWindow(h);
         return 0;
     case WM_WTSSESSION_CHANGE:
@@ -3876,6 +4894,20 @@ static int run_test(const wchar_t *url, const wchar_t *logpath)
         if (!strcmp(r->name, "under") && r->isdir) found++;
     }
     CHECK(found == 3, "listning viser de 3 uploadede elementer korrekt");
+    {                                          /* søg efter filer (Alt+F7) på serveren, med undermapper */
+        Job *sj = job_new(J_SEARCH);
+        sj->src = c;
+        scpy(sj->arg, rdir, sizeof sj->arg);
+        scpy(sj->arg2, "*.TXT", sizeof sj->arg2);
+        sj->move = 1;
+        int sok = !t_run(sj), hx = 0, hae = 0;
+        for (int i = 0; i < sj->list.n; i++) {
+            if (!strcmp(sj->list.v[i].name, "under/x.txt")) hx = 1;
+            if (strstr(sj->list.v[i].name, "test.txt")) hae = 1;
+        }
+        CHECK(sok && sj->list.n == 2 && hx && hae, "søg *.TXT på serveren finder 2 filer, også i undermappe (%d fundet)", sj->list.n);
+        job_free(sj);
+    }
     /* download */
     Job *d = job_new(J_COPY);
     d->src = c;
@@ -5283,6 +6315,7 @@ int WINAPI wWinMain(HINSTANCE hi, HINSTANCE prev, PWSTR cmdline, int show)
     if (!h) return 1;
     apply_theme();
     init_panels();
+    if (g_set.tabs) { tabs_apply(); tabs_restore(); }   /* faneblade (ekstra funktion), husket fra sidst */
     {
         DndCallbacks cb = {h, dnd_hit};
         if (dnd_init(&cb)) DragAcceptFiles(h, TRUE);  /* reserve: kun slip fra Stifinder */
@@ -5321,6 +6354,7 @@ int WINAPI wWinMain(HINSTANCE hi, HINSTANCE prev, PWSTR cmdline, int show)
             continue;
         }
         if (g_hProg && IsWindowVisible(g_hProg) && IsDialogMessageW(g_hProg, &msg)) continue;
+        if (g_hSearch && IsDialogMessageW(g_hSearch, &msg)) continue;
         {
             HWND lw = log_window_hwnd();
             if (lw && IsDialogMessageW(lw, &msg)) continue;
@@ -5328,6 +6362,11 @@ int WINAPI wWinMain(HINSTANCE hi, HINSTANCE prev, PWSTR cmdline, int show)
         if ((msg.message == WM_KEYDOWN || msg.message == WM_SYSKEYDOWN) &&
             (msg.hwnd == P[0].hList || msg.hwnd == P[1].hList) && handle_key(msg.hwnd, (UINT)msg.wParam))
             continue;
+        if (msg.message == WM_MOUSEWHEEL && (GET_KEYSTATE_WPARAM(msg.wParam) & MK_CONTROL) &&
+            (msg.hwnd == P[0].hList || msg.hwnd == P[1].hList)) {             /* Ctrl+hjul: skriftstørrelse */
+            list_zoom(GET_WHEEL_DELTA_WPARAM(msg.wParam) > 0 ? 10 : -10);
+            continue;
+        }
         TranslateMessage(&msg);
         DispatchMessageW(&msg);
     }

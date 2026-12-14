@@ -70,16 +70,22 @@ BEGIN
         MENUITEM "&Mål = kilde (samme mappe i begge)\tCtrl+Shift+M", IDM_TARGET_EQ
         MENUITEM "&Genindlæs\tCtrl+R", IDM_REFRESH
         MENUITEM "Gå &til mappe...\tCtrl+O", IDM_GOTO
+        MENUITEM "&Favoritmapper...\tCtrl+D", IDM_FAVS
+        MENUITEM "&Søg efter filer...\tAlt+F7", IDM_SEARCH
         MENUITEM "&Hjemmemappe\tCtrl+H", IDM_HOME
         MENUITEM "&Rodmappe\tCtrl+\\", IDM_ROOT
         MENUITEM "&Overordnet mappe\tBackspace", IDM_PARENT
         MENUITEM SEPARATOR
         MENUITEM "Drev i &venstre panel\tAlt+F1", IDM_DRIVE_L
         MENUITEM "Drev i &højre panel\tAlt+F2", IDM_DRIVE_R
+        MENUITEM SEPARATOR
+        MENUITEM "&Nyt faneblad\tCtrl+T", IDM_TABNEW
+        MENUITEM "L&uk faneblad\tCtrl+W", IDM_TABCLOSE
     END
     POPUP "&Vis"
     BEGIN
         MENUITEM "&Skjulte filer\tCtrl+Alt+H", IDM_HIDDEN
+        MENUITEM "&Hurtigvisning\tCtrl+Q", IDM_QUICKVIEW
         MENUITEM SEPARATOR
         MENUITEM "Sortér efter &navn\tCtrl+F3", IDM_SORT_NAME
         MENUITEM "Sortér efter &endelse\tCtrl+F4", IDM_SORT_EXT
@@ -93,20 +99,7 @@ BEGIN
             MENUITEM "Flyt til &højre\tCtrl+Alt+→", IDM_SPLIT_RIGHT
         END
         MENUITEM SEPARATOR
-        POPUP "T&ema"
-        BEGIN
-            MENUITEM "&Lyst tema (standard)", IDM_THEME_LIGHT
-            MENUITEM "&Mørkt tema", IDM_THEME_DARK
-            MENUITEM "&Høj kontrast", IDM_THEME_HC
-            MENUITEM "&Egne farver", IDM_THEME_USER
-            MENUITEM SEPARATOR
-            MENUITEM "&Tilpas egne farver...", IDM_THEME_EDIT
-        END
-        POPUP "&Farvede knapper"
-        BEGIN
-            MENUITEM "&Grøn Forbind", IDM_GREENCONN
-            MENUITEM "&Rød Afbryd forbindelse", IDM_REDDISC
-        END
+        MENUITEM "&Udseende...", IDM_APPEARANCE
         MENUITEM SEPARATOR
         MENUITEM "&Log\tCtrl+L", IDM_LOG
         MENUITEM "&Overførselslog (hvad er uploadet/slettet hvornår)", IDM_XLOG
@@ -203,6 +196,24 @@ BEGIN
     PUSHBUTTON      "Annullér", IDCANCEL, 223, 51, 50, 15
 END
 
+IDD_SEARCH DIALOGEX 0, 0, 360, 250
+STYLE DS_MODALFRAME | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "Søg efter filer"
+FONT 9, "Segoe UI", 400, 0, 0x1
+BEGIN
+    LTEXT           "", IDC_FS_WHERE, 7, 7, 346, 10, SS_PATHELLIPSIS
+    LTEXT           "&Navn (fx *.pdf; rapport*):", IDC_FS_L1, 7, 22, 110, 9
+    EDITTEXT        IDC_FS_NAME, 120, 20, 233, 13, ES_AUTOHSCROLL
+    LTEXT           "&Indeholder teksten:", IDC_FS_L2, 7, 40, 110, 9
+    EDITTEXT        IDC_FS_TEXT, 120, 38, 233, 13, ES_AUTOHSCROLL
+    AUTOCHECKBOX    "Søg også i &undermapper", IDC_FS_SUB, 120, 55, 160, 10
+    DEFPUSHBUTTON   "&Søg", IDC_FS_FIND, 303, 53, 50, 14
+    LISTBOX         IDC_FS_LIST, 7, 72, 346, 148, LBS_NOTIFY | LBS_NOINTEGRALHEIGHT | WS_VSCROLL | WS_HSCROLL | WS_TABSTOP
+    LTEXT           "", IDC_FS_COUNT, 7, 230, 180, 10
+    PUSHBUTTON      "&Gå til fil", IDC_FS_GO, 246, 227, 52, 15
+    PUSHBUTTON      "Luk", IDCANCEL, 303, 227, 50, 15
+END
+
 IDD_PROPS DIALOGEX 0, 0, 260, 196
 STYLE DS_MODALFRAME | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
 CAPTION "Egenskaber"
@@ -275,11 +286,56 @@ BEGIN
     EDITTEXT        IDC_S_RDIR, 130, 119, 136, 13, ES_AUTOHSCROLL
     PUSHBUTTON      "Gennemse...", IDC_S_RBROWSE, 270, 118, 56, 15
 
-    /* Generelt → Visning */
+    /* Generelt → Udseende */
     LTEXT           "Tema:", IDC_S_VL1, 26, 78, 80, 9
     COMBOBOX        IDC_S_THEME, 112, 76, 150, 60, CBS_DROPDOWNLIST | WS_TABSTOP
-    AUTOCHECKBOX    "Vis skjulte filer (fx .htaccess)", IDC_S_HIDDEN, 26, 98, 300, 10
-    LTEXT           "Egne farver vælges i menuen Vis → Tema → Tilpas egne farver.", IDC_S_VL2, 26, 116, 300, 18
+    PUSHBUTTON      "Tilpas egne farver...", IDC_S_THEMEEDIT, 112, 93, 110, 14
+    LTEXT           "Accentfarve:", IDC_S_ACCL, 26, 116, 80, 9
+    COMBOBOX        IDC_S_ACCENT, 112, 114, 150, 60, CBS_DROPDOWNLIST | WS_TABSTOP
+    PUSHBUTTON      "Vælg...", IDC_S_ACCPICK, 266, 113, 44, 14
+    CONTROL         "", IDC_S_ACCSW, "Static", SS_BITMAP | SS_REALSIZEIMAGE, 314, 114, 14, 12
+    AUTOCHECKBOX    "Vis skjulte filer (fx .htaccess)", IDC_S_HIDDEN, 26, 136, 300, 10
+    LTEXT           "Knapperne i Site Manager:", IDC_S_BTNL, 26, 154, 300, 9
+    AUTOCHECKBOX    "Grøn Forbind-knap", IDC_S_GREENBTN, 38, 166, 120, 10
+    AUTOCHECKBOX    "Rød Afbryd forbindelse-knap", IDC_S_REDBTN, 160, 166, 150, 10
+    AUTOCHECKBOX    "Farve efter filtype (som i Total Commander)", IDC_S_TYPECOL, 26, 186, 300, 10
+    LTEXT           "Gruppe:", IDC_S_TYPEL1, 38, 202, 70, 9
+    COMBOBOX        IDC_S_TYPEGRP, 112, 200, 150, 80, CBS_DROPDOWNLIST | WS_TABSTOP
+    PUSHBUTTON      "Farve...", IDC_S_TYPEPICK, 266, 199, 44, 14
+    CONTROL         "", IDC_S_TYPESW, "Static", SS_BITMAP | SS_REALSIZEIMAGE, 314, 200, 14, 12
+    LTEXT           "Endelser:", IDC_S_TYPEL2, 38, 220, 70, 9
+    EDITTEXT        IDC_S_TYPEEXT, 112, 218, 216, 12, ES_AUTOHSCROLL
+    PUSHBUTTON      "Standard", IDC_S_TYPEDEF, 112, 234, 60, 14
+    LTEXT           "Skrift i panelerne:", IDC_S_ZOOML, 26, 258, 84, 9
+    COMBOBOX        IDC_S_ZOOM, 112, 256, 80, 120, CBS_DROPDOWNLIST | WS_TABSTOP
+    LTEXT           "Sproget vælges under Sprog og format.", IDC_S_VL2, 26, 278, 300, 10
+
+    /* Generelt → Lyd */
+    AUTOCHECKBOX    "Overførsel færdig", IDC_S_SND0, 26, 80, 190, 10
+    PUSHBUTTON      "Afspil", IDC_S_SNDP0, 230, 78, 50, 14
+    AUTOCHECKBOX    "Fejl", IDC_S_SND1, 26, 98, 190, 10
+    PUSHBUTTON      "Afspil", IDC_S_SNDP1, 230, 96, 50, 14
+    AUTOCHECKBOX    "Forbundet til en server", IDC_S_SND2, 26, 116, 190, 10
+    PUSHBUTTON      "Afspil", IDC_S_SNDP2, 230, 114, 50, 14
+    AUTOCHECKBOX    "Forbindelse afbrudt", IDC_S_SND3, 26, 134, 190, 10
+    PUSHBUTTON      "Afspil", IDC_S_SNDP3, 230, 132, 50, 14
+    AUTOCHECKBOX    "Klik i menuerne", IDC_S_SND4, 26, 152, 190, 10
+    PUSHBUTTON      "Afspil", IDC_S_SNDP4, 230, 150, 50, 14
+    LTEXT           "Lydene findes også i Windows' Lyde-panel under OneSFTP, hvor du kan vælge andre lyde. Vælger du (Ingen) dér, er der stille.", IDC_S_SNDNOTE, 26, 174, 300, 26
+    PUSHBUTTON      "Åbn Windows' lyde...", IDC_S_SNDWIN, 26, 204, 100, 14
+    LTEXT           "Lydstyrke (indbyggede lyde):", IDC_S_VOLL, 26, 228, 110, 9
+    COMBOBOX        IDC_S_VOL, 140, 226, 70, 120, CBS_DROPDOWNLIST | WS_TABSTOP
+
+    /* Generelt → Ekstra funktioner (alle fra fra start) */
+    AUTOCHECKBOX    "Windows-besked, når en lang overførsel er færdig", IDC_S_FNOTIFY, 26, 78, 300, 10
+    LTEXT           "Vises, når en overførsel har taget over 10 sekunder, og OneSFTP er minimeret eller ikke i forgrunden.", IDC_S_FN1, 38, 90, 290, 18
+    AUTOCHECKBOX    "Faneblade i panelerne", IDC_S_FTABS, 26, 114, 300, 10
+    LTEXT           "Flere mapper og servere åbne i hvert panel. Ctrl+T nyt, Ctrl+W luk, Ctrl+Tab skift. Huskes ved genstart (servere forbindes først, når du klikker). Kør kommando flytter til Ctrl+Shift+T.", IDC_S_FN2, 38, 126, 290, 26
+    AUTOCHECKBOX    "Favoritmapper", IDC_S_FFAV, 26, 158, 300, 10
+    LTEXT           "Ctrl+D: gem den aktuelle mappe – også på en server – og hop tilbage til den senere.", IDC_S_FN3, 38, 170, 290, 18
+    AUTOCHECKBOX    "Hurtigvisning", IDC_S_FQV, 26, 194, 300, 10
+    LTEXT           "Ctrl+Q: det andet panel viser filen under markøren (tekst, billede eller hex). Afslut flytter til Alt+F4.", IDC_S_FN4, 38, 206, 290, 18
+    LTEXT           "Alle ekstra funktioner er slået fra fra start, og deres tastaturgenveje virker kun, når de er slået til.", IDC_S_FN5, 26, 232, 300, 18
 
     /* Generelt → Sprog og format */
     LTEXT           "Sprog:", IDC_S_LL1, 26, 78, 80, 9
@@ -459,8 +515,8 @@ BEGIN
 END
 
 VS_VERSION_INFO VERSIONINFO
-FILEVERSION 1,8,0,0
-PRODUCTVERSION 1,8,0,0
+FILEVERSION 1,9,0,0
+PRODUCTVERSION 1,9,0,0
 FILEOS 0x40004
 FILETYPE 0x1
 BEGIN
@@ -470,12 +526,12 @@ BEGIN
         BEGIN
             VALUE "CompanyName", "Knud Kjølhede Petersen"
             VALUE "FileDescription", "OneSFTP – filoverførselsklient (SFTP, FTP(S), WebDAV, S3, Azure, SMB m.fl.)"
-            VALUE "FileVersion", "1.8.0"
+            VALUE "FileVersion", "1.9.0"
             VALUE "InternalName", "OneSFTP"
             VALUE "LegalCopyright", "© 2026 Knud Kjølhede Petersen"
             VALUE "OriginalFilename", "OneSFTP.exe"
             VALUE "ProductName", "OneSFTP"
-            VALUE "ProductVersion", "1.8.0"
+            VALUE "ProductVersion", "1.9.0"
         END
     END
     BLOCK "VarFileInfo"

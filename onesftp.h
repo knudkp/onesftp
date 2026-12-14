@@ -40,8 +40,8 @@
 #include "resource.h"
 
 #define APP_NAME   L"OneSFTP"
-#define APP_VER    L"1.8.0"
-#define APP_VER_A  "1.8.0"
+#define APP_VER    L"1.9.0"
+#define APP_VER_A  "1.9.0"
 #define SSH2_COMMIT "5a3462b"            /* libssh2-commit (master 2026-12-03) – skal passe med byg.sh */
 
 typedef unsigned long long u64;
@@ -184,6 +184,22 @@ typedef struct Settings {
     int autoBackup;                /* backup af data ved ændring */
     int dateFormat;                /* 0 dd-mm-åååå, 1 åååå-mm-dd (ISO), 2 som Windows */
     wchar_t defaultsFile[MAX_PATH];/* fælles standarder (fx \\server\it\onesftp.ini) */
+    /* 1.9.0: udseende, lyd og ekstra funktioner (alle ekstra funktioner er slået fra fra start) */
+    int accentMode;                /* 0 temaets egne farver, 1 Windows' accentfarve, 2 egen farve */
+    unsigned accentCol;            /* egen accentfarve (RGB) */
+    int typeColors;                /* farve efter filtype */
+    unsigned typeCol[6];           /* gruppernes farver (0xFF000000 = standard) */
+    wchar_t typeExt[6][200];       /* gruppernes endelser ("" = standard) */
+    int snd[5];                    /* lyde: færdig, fejl, forbundet, afbrudt, menuklik */
+    int notify;                    /* Windows-besked, når en lang overførsel er færdig */
+    int tabs;                      /* faneblade i panelerne */
+    int favorites;                 /* favoritmapper (Ctrl+D) */
+    int quickView;                 /* hurtigvisning (Ctrl+Q) */
+    wchar_t fav[20][700];          /* favoritter: "sted\tsti" (sted = "" lokal, ellers forbindelsens navn) */
+    int listZoom;                  /* skriftstørrelse i panelerne i procent (70-200, Ctrl+hjul) */
+    int sndVol;                    /* lydstyrke for de indbyggede lyde (10-100 %) */
+    wchar_t tabSave[2][16][700];   /* faneblade ved lukning: "L\tsti" eller "R\tforbindelse\tsti" */
+    int tabCur[2];
 } Settings;
 extern Settings g_set;
 
@@ -469,7 +485,7 @@ void xlog_path(wchar_t *out, int cap);
 
 /* ---------- jobs.c ---------- */
 enum { J_CONNECT = 1, J_LIST, J_COPY, J_DELETE, J_MKDIR, J_RENAME, J_CHMOD, J_EDITGET, J_EDITPUT,
-       J_EXEC, J_SYNCSCAN, J_SYNCRUN, J_NEWFILE, J_KEEPALIVE, J_ARCOPEN, J_ARCNEW };
+       J_EXEC, J_SYNCSCAN, J_SYNCRUN, J_NEWFILE, J_KEEPALIVE, J_ARCOPEN, J_ARCNEW, J_PEEK, J_SEARCH };
 
 typedef struct SyncItem {
     char *src, *dst;
@@ -492,6 +508,7 @@ typedef struct Job {
     RList list;
     char listpath[1024];
     char *output;
+    int outlen;                     /* J_PEEK: antal bytes i output */
     SyncItem *sync;
     int nsync, nsynccopy, nsyncdel;
     u64 syncbytes;

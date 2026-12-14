@@ -156,6 +156,22 @@ void theme_init(int which)
         for (int i = 0; i < TH_NCOL; i++)
             if (!(g_set.userCol[i] & TH_UNSET)) *theme_slot(&g_th, i) = g_set.userCol[i];
     } else theme_base(which, &g_th);
+    COLORREF ac;
+    g_th.accent = 0;
+    if (!g_th.hc && accent_get(&ac)) {             /* accentfarve: markering og aktiv stilinje */
+        g_th.accent = 1;
+        if (g_th.dark) {
+            g_th.selBg = RGB(GetRValue(ac) * 6 / 10, GetGValue(ac) * 6 / 10, GetBValue(ac) * 6 / 10);
+            g_th.selFg = RGB(255, 255, 255);
+            g_th.pathActBg = RGB((GetRValue(ac) * 4 + 32 * 6) / 10, (GetGValue(ac) * 4 + 32 * 6) / 10, (GetBValue(ac) * 4 + 32 * 6) / 10);
+        } else {
+            g_th.selBg = RGB(GetRValue(ac) + (255 - GetRValue(ac)) * 72 / 100, GetGValue(ac) + (255 - GetGValue(ac)) * 72 / 100,
+                             GetBValue(ac) + (255 - GetBValue(ac)) * 72 / 100);
+            g_th.selFg = GetSysColor(COLOR_WINDOWTEXT);
+            g_th.pathActBg = RGB(GetRValue(ac) + (255 - GetRValue(ac)) * 80 / 100, GetGValue(ac) + (255 - GetGValue(ac)) * 80 / 100,
+                                 GetBValue(ac) + (255 - GetBValue(ac)) * 80 / 100);
+        }
+    }
     int darkmenus = g_th.dark && g_th.hc != 2;
     if (pSetPreferredAppMode) pSetPreferredAppMode(darkmenus ? 2 /*ForceDark*/ : 3 /*ForceLight*/);
     if (pRefreshPolicy) pRefreshPolicy();

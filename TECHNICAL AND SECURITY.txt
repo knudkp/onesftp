@@ -221,7 +221,14 @@ Export files
   even before the program's first line runs.
 - DLLs that are not among Windows' fixed "KnownDLLs" are also
   delay-loaded and only from System32 (winhttp, crypt32, mpr,
-  netapi32, secur32, uxtheme, bcrypt, dwmapi, wtsapi32).
+  netapi32, secur32, uxtheme, bcrypt, dwmapi, wtsapi32, winmm).
+- Images in quick view (1.9.0) are decoded with the Windows Imaging
+  Component (WIC), but only with Windows' built-in PNG, JPEG, GIF and BMP
+  decoders, chosen directly from the file's first bytes – so third-party
+  codecs (e.g. RAW or HEIC packs) are never loaded into OneSFTP. Images
+  over 100 megapixels are rejected before decoding, and they are scaled
+  down to at most 2048 pixels. Local images are read up to 20 MB, images
+  on servers up to 1 MB – in memory only.
 - Control Flow Guard (CFG): the whole program – including OpenSSL and
   libssh2 – is compiled with -mguard=cf. The same applies to the parts
   of mingw's C runtime that Windows calls itself (TLS callbacks,

@@ -418,6 +418,165 @@ int job_copy_file(Job *j, Conn *sc, const char *sp, Conn *dc, const char *dp, co
     return copy_file(j, sc, sp, dc, dp, f, NULL, 1) ? -1 : 0;
 }
 
+/* ---------------- søg efter filer (Alt+F7) ---------------- */
+/* jokertegn * og ?; flere mønstre adskilt af ; eller , – store/små bogstaver ens (a-z) */
+static int wild1(const char *p, const char *s)
+{
+    /* klassisk jokertegn-match uden rekursion: højst O(navn × mønster), også for "*a*a*a*b" */
+    const char *star = NULL, *ss = s;
+    while (*s) {
+        if (*p == '*') { star = p++; ss = s; continue; }
+        if (*p && (*p == '?' || tolower((unsigned char)*p) == tolower((unsigned char)*s))) { p++; s++; continue; }
+        if (star) { p = star + 1; s = ++ss; continue; }
+        return 0;
+    }
+    while (*p == '*') p++;
+    return !*p;
+}
+
+static int wild_any(const char *pats, const char *name)
+{
+    if (!pats[0]) return 1;
+    char one[256];
+    const char *p = pats;
+    while (*p) {
+        while (*p == ';' || *p == ',' || *p == ' ') p++;
+        const char *s = p;
+        while (*p && *p != ';' && *p != ',') p++;
+        size_t l = (size_t)(p - s);
+        while (l && s[l - 1] == ' ') l--;
+        if (!l || l >= sizeof one) continue;
+        memcpy(one, s, l);
+        one[l] = 0;
+        if (!strchr(one, '*') && !strchr(one, '?')) {            /* "rapport" = indeholder "rapport" */
+            char t[260];
+            snprintf(t, sizeof t, "*%s*", one);
+            if (wild1(t, name)) return 1;
+        } else if (wild1(one, name)) return 1;
+    }
+    return 0;
+}
+
+/* lokal fil: indeholder den teksten? Store og små bogstaver er ens (også æ/Æ, é/É osv.).
+   Filen læses som UTF-8, Windows-tegnsæt (ANSI) og UTF-16, så fx .ini-filer i UTF-16 også findes.
+   Filer over 500 MB springes over. */
+static WCHAR *g_fold, g_ansi[256];
+
+static void fold_init(void)
+{
+    if (g_fold) return;
+    WCHAR *f = malloc(65536 * sizeof(WCHAR));
+    if (!f) return;
+    for (int i = 0; i < 65536; i++) f[i] = (WCHAR)i;
+    f[0] = 1;                                           /* CharLowerBuff stopper ikke ved 0, men for en sikkerheds skyld */
+    CharLowerBuffW(f, 65536);
+    f[0] = 0;
+    for (int i = 0; i < 256; i++) {
+        char c = (char)i;
+        WCHAR w = 0;
+        if (MultiByteToWideChar(CP_ACP, 0, &c, 1, &w, 1) != 1) w = (WCHAR)i;
+        g_ansi[i] = w;
+    }
+    g_fold = f;
+}
+
+/* matcher pattern (allerede gjort til små bogstaver) ved b[i] i én af de tre kodninger */
+static int match_at(const unsigned char *b, size_t have, size_t i, const WCHAR *pw, size_t pl)
+{
+    /* UTF-16 LE */
+    size_t j = i, k = 0;
+    while (k < pl && j + 1 < have && g_fold[b[j] | (b[j + 1] << 8)] == pw[k]) { j += 2; k++; }
+    if (k == pl) return 1;
+    /* UTF-8 (ugyldige bytes læses som ANSI) */
+    j = i;
+    k = 0;
+    while (k < pl && j < have) {
+        unsigned c = b[j], cp;
+        int n = c < 0x80 ? 1 : (c & 0xE0) == 0xC0 ? 2 : (c & 0xF0) == 0xE0 ? 3 : 0;
+        if (n > 1 && j + (size_t)n <= have) {
+            cp = c & (n == 2 ? 0x1F : 0x0F);
+            for (int m = 1; m < n; m++) {
+                if ((b[j + m] & 0xC0) != 0x80) { n = 0; break; }
+                cp = (cp << 6) | (b[j + m] & 0x3F);
+            }
+        } else if (n == 1) cp = c;
+        else n = 0;
+        if (!n) { cp = g_ansi[c]; n = 1; }
+        if (cp > 0xFFFF || g_fold[cp] != pw[k]) break;
+        j += (size_t)n;
+        k++;
+    }
+    if (k == pl) return 1;
+    /* ANSI (Windows-tegnsæt) */
+    j = i;
+    k = 0;
+    while (k < pl && j < have && g_fold[g_ansi[b[j]]] == pw[k]) { j++; k++; }
+    return k == pl;
+}
+
+static int file_contains(Job *j, const char *path, const char *text)
+{
+    if (!text[0]) return 1;
+    fold_init();
+    if (!g_fold) return 0;
+    WCHAR *pw = u2w(text);
+    size_t pl = wcslen(pw);
+    for (size_t i = 0; i < pl; i++) pw[i] = g_fold[pw[i]];
+    size_t over = pl * 4 + 4;                              /* nok til ét fund hen over to bidder */
+    wchar_t *w = u2w(path);
+    HANDLE h = CreateFileW(w, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, FILE_FLAG_SEQUENTIAL_SCAN, NULL);
+    free(w);
+    if (h == INVALID_HANDLE_VALUE) { free(pw); return 0; }
+    LARGE_INTEGER sz;
+    if (!GetFileSizeEx(h, &sz) || sz.QuadPart > 500ll * 1024 * 1024) { CloseHandle(h); free(pw); return 0; }
+    const size_t CH = 1024 * 1024;
+    unsigned char *b = malloc(CH + over);
+    if (!b) { CloseHandle(h); free(pw); return 0; }
+    size_t keep = 0;
+    int found = 0;
+    for (;;) {
+        if (CANCELLED()) break;
+        DWORD n = 0;
+        if (!ReadFile(h, b + keep, (DWORD)CH, &n, NULL) || !n) break;
+        size_t have = keep + n;
+        for (size_t i = 0; i < have && !found; i++) if (match_at(b, have, i, pw, pl)) found = 1;
+        if (found) break;
+        keep = over < have ? over : have;
+        memmove(b, b + have - keep, keep);
+    }
+    free(b);
+    free(pw);
+    CloseHandle(h);
+    (void)j;
+    return found;
+}
+
+static void search_walk(Job *j, Conn *c, const char *dir, const char *rel, int depth)
+{
+    if (CANCELLED() || depth > 40 || j->list.n >= 5000) return;
+    set_cur(j, dir, 0);
+    RList l = {0};
+    if (do_list(c, dir, &l)) { rlist_free(&l); return; }
+    char sep = c->ops->sep;
+    for (int i = 0; i < l.n && !CANCELLED() && j->list.n < 5000; i++) {
+        RFile *f = &l.v[i];
+        if (!strcmp(f->name, ".") || !strcmp(f->name, "..")) continue;
+        char sub[2048], r2[1024];
+        path_join(sub, sizeof sub, dir, f->name, sep);
+        if (rel[0]) snprintf(r2, sizeof r2, "%s%c%s", rel, sep, f->name);
+        else scpy(r2, f->name, sizeof r2);
+        int hit = wild_any(j->arg2, f->name);
+        if (hit && j->focus[0]) hit = !f->isdir && c->islocal && file_contains(j, sub, j->focus);
+        if (hit) {
+            RFile g = *f;
+            g.name = xstrdup(r2);
+            rlist_add(&j->list, &g);
+        }
+        if (f->isdir && !f->islink && j->move) search_walk(j, c, sub, r2, depth + 1);
+    }
+    rlist_free(&l);
+}
+
 /* ---------------- sletning ---------------- */
 static int delete_tree(Job *j, Conn *c, const char *path, const RFile *f)
 {
@@ -623,6 +782,8 @@ static const char *job_kind(const Job *j)
     case J_SYNCRUN: return "Synkronisering";
     case J_ARCOPEN: return "Åbn arkiv";
     case J_ARCNEW: return "Pak i nyt arkiv";
+    case J_PEEK: return "Hurtigvisning";
+    case J_SEARCH: return "Søg efter filer";
     }
     return "Handling";
 }
@@ -669,7 +830,7 @@ void job_run(Job *j)
     }
     job_run_inner(j);
     /* arkiver: gem ændringerne tilbage (ny fil ved siden af, kontrolleres, erstatter originalen) */
-    if (j->type != J_KEEPALIVE && j->type != J_ARCOPEN && j->type != J_ARCNEW) {
+    if (j->type != J_KEEPALIVE && j->type != J_ARCOPEN && j->type != J_ARCNEW && j->type != J_PEEK && j->type != J_SEARCH) {
         Conn *cs[2] = {j->src, j->dst};
         for (int i = 0; i < 2; i++) {
             Conn *c = cs[i];
@@ -804,6 +965,26 @@ static void job_run_inner(Job *j)
         xlog("NY-FIL", c, j->arg, NULL, 0, !j->result);
         break;
     }
+    case J_PEEK: {      /* hurtigvisning: læs de første 256 KB af arg ind i hukommelsen (intet gemmes på disken) */
+        j->silent = 1;
+        if (ensure(j, c)) break;
+        u64 sz = 0;
+        void *h = c->ops->open_read(c, j->arg, 0, &sz);
+        if (!h) { scpy(j->err, c->err, sizeof j->err); j->result = -1; break; }
+        int cap = j->arg2[0] == 'I' ? 1024 * 1024 : 256 * 1024, n = 0, r = 0;     /* billeder: hele filen (højst 1 MB) */
+        j->output = malloc((size_t)cap + 1);
+        while (n < cap && !CANCELLED() && (r = c->ops->read(c, h, j->output + n, cap - n)) > 0) n += r;
+        c->ops->close_read(c, h, r == 0);
+        if (r < 0) { scpy(j->err, c->err, sizeof j->err); j->result = -1; break; }
+        j->outlen = n;
+        j->output[n] = 0;
+        break;
+    }
+    case J_SEARCH:      /* arg = mappe, arg2 = navnemønster, focus = tekst (kun lokalt), move = undermapper */
+        if (ensure(j, c)) break;
+        search_walk(j, c, j->arg, "", 0);
+        if (CANCELLED()) j->result = -1;
+        break;
     case J_EDITGET: {   /* hent fil til temp (arg = fjernsti, arg2 = lokal sti) */
         j->silent = 1;
         if (ensure(j, c)) break;

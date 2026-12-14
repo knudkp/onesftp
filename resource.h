@@ -81,6 +81,31 @@
 #define IDM_REDDISC        1091   /* Vis → Farvede knapper → Rød Afbryd */
 #define IDM_ARCNEW         1092   /* Filer → Pak i nyt arkiv (Alt+F5) */
 #define IDM_LICENSES       1093   /* Hjælp → Licenser */
+#define IDM_APPEARANCE     1094   /* Vis → Udseende... */
+#define IDM_SEARCH         1007   /* Kommandoer → Søg efter filer (Alt+F7) */
+#define IDD_SEARCH         130
+#define IDC_FS_NAME        800
+#define IDC_FS_TEXT        801
+#define IDC_FS_SUB         802
+#define IDC_FS_LIST        803
+#define IDC_FS_GO          804
+#define IDC_FS_WHERE       805
+#define IDC_FS_L1          806
+#define IDC_FS_L2          807
+#define IDC_FS_COUNT       808
+#define IDC_FS_FIND        809
+#define IDC_S_ZOOML        810
+#define IDC_S_ZOOM         811
+#define IDC_S_VOLL         812
+#define IDC_S_VOL          813
+#define IDM_FAVS           1095   /* Kommandoer → Favoritmapper (Ctrl+D) */
+#define IDM_TABNEW         1096   /* Kommandoer → Nyt faneblad (Ctrl+T) */
+#define IDM_TABCLOSE       1097   /* Kommandoer → Luk faneblad (Ctrl+W) */
+#define IDM_QUICKVIEW      1098   /* Vis → Hurtigvisning (Ctrl+Q) */
+#define IDM_FAVADD         1099   /* (popup) tilføj aktuel mappe */
+#define IDM_FAVEDIT        1130   /* (popup) slet favorit-undermenu-base: 1131..1150 */
+#define IDM_FAV_BASE       1160   /* 1160..1179 = favoritter */
+#define IDM_FAVDEL_BASE    1180   /* 1180..1199 = slet favorit */
 #define IDR_LANG_DE        901
 #define IDR_LANG_EN        902
 #define IDR_TECH_DE        903
@@ -391,5 +416,44 @@
 #define IDC_IA_ALL         566
 #define IDC_SITEEXP        567
 #define IDC_SITEDISC       757   /* Site Manager: Afbryd forbindelse */
+/* Indstillinger → Udseende, Lyd og Ekstra funktioner */
+#define IDC_S_THEMEEDIT    760
+#define IDC_S_ACCL         761
+#define IDC_S_ACCENT       762
+#define IDC_S_ACCPICK      763
+#define IDC_S_ACCSW        764
+#define IDC_S_BTNL         765
+#define IDC_S_GREENBTN     766
+#define IDC_S_REDBTN       767
+#define IDC_S_TYPECOL      768
+#define IDC_S_TYPEL1       769
+#define IDC_S_TYPEGRP      770
+#define IDC_S_TYPEPICK     771
+#define IDC_S_TYPESW       772
+#define IDC_S_TYPEL2       773
+#define IDC_S_TYPEEXT      774
+#define IDC_S_TYPEDEF      775
+#define IDC_S_SND0         776   /* 776..780 */
+#define IDC_S_SNDP0        781   /* 781..785 */
+#define IDC_S_SNDNOTE      786
+#define IDC_S_SNDWIN       787
+#define IDC_S_FNOTIFY      788
+#define IDC_S_FTABS        789
+#define IDC_S_FFAV         790
+#define IDC_S_FQV          791
+#define IDC_S_FN1          792   /* 792..796 */
+#define IDC_S_SND1         777
+#define IDC_S_SNDP1        782
+#define IDC_S_SND2         778
+#define IDC_S_SNDP2        783
+#define IDC_S_SND3         779
+#define IDC_S_SNDP3        784
+#define IDC_S_SND4         780
+#define IDC_S_SNDP4        785
+#define IDC_S_FN2          793
+#define IDC_S_FN3          794
+#define IDC_S_FN4          795
+#define IDC_S_FN5          796
+
 
 #endif

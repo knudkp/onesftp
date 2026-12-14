@@ -41,6 +41,11 @@ FILER
   F8 / Del             Slet (Shift+Del også)
   F9 / Alt+Enter       Egenskaber og rettigheder (chmod)
   Ctrl+Shift+C         Kopiér fuld sti/URL til udklipsholderen
+  Alt+F7               Søg efter filer – fra mappen i det aktive panel, lokalt, på
+                       servere og i arkiver. Navne med * og ? (flere adskilt af ;),
+                       evt. med undermapper. "Indeholder teksten" søger i filernes
+                       indhold (kun lokalt; UTF-8, ANSI og UTF-16; store/små ens).
+                       Dobbeltklik eller "Gå til fil" hopper til filen i panelet.
 
 ARKIVER SOM MAPPER (zip, 7z, rar, tar.gz, tar.xz, tar.zst, iso, cab …)
   Enter                Gå ind i arkivet som i en mappe – lokalt, på servere og i arkiver i
@@ -74,6 +79,8 @@ MARKERING (røde filer)
 ANDET
   Ctrl+S               Synkronisér aktivt panel → andet panel (med forhåndsvisning)
   Ctrl+T               Kør kommando på serveren (SSH) eller rå FTP-kommando
+                       (Ctrl+Shift+T, når faneblade er slået til)
+  Ctrl+hjul            Større/mindre skrift i panelerne (også under Vis → Udseende)
   Ctrl+Alt+H           Vis/skjul skjulte filer
   Ctrl+Alt+← / →       Flyt skillelinjen mellem panelerne (træk også med musen)
   Ctrl+Alt+0           Lige store paneler (eller dobbeltklik på skillelinjen)
@@ -95,8 +102,26 @@ SITE MANAGER (Ctrl+N)
     hvis du vælger det, og så krypteret med en kode, du giver modtageren ad en anden vej.
   Importér...: fra andre programmer eller fra en OneSFTP-fil.
 
-TEMA (menuen Vis → Tema)
-  Lyst (standard), Mørkt, Høj kontrast eller Egne farver. Er høj kontrast slået til i
+EKSTRA FUNKTIONER (Indstillinger → Ekstra funktioner – alle er slået fra fra start)
+  Faneblade      Ctrl+T nyt, Ctrl+W luk, Ctrl+Tab / Ctrl+Shift+Tab skift, Ctrl+klik
+                 på et faneblad lukker det. Fanebladene huskes, når du lukker OneSFTP:
+                 lokale mapper åbnes igen med det samme, servere (○) forbindes først,
+                 når du klikker på fanebladet. Forbindelser i skjulte faneblade holdes
+                 i live med livstegn, så serveren ikke lukker dem.
+  Favoritmapper  Ctrl+D – gem den aktuelle mappe (også på en gemt server) og hop
+                 tilbage til den senere.
+  Hurtigvisning  Ctrl+Q – det andet panel viser filen under markøren: tekst, billeder
+                 (PNG, JPEG, GIF, BMP – vist med Windows' egne afkodere) eller hex.
+                 På servere højst 1 MB. Afslut flytter til Alt+F4.
+  Windows-besked når en lang overførsel er færdig, og OneSFTP ikke er i forgrunden.
+
+LYD (Indstillinger → Lyd)
+  Små lyde ved færdig overførsel, fejl, forbindelse, afbrydelse og menuklik – vælg
+  hver for sig, prøv med "Afspil" og vælg lydstyrken. Lydene findes også i Windows'
+  Lyde-panel under OneSFTP, hvor du kan vælge andre lyde.
+
+UDSEENDE (menuen Vis → Udseende)
+  Tema: Lyst (standard), Mørkt, Høj kontrast eller Egne farver. Er høj kontrast slået til i
   Windows, følger OneSFTP automatisk Windows' farver.
   Tilpas egne farver...: vælg selv 15 farver – fx en rød markeringsbjælke, baggrund,
   tekst, markerede og skjulte filer, stilinjer og statuslinje – oven på det lyse eller

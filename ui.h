@@ -57,6 +57,7 @@ HWND dlgcreate(int id, HWND owner, DLGPROC proc, LPARAM lp);
 enum { TH_LIGHT = 0, TH_DARK = 1, TH_HC = 2, TH_USER = 3 };
 typedef struct Theme {
     int dark, hc, user;
+    int accent;                                  /* accentfarve lagt oven på temaet */
     COLORREF bg, fg, panelBg, panelFg, hidden, mark, pathActBg, pathBg, pathFg, selBg, selFg, selInBg, statusBg, statusFg, line;
 } Theme;
 extern Theme g_th;
@@ -82,6 +83,21 @@ void theme_control(HWND c, int kind);
 /* grøn Forbind (theme.c) */
 void green_button(HWND b);
 void color_button(HWND b, int red);
+/* ekstra.c */
+void sound_register(void);
+void sound_play(int ev, int force);              /* 0 færdig, 1 fejl, 2 forbundet, 3 afbrudt, 4 menuklik */
+void notify_show(HWND owner, const wchar_t *title, const wchar_t *text);
+void notify_clear(void);
+const wchar_t *typecol_name(int g);
+const wchar_t *typecol_default_ext(int g);
+COLORREF typecol_default(int g);
+COLORREF typecol_get(int g);
+int  typecol_for(const char *name, COLORREF *out);
+int  accent_get(COLORREF *c);
+COLORREF accent_windows(void);
+void ui_apply_theme(void);
+HBITMAP swatch_bitmap(COLORREF c, int w, int h);
+int  dlg_settings_at(HWND owner, int page);      /* åbn Indstillinger på en bestemt side (fx Udseende) */
 void color_menu(HMENU m, UINT id, int on, int red);
 int  ui_remote_count(void);
 void ui_disconnect_all(void);
@@ -103,5 +119,12 @@ void scrlock_resize(void);
 int  scrlock_choose_code(HWND owner);
 
 #include "lang.h"
+
+
+/* billeder i hurtigvisning (ekstra.c) */
+int img_kind(const unsigned char *b, size_t n);
+HBITMAP img_decode(const void *buf, size_t n, int *w, int *h);
+HWND img_window(HWND parent, int id);
+void img_set(HWND h, HBITMAP b, COLORREF bg);
 
 #endif

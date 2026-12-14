@@ -41,6 +41,11 @@ FILES
   F8 / Del             Delete (Shift+Del too)
   F9 / Alt+Enter       Properties and permissions (chmod)
   Ctrl+Shift+C         Copy the full path/URL to the clipboard
+  Alt+F7               Find files – from the folder in the active panel, locally, on
+                       servers and in archives. Names with * and ? (several separated
+                       by ;), optionally with subfolders. "Containing text" searches the
+                       contents (local only; UTF-8, ANSI and UTF-16; case-insensitive).
+                       Double-click or "Go to file" jumps to the file in the panel.
 
 ARCHIVES AS FOLDERS (zip, 7z, rar, tar.gz, tar.xz, tar.zst, iso, cab …)
   Enter                Enter the archive like a folder – locally, on servers and in archives
@@ -74,6 +79,8 @@ MARKING (red files)
 OTHER
   Ctrl+S               Synchronize active panel → other panel (with preview)
   Ctrl+T               Run a command on the server (SSH) or a raw FTP command
+                       (Ctrl+Shift+T when tabs are turned on)
+  Ctrl+wheel           Larger/smaller font in the panels (also under View → Appearance)
   Ctrl+Alt+H           Show/hide hidden files
   Ctrl+Alt+← / →       Move the splitter between the panels (or drag it)
   Ctrl+Alt+0           Equal panels (or double-click the splitter)
@@ -97,8 +104,25 @@ SITE MANAGER (Ctrl+N)
     recipient another way.
   Import...: from other programs or from a OneSFTP file.
 
-THEME (View → Theme)
-  Light (default), Dark, High contrast or Custom colours. If high contrast is turned on
+EXTRA FEATURES (Settings → Extra features – all are off by default)
+  Tabs           Ctrl+T new, Ctrl+W close, Ctrl+Tab / Ctrl+Shift+Tab switch, Ctrl+click
+                 on a tab closes it. Tabs are remembered when you close OneSFTP: local
+                 folders reopen at once, servers (○) connect only when you click the tab.
+                 Connections in hidden tabs get keepalives so the server does not close them.
+  Favourites     Ctrl+D – save the current folder (also on a saved server) and jump
+                 back to it later.
+  Quick view     Ctrl+Q – the other panel shows the file under the cursor: text, images
+                 (PNG, JPEG, GIF, BMP – shown with Windows' own decoders) or hex.
+                 On servers at most 1 MB. Exit moves to Alt+F4.
+  Windows notification when a long transfer finishes and OneSFTP is not in front.
+
+SOUND (Settings → Sound)
+  Small sounds for finished transfer, error, connect, disconnect and menu clicks –
+  choose each one, try it with "Play" and pick the volume. The sounds are also in the
+  Windows Sound panel under OneSFTP, where you can choose other sounds.
+
+APPEARANCE (View → Appearance)
+  Theme: Light (default), Dark, High contrast or Custom colours. If high contrast is turned on
   in Windows, OneSFTP follows Windows' colours automatically.
   Customize colours...: choose 15 colours yourself – e.g. a red selection bar,
   background, text, marked and hidden files, path lines and status bar – on top of the
