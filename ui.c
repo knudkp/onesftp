@@ -6020,12 +6020,16 @@ static int run_toolbartest(const wchar_t *logpath)
     CHECK(tb_line_ok(g_set.tbItem[0]) && tb_line_ok(g_set.tbItem[10]) && !tb_line_ok(L"F\t\tnoter.txt"), "gyldige og ugyldige knapper kendes");
     CHECK(tb_line_is_program(g_set.tbItem[8]) && !tb_line_is_program(g_set.tbItem[7]), "programfil-knap kendes");
     /* --- fælles standardfil: kan ikke lægge knapper på (fx et program at køre) --- */
-    const char *D = "\xEF\xBB\xBF[Settings]\r\nToolbar11=F\t\tC:\\ondt.exe\r\nToolbar12=F\t\tC:\\ondt2.exe\r\n"
+    const char *D = "\xEF\xBB\xBF[OneSFTP]\r\nFormat=1\r\n\r\n[Settings]\r\nToolbar11=F\t\tC:\\ondt.exe\r\nToolbar12=F\t\tC:\\ondt2.exe\r\n"
                     "ToolbarBlockPrograms=1\r\n";
     t_write(def, D, strlen(D));
     WritePrivateProfileStringW(L"System", L"DefaultsFile", def, ini);
     defaults_reset();
     settings_load();
+    {
+        wchar_t st[400];
+        CHECK(defaults_status(st, 400), "standardfilen er læst (%ls)", st);
+    }
     int bad = 0;
     for (int i = 0; i < TB_MAX; i++) bad |= wcsstr(g_set.tbItem[i], L"ondt") != NULL;
     CHECK(!bad, "standardfilen kan ikke lægge knapper på ikonlinjen");
