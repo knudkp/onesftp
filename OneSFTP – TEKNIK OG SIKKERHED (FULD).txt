@@ -1,0 +1,1647 @@
+OneSFTP 1.9.0 – TEKNIK OG SIKKERHED (FULD UDGAVE)
+=================================================
+Den fulde tekniske dokumentation af OneSFTP: hvordan programmet er bygget,
+hvad det gør på netværket og på din pc, og hvordan det beskytter dig.
+
+Grundlag:   kildekoden på grenen "udvikling", commit 162b7ea (december 2026),
+            APP_VER = 1.9.0 i onesftp.h.
+Forhold:    "TEKNIK OG SIKKERHED.txt" er den korte udgave, der også ligger i
+            programmet (Hjælp → Teknik og sikkerhed). Dette dokument går
+            dybere og er skrevet direkte ud fra koden. Hvor den korte udgave
+            og koden ikke siger det samme, står det i afsnit 16.
+
+Sådan læses dokumentet
+- Hvert afsnit starter med en kort forklaring ("Kort sagt"), derefter
+  kommer detaljerne.
+- Filnavne som proto_ssh.c henviser til kildefilerne i repoets rod.
+- Markeringer:
+    [USIKKERT]   Koden alene kan ikke afgøre det, eller det afhænger af
+                 Windows/serveren. Der er ikke gættet.
+    [FUND]       Noget i koden, der er værd at kende, fordi det svækker eller
+                 begrænser beskyttelsen. Ikke nødvendigvis en fejl.
+    [AFVIGELSE]  Den korte dokumentation siger noget andet end koden.
+- Tal (lofter, tider, størrelser) er taget fra konstanterne i koden.
+
+
+INDHOLD
+=======
+  1. Kort fortalt
+  2. Arkitektur
+     2.1 Byggesten og moduler
+     2.2 Opstart – rækkefølgen
+     2.3 Tråde, jobkø og hvordan UI og overførsler hænger sammen
+     2.4 Filsystem-driveren (FsOps)
+     2.5 Kommandolinjen
+  3. Netværk og protokoller
+     3.1 Fælles for alle protokoller
+     3.2 SFTP og SCP (libssh2 + OpenSSL)
+     3.3 FTP, FTPES og FTPS (egen klient + Schannel)
+     3.4 TLS-laget og certifikatkontrol
+     3.5 WebDAV og HTTP/HTTPS (WinHTTP)
+     3.6 Amazon S3 og S3-kompatible
+     3.7 Azure Blob Storage
+     3.8 Windows-deling (SMB)
+     3.9 TFTP
+     3.10 Godkendte servere (known_hosts.txt)
+     3.11 Ukrypterede forbindelser: advarsel og blokering
+     3.12 Samlet: hvad der afvises
+  4. SSH-nøglefiler
+  5. Adgangskoder og hemmeligheder
+     5.1 Overblik
+     5.2 Gemte adgangskoder i sites.ini
+     5.3 Master-adgangskoden (Argon2id)
+     5.4 "Hele programmet": kryptering af hele filer
+     5.5 Hemmeligheder i hukommelsen
+     5.6 Sletning og nulstilling
+     5.7 Skærmlås og låsekode
+     5.8 Andre hemmeligheder (arkivkoder, nøgler, login-headere)
+  6. Hærdning af exe-filen
+     6.1 Oversættelse og byggeflag
+     6.2 Control Flow Guard, load config og TLS-callbacks
+     6.3 CET-skyggestak
+     6.4 DLL-indlæsning
+     6.5 Procesbeskyttelse ved start
+     6.6 Ekstra hærdning
+     6.7 Nødudgang og nedbrudsmelder
+     6.8 Manifest
+  7. Arkiver som mapper – sandkassen
+  8. Funktioner i brugerfladen og deres sikkerhedsvalg
+     8.1 Hurtigvisning og billeder (WIC)
+     8.2 Søg efter filer
+     8.3 Faneblade og favoritter
+     8.4 Ikonlinjen
+     8.5 Lyd
+     8.6 Windows-beskeder (notifikationer)
+     8.7 F3/F4 (vis og rediger), midlertidige filer
+     8.8 Træk og slip, udklipsholder, skærmoptagelse
+     8.9 Sprog og temaer
+  9. Data, indstillinger og organisationer
+     9.1 Datamappen og filerne
+     9.2 Filrettigheder
+     9.3 Bærbar (portabel) tilstand og egen datamappe
+     9.4 Backup
+     9.5 Eksport og import af indstillinger
+     9.6 Import fra andre programmer
+     9.7 Politikker (gruppepolitik/Intune, ADMX)
+     9.8 Fælles standarder fra netværket
+ 10. Logning
+ 11. Opdateringer og udgivelse
+ 12. Test og kvalitetssikring
+ 13. Tredjepartsbiblioteker, versioner og licenser
+ 14. Kendte begrænsninger
+ 15. Hvad OneSFTP IKKE beskytter mod
+ 16. Afvigelser mellem den korte dokumentation og koden
+ Bilag A. Sikkerhedsindstillinger og standardværdier
+ Bilag B. Miljøvariabler, som koden læser
+
+
+1. KORT FORTALT
+===============
+- Én 64-bit exe-fil, skrevet i C (C11) mod Win32, oversat med clang/lld
+  (MSYS2 CLANG64). Alle biblioteker er linket statisk ind. Ingen
+  installation, ingen administratorrettigheder (asInvoker), ingen telemetri.
+- 13 protokoller: SFTP, SCP, FTP, FTPES, FTPS, WebDAV (http/https), S3,
+  Azure Blob, SMB, HTTP/HTTPS (kun læsning) og TFTP.
+- SSH: libssh2 (commit 5a3462b) med OpenSSL 3.5.10 som kryptobibliotek, med
+  kvantesikker hybrid-nøgleudveksling (ML-KEM) forrest.
+- TLS (FTPS) går gennem Windows Schannel; WebDAV, S3, Azure, HTTP og
+  opdateringstjekket gennem WinHTTP. TLS 1.2 og 1.3; ældre er slået fra.
+- Gemte koder: DPAPI, og med master-adgangskode desuden AES-256-GCM med en
+  nøgle fra Argon2id (256 MiB, 3 runder, 4 spor).
+- Exe-filen: CFG, CET-skyggestak-mærke, ASLR (høj entropi), DEP, stak-
+  beskyttelse, _FORTIFY_SOURCE=2, DLL'er kun fra System32 og en række
+  Windows-afbødninger, der slås til ved start.
+- Arkiver læses og skrives kun i en separat hjælpeproces i en AppContainer-
+  sandkasse (ellers lav integritet), i et job-objekt med hukommelsesloft.
+- Alt, der læser data udefra, er fuzz-testet (18 mål) med AddressSanitizer og
+  UndefinedBehaviorSanitizer; programmets selvtest kører på rigtig Windows ved
+  hver ændring, og udgivelser får SHA-256 og et Sigstore-fødselsbevis.
+
+
+2. ARKITEKTUR
+=============
+
+2.1 Byggesten og moduler
+------------------------
+Kort sagt: ét C-program, delt i moduler efter opgave. Én fil pr. protokol.
+
+  Modul          Opgave
+  -------------  ---------------------------------------------------------------
+  ui.c           hovedvindue, de to paneler, tastatur, beskedløkke, jobkø,
+                 hurtigvisning, søgning, faneblade, alle selvtests, WinMain og
+                 hærdning ved start (ca. 6.900 linjer – programmets centrum)
+  ui.h           fælles erklæringer for brugerfladen
+  dialogs.c      Site Manager, indstillinger, input- og spørgsmålsdialoger,
+                 beskyttelse mod skærmoptagelse (protect_window)
+  jobs.c         arbejdstrådens opgaver: forbind, list, kopiér/flyt, slet,
+                 omdøb, rettigheder, synkronisering, søgning, overførselslog
+  local.c        lokalt filsystem som "driver" (drev, lange stier, ejer)
+  proto_ssh.c    SFTP og SCP (libssh2)
+  proto_ftp.c    FTP, FTPES, FTPS
+  tls.c          TLS via Schannel + fælles certifikatkontrol (cert_check)
+  proto_dav.c    WebDAV og HTTP/HTTPS via WinHTTP + lille XML-læser
+  proto_s3.c     S3 (AWS Signature V4)
+  proto_azure.c  Azure Blob (SharedKey)
+  proto_smb.c    SMB via Windows' egen klient (WNet)
+  proto_tftp.c   TFTP (RFC 1350 + 2347-2349)
+  keyconv.c      SSH-nøglefiler → format libssh2 forstår
+  ppk.c          PuTTY-nøglefiler (.ppk v2 og v3)
+  vault.c        master-adgangskode, Argon2id, AES-GCM, DPAPI, låsekode,
+                 flytning af data, sletning
+  sites.c        forbindelser, indstillinger, datamappe, godkendte servere
+  ini.c          INI-lager i hukommelsen, krypterbare filer (ONESFTP-ENC1)
+  util.c         UTF-8/UTF-16, net, log, filnavnskontrol, filrettigheder
+  enterprise.c   politikker, fælles standarder, hændelseslog, egen datamappe,
+                 backup
+  export.c       eksport/import af indstillinger
+  importapp.c    import fra Total Commander, WinSCP, FileZilla m.fl.
+  arkiv.c        arkiver som mapper + hjælpeprocessen (/arkiv-arbejder)
+  arkiv17.inc    hjælpekode til arkiv-fuzz-målet [USIKKERT: præcis brug ikke
+                 gennemgået]
+  lockscr.c      skærmlås (Windows Hello / master-kode / låsekode)
+  ekstra.c       lyde, Windows-beskeder, farve efter filtype, accentfarve,
+                 billedafkodning (WIC) og billedvindue
+  ikonlinje.c    ikonlinjen
+  dnd.c          træk og slip (OLE)
+  logwin.c       logvinduet
+  lang.c/lang.h  oversættelse (da/de/en)
+  theme.c        lyst/mørkt/høj kontrast; colors.c egne farver
+  about.c        "Om OneSFTP" (viser bl.a. exe-filens SHA-256)
+  tech.c         viser TEKNIK OG SIKKERHED-teksten og licenserne (ressourcer)
+  update.c       opdateringstjek
+  glossary.c     ordbog med fagord
+  loadcfg.S      Windows' "load configuration" (CFG-tabeller, DLL-søgning)
+  cfgtjek.c      byggeværktøj: kontrollerer den færdige exe (kører ikke i
+                 programmet)
+  onesftp.rc     ressourcer (menuer, dialoger, tekster, ikon, manifest)
+
+Mapper: delay/ (lister til forsinket DLL-indlæsning), sprog/
+(oversættelser og hjælp), admx/ (politikskabeloner), fuzz/ (fuzz-test),
+runtime-cfg/ (se 6.2), tools/ (Python-hjælpere til admx og
+hændelseslog-beskedtabellen), samt de syv tredjepartsbiblioteker.
+
+2.2 Opstart – rækkefølgen
+-------------------------
+Kort sagt: hærdning først, så alt andet. Rækkefølgen i wWinMain (ui.c):
+
+  1. SetDefaultDllDirectories(LOAD_LIBRARY_SEARCH_SYSTEM32) og
+     SetDllDirectoryW("") – DLL'er kun fra System32.
+  2. Billedindlæsnings-politik: NoRemoteImages, NoLowMandatoryLabelImages,
+     PreferSystem32Images.
+  3. harden_early(): heap-stop ved fejl, ingen udvidelsespunkter (AppInit,
+     LSP, globale hooks), kun systemskrifttyper.
+  4. Startes processen som " /arkiv-arbejder" (præcis som sidste led), køres
+     kun hjælpeprocessen (arc_worker_main) – intet andet.
+  5. Nedbrudsmelder (SetUnhandledExceptionFilter), log, SetErrorMode (ingen
+     "Indsæt disk"-vinduer), Winsock, COM (STA), DPI, common controls.
+  6. settings_load() (inkl. fælles standarder og politikker), tema.
+  7. Selvtests (/test, /vaulttest …) – de afsluttes her og når aldrig
+     brugerfladen.
+  8. Sprog, evt. /registrer-haendelseslog, /uden-haerdning.
+  9. harden_settings(): "kun Microsoft-DLL'er" og "Ekstra hærdning".
+ 10. Er "Hele programmet" (master-adgangskode niveau 2) valgt, vises
+     låseskærmen, før noget andet læses.
+ 11. Log på disk til/fra, fælles forbindelser fra standardfilen, startlinjer i
+     loggen (Windows-version, libssh2-version, sprog, datamappe, TLS-politik,
+     hærdningens status, Argon2id-selvtest mod RFC 9106-testvektoren).
+ 12. Rester af midlertidige filer fra døde OneSFTP-processer slettes.
+ 13. Hovedvindue, paneler, faneblade, træk og slip.
+ 14. Evt. forbindelse fra kommandolinjen, opdateringstjek i baggrunden.
+ 15. Beskedløkke.
+
+2.3 Tråde, jobkø og hvordan UI og overførsler hænger sammen
+-----------------------------------------------------------
+Kort sagt: brugerfladen kører i hovedtråden. Alt netværks- og filarbejde er
+"jobs", der køres ét ad gangen i en arbejdstråd. Arbejdstråden spørger
+brugeren via hovedtråden og venter på svaret.
+
+- Hovedtråd: vinduer, menuer, tastatur, beskedløkke. Den laver aldrig selv
+  netværk (med undtagelse af små lokale fillæsninger, fx hurtigvisning af
+  lokale filer).
+- Jobs (jobs.c, enum J_*): CONNECT, LIST, COPY, DELETE, MKDIR, RENAME, CHMOD,
+  EDITGET, EDITPUT, EXEC, SYNCSCAN, SYNCRUN, NEWFILE, KEEPALIVE, ARCOPEN,
+  ARCNEW, PEEK (hurtigvisning), SEARCH.
+- Kø (ui.c: submit/start_job): højst ét aktivt job (g_job) og en kø på op til
+  64 ventende jobs (g_queue). Er køen fuld, kasseres det nye job.
+  [FUND] Et kasseret job giver ingen besked til brugeren i submit().
+- Hvert job får sin egen tråd (CreateThread i job_start), som initialiserer
+  COM (STA), kører job_run og sender WM_APP_JOBDONE til hovedvinduet.
+- Fremskridt: jobbet tæller bytes/filer i felter, som hovedtråden læser via
+  en timer (TIMER_PROGRESS); fremskridtsvinduet vises først efter
+  150-700 ms, så korte jobs ikke blinker.
+- Afbrydelse: én global flag g_cancel (InterlockedExchange). Esc, Annullér
+  og lukning sætter den; alle løkker tjekker CANCELLED().
+- Spørgsmål fra arbejdstråden (ukendt værtsnøgle, certifikat, overskriv,
+  fejl, login-prompt): ui_ask/ui_prompt bruger SendMessage til hovedvinduet,
+  som viser dialogen; arbejdstråden blokerer, til svaret er der.
+- Livstegn: en timer lægger J_KEEPALIVE-jobs i køen for åbne forbindelser
+  (også i skjulte faneblade), efter KeepaliveSec sekunder uden aktivitet
+  (standard 45, 0 = fra, mindst 10).
+- Arkiver: efter hvert job, der har ændret et åbent arkiv, gemmes arkivet
+  (arc_flush) – også efter en afbrydelse, så det, der nåede at komme med,
+  ikke går tabt.
+- Opdateringstjek og hentning af den fælles standardfil kører i deres egne
+  korte tråde.
+- Fælles data mellem tråde beskyttes med kritiske sektioner: loggen,
+  overførselsloggen, known_hosts.txt og hvert jobs fremskridtsfelter.
+- Kopiering bruger en 256 KB buffer. Hastighedsgrænser (LimitUpKB/
+  LimitDownKB) laves med mindre bidder og Sleep.
+
+2.4 Filsystem-driveren (FsOps)
+------------------------------
+Kort sagt: alle protokoller (og det lokale filsystem og arkiver) har samme
+sæt funktioner, så kopiering mellem to vilkårlige steder er den samme kode.
+
+FsOps (onesftp.h): connect, disconnect, list, home, open_read, read,
+close_read, open_write, write, close_write, mkdir, rmdir, remove, rename,
+chmod, setmtime, exec, keepalive (de fire sidste kan mangle). En kopi er
+altid open_read på kilden + open_write på målet + en læse/skrive-løkke.
+Det betyder, at server-til-server-kopiering går gennem din pc.
+
+2.5 Kommandolinjen
+------------------
+  OneSFTP.exe                          start normalt
+  OneSFTP.exe "<forbindelsesnavn>"     forbind til en gemt forbindelse
+  OneSFTP.exe sftp://bruger[:kode]@vært[:port]/sti
+                                       forbind til en adresse
+  /uden-haerdning (/uden-hærdning, /no-hardening, /ohne-haertung)
+                                       start uden "Ekstra hærdning" og "kun
+                                       Microsoft-DLL'er" (nødudgang)
+  /registrer-haendelseslog (/register-eventlog) [/stille | /quiet]
+  /afregistrer-haendelseslog (/unregister-eventlog)
+                                       kræver administrator
+  /test <adresse> <log>, /vaulttest, /cfgtest, /logtest, /importtest,
+  /langtest, /portabletest, /enterprisetest, /toolbartest, /archivetest
+  <log>                                selvtests (afsnit 12)
+  /nedbrudstest                        afprøver nedbrudsmelderen
+  /arkiv-arbejder                      intern: hjælpeprocessen til arkiver
+[FUND] En kode i adressen på kommandolinjen (sftp://bruger:kode@vært)
+accepteres. Kommandolinjen kan ses af andre processer under samme bruger
+og havner ofte i genvejsfiler eller historik. Brug Site Manager i stedet.
+
+
+3. NETVÆRK OG PROTOKOLLER
+=========================
+
+3.1 Fælles for alle protokoller
+-------------------------------
+Kort sagt: samme lofter og samme navnefilter for alle servere.
+
+- Forbindelse: getaddrinfo + ikke-blokerende connect med tidsgrænse
+  ConnTimeout (standard 20 s, 5-120). TCP_NODELAY slås til.
+- Proxy: WinHTTP-protokollerne bruger Windows' automatiske proxy (falder
+  tilbage til standardproxy). SSH, FTP og TFTP går direkte (ingen proxy).
+- Svarloft: højst 64 MB (NET_BODY_MAX) for et svar fra en HTTP-baseret
+  server; FTP-mappelister op til 128 MB (2 × NET_BODY_MAX); SSH-
+  kommandoudskrift højst 16 MB; HTTP-mappeoversigter højst 10.000 links.
+- Navnefilter: alle mappelister fra servere køres gennem rlist_sanitize:
+  tomme navne, "." og "..", "/" og styretegn (< 0x20, 0x7F) fjernes og
+  logges. Før der skrives en lokal fil, kontrolleres navnet igen med de
+  strengere Windows-regler: \ : * ? " < > |, afsluttende punktum eller
+  mellemrum og reserverede navne (CON, PRN, AUX, NUL, COM1-9, LPT1-9,
+  CONIN$, CONOUT$ – også med endelse, fx nul.txt) afvises.
+  Effekt: en server kan ikke skrive uden for den mappe, du har valgt.
+- Mark of the Web: filer hentet fra en server får en Zone.Identifier-
+  datastrøm med ZoneId=3 (internet) og HostUrl=<protokol>://<vært><sti>
+  (MarkOfTheWeb, standard til). Filer pakket ud af et arkiv, der selv har
+  mærket, får arkivets mærke.
+- Programfiler: hentes filer med en "farlig" endelse (se 8.7), advares der
+  (standard) eller blokeres (ExeDownload = 0 tillad, 1 advar, 2 bloker).
+- Tab af forbindelse: ved netværksfejl markeres forbindelsen som tabt og
+  genoprettes ved næste handling.
+
+3.2 SFTP og SCP (libssh2 + OpenSSL)
+-----------------------------------
+Kort sagt: libssh2 med OpenSSL. Værtsnøglen kontrolleres, før der sendes
+login. "Kun stærk kryptografi" er standard og fjerner SHA-1, CBC og DSA.
+
+Biblioteker: libssh2 "1.11.2_DEV", commit 5a3462b (master 2026-12-03),
+bygget med CRYPTO_BACKEND=OpenSSL og uden zlib-komprimering; OpenSSL 3.5.10.
+Komprimering slås desuden fra i sessionen (LIBSSH2_FLAG_COMPRESS = 0).
+
+Algoritmer med "Kun stærk kryptografi" (StrongCrypto=1, standard),
+i prioriteret rækkefølge:
+  Nøgleudveksling: mlkem768x25519-sha256, mlkem768nistp256-sha256,
+    mlkem1024nistp384-sha384, curve25519-sha256 (+ @libssh.org),
+    ecdh-sha2-nistp256/384/521, diffie-hellman-group-exchange-sha256,
+    diffie-hellman-group16-sha512, diffie-hellman-group18-sha512,
+    diffie-hellman-group14-sha256
+  Kryptering: chacha20-poly1305@openssh.com, aes256-gcm@openssh.com,
+    aes128-gcm@openssh.com, aes256-ctr, aes192-ctr, aes128-ctr
+  Integritet: hmac-sha2-256-etm, hmac-sha2-512-etm, hmac-sha2-256,
+    hmac-sha2-512
+  Værtsnøgler: ssh-ed25519, ecdsa-sha2-nistp256/384/521, rsa-sha2-512,
+    rsa-sha2-256
+Uden "Kun stærk kryptografi" sættes kun værtsnøgle-listen (nu også ssh-rsa
+med SHA-1 og ssh-dss); for nøgleudveksling, kryptering og integritet bruges
+libssh2's egne standardlister. [USIKKERT] Præcis hvilke ældre algoritmer
+libssh2-versionen så tilbyder (fx CBC, hmac-sha1, group1), er ikke
+gennemgået her.
+
+Værtsnøgletyper, du har godkendt før for serveren, sættes forrest, så
+serveren ikke skifter type og giver falsk alarm.
+
+Kan serveren kun forældet kryptering, afvises forbindelsen med en tydelig
+besked (kun med StrongCrypto=1).
+
+Værtsnøglen:
+- Fingeraftryk: SHA-256 af nøglen, vist som "SHA256:<base64 uden =>" (samme
+  form som OpenSSH).
+- Tjekkes i known_hosts.txt (3.10) mod "vært:port":
+    kendt og ens       → fortsæt uden spørgsmål
+    ukendt             → spørg (eller afvis med "Streng værtskontrol")
+    ÆNDRET             → kraftig advarsel ("man-in-the-middle")
+    anden nøgletype    → advarsel om typeskift
+  Svarene er "Afvis", "Kun denne gang" og "Stol på og husk".
+- Kontrollen sker efter nøgleudvekslingen og FØR brugernavn/kode sendes.
+
+Login (rækkefølge): SSH-agent (Pageant eller Windows' OpenSSH-agent, hvis
+valgt) → nøglefil (afsnit 4) → adgangskode → keyboard-interactive. Ved
+keyboard-interactive bruges den gemte kode én gang til et skjult felt, der
+ligner "password/adgangskode/kodeord"; andre spørgsmål (fx engangskode)
+vises for brugeren. Serverens tekst i den dialog afkortes (navn 300,
+instruktion 500 tegn).
+Bemærk: feltet "adgangskode" bruges også som adgangssætning til nøglefilen.
+
+Under forbindelsen: livstegn hvert 30. sekund fra libssh2 (keepalive), og
+sessionens tidsgrænse er 60 s pr. operation. Efter login overskrives koden i
+SSH-strukturen (SecureZeroMemory).
+
+SCP: filoverførsel med scp_recv2/scp_send64. Mappe-, slet-, omdøb-, chmod-
+og tidsstempel-handlinger laves som shell-kommandoer (mkdir -p, rmdir, rm -f,
+mv -f, chmod, touch) med enkelt-anførselstegn rundt om stien ('\'' for et ').
+SFTP-omdøbning prøver først OVERWRITE|ATOMIC|NATIVE og derefter almindelig
+rename.
+
+Kommandoer på serveren (Kommando-menuen): køres i en exec-kanal; udskriften
+højst 16 MB. Det er brugerens egne kommandoer.
+
+3.3 FTP, FTPES og FTPS (egen klient + Schannel)
+-----------------------------------------------
+Kort sagt: egen FTP-klient. Med TLS kræves krypteret dataforbindelse
+(PROT P). Kun passiv tilstand. Data sendes som standard kun til serverens
+egen IP.
+
+- Porte: FTP og FTPES 21, FTPS (implicit) 990.
+- FTPES: "AUTH TLS", ellers "AUTH SSL". Svarer serveren nej til begge,
+  afbrydes der (ingen stille nedgradering til ukrypteret).
+- FTPS: TLS fra første byte.
+- Certifikatet kontrolleres (3.4), før der sendes USER/PASS.
+- Efter login: "PBSZ 0" og "PROT P"; afviser serveren PROT P, afbrydes der.
+- Dataforbindelsen: TLS-håndtryk på hver dataforbindelse med samme
+  Schannel-legitimation. [USIKKERT] Certifikatet på dataforbindelsen
+  kontrolleres ikke særskilt, og der bruges ikke "TLS session resumption"-
+  binding mellem kontrol- og dataforbindelse (nogle servere kræver det).
+- Kun passiv: EPSV først, ellers PASV (kun IPv4). Der findes ikke aktiv
+  tilstand (PORT/EPRT).
+- PASV-adressen: med "FTP: data kun til serverens egen IP" (PasvControlIp,
+  standard til) bruges altid kontrolforbindelsens IP – beskytter mod "FTP
+  bounce" og mod, at serveren sender dig videre til en anden maskine. Slås
+  den fra, bruges serverens adresse, når den er offentlig (eller kontrol-
+  forbindelsen selv er privat), af hensyn til servere bag NAT.
+- FEAT bruges til MLSD/MLST (præcise tider og rettigheder), MFMT og UTF8.
+  Uden MLSD bruges "LIST -a" og en Unix/Windows-lister med 60 s præcision.
+- Genoptagelse med REST.
+- Tom brugernavn = anonym (anonymous / anonymous@).
+- TYPE I (binær) altid.
+
+3.4 TLS-laget og certifikatkontrol
+----------------------------------
+Kort sagt: TLS er Windows' egen (Schannel/WinHTTP), så den opdateres af
+Windows Update. OneSFTP kontrollerer selv certifikatet, inklusive om det er
+tilbagekaldt, og låser godkendte undtagelser fast på et SHA-256-fingeraftryk.
+
+Schannel (tls.c, bruges af FTP):
+- Med "Tillad TLS 1.3" (standard): SCH_CREDENTIALS med TLS 1.2 og 1.3,
+  SSL 2/3 og TLS 1.0/1.1 slået fra, SCH_USE_STRONG_CRYPTO,
+  SCH_CRED_NO_DEFAULT_CREDS og manuel certifikatkontrol.
+- "Kun TLS 1.3": også TLS 1.2 slås fra; kan Windows ikke, afvises
+  forbindelsen.
+- Fallback (ældre Windows uden SCH_CREDENTIALS): SCHANNEL_CRED med kun
+  TLS 1.2. [FUND] I denne fallback sættes SCH_USE_STRONG_CRYPTO ikke, og
+  fejler også den, prøves igen med grbitEnabledProtocols = 0, dvs. Windows'
+  egne standardversioner ("meget gamle systemer/Wine"). På Windows 10/11
+  bruges fallbacken normalt ikke.
+- Håndtryk: højst 64 KB pr. TLS-pakke i bufferen; close_notify besvares.
+
+Certifikatkontrol (cert_check, fælles for FTPS og WinHTTP-protokollerne):
+- Fingeraftryk: SHA-256 af hele certifikatet (DER), "SHA256:<base64>".
+- Kæden bygges med CertGetCertificateChain og tilbagekaldelseskontrol
+  (CHECK_CHAIN_EXCLUDE_ROOT, samlet tidsgrænse 5 s for OCSP/CRL).
+- Tilbagekaldt → afvises ALTID og kan ikke godkendes manuelt.
+- "Streng kontrol af tilbagekaldte certifikater" (StrictRevocation, standard
+  fra): ukendt eller kun offline-status afvises også. Uden den bruges
+  certifikatet som i browsere ("blød" kontrol).
+- Navn og kæde kontrolleres med Windows' SSL-politik
+  (CERT_CHAIN_POLICY_SSL, AUTHTYPE_SERVER, værtsnavnet).
+- Fejler kontrollen (fx selvsigneret, forkert navn, udløbet), og er
+  fingeraftrykket ikke godkendt før, spørges brugeren – med "Streng
+  værtskontrol" afvises det i stedet.
+- Godkendte certifikater gemmes som "vært:port x509 SHA256:…" i
+  known_hosts.txt. Et andet certifikat på samme server udløser en ny
+  advarsel.
+
+WinHTTP (WebDAV, S3, Azure, HTTP):
+- TLS-versioner sættes med WINHTTP_OPTION_SECURE_PROTOCOLS (TLS 1.2+1.3,
+  kun 1.2, eller kun 1.3). WinHTTP kontrollerer selv kæde og navn.
+- WinHTTP tjekker ikke selv tilbagekaldelse; det gør OneSFTP én gang pr.
+  forbindelse med cert_check på serverens certifikat (winhttp_cert_revoked).
+
+3.5 WebDAV og HTTP/HTTPS (WinHTTP)
+----------------------------------
+Kort sagt: WinHTTP + egen XML-læser. Omdirigeringer følges aldrig. Login er
+HTTP Basic.
+
+- Login: hvis der er et brugernavn, laves headeren
+  "Authorization: Basic base64(bruger:kode)" og sendes med HVER
+  forespørgsel (præemptivt). Andre metoder (Digest, NTLM, Negotiate) bruges
+  ikke af OneSFTP. Headeren overskrives ved afbrydelse.
+- Omdirigering: WINHTTP_DISABLE_REDIRECTS på hver forespørgsel, så login-
+  headeren aldrig sendes til en anden adresse. Svarer serveren 3xx, får du
+  at vide, hvor den peger hen, og må rette adressen selv.
+- WebDAV starter med PROPFIND Depth 0; HTTP med HEAD (405 accepteres).
+- Mappelister: PROPFIND Depth 1 (207 Multi-Status), fortolket af en lille,
+  navnerumsuafhængig XML-læser (xml_find/xml_text, fuzz-testet). HTTP-
+  oversigter (Apache, Python http.server m.fl.) læses som HTML-links, højst
+  10.000.
+- Selvsignerede certifikater: fejler TLS, henter OneSFTP certifikatet med
+  slået-fra kontrol (SECURITY_FLAG_IGNORE_UNKNOWN_CA, _CN_INVALID,
+  _DATE_INVALID, _WRONG_USAGE), viser det og spørger. Godkendes det, låses
+  forbindelsen fast på netop det fingeraftryk (dav_pin_ok efter hver
+  forespørgsel). Et tilbagekaldt certifikat afvises også her.
+  [FUND] Mens certifikatet hentes til visning, sendes forespørgslen MED
+  Basic-login-headeren, dvs. brugernavn og kode går til den endnu ikke
+  godkendte server, før du har svaret. Desuden kontrolleres det fastlåste
+  fingeraftryk først, når svaret er modtaget – headeren er da allerede
+  sendt. Beskyttelsen mod en falsk server er derfor svagere i denne
+  "godkendt certifikat"-tilstand end med et gyldigt certifikat.
+- WinHTTP-tidsgrænser: forbind/send = ConnTimeout, modtag 60 s.
+- User-Agent: "OneSFTP/1.9.0".
+
+3.6 Amazon S3 og S3-kompatible
+------------------------------
+Kort sagt: egen AWS Signature V4. https som standard; "http://" foran
+værtsnavnet giver ukrypteret (til lokal MinIO).
+
+- Signatur: AWS4-HMAC-SHA256 over metode, URI, query, host,
+  x-amz-content-sha256, x-amz-date (og x-amz-copy-source ved kopi).
+  HMAC-SHA256 laves med Windows CNG (BCrypt).
+- Upload sendes med "UNSIGNED-PAYLOAD": signaturen dækker ikke filens
+  indhold; integriteten hviler på TLS. [FUND] Over http (uden TLS) er
+  indholdet derfor ikke beskyttet mod ændring undervejs.
+- Path-style adresser (https://endepunkt/bucket/nøgle).
+- Region: fra feltet Region, ellers gættet ud fra værtsnavnet; returnerer
+  serveren x-amz-bucket-region, får du besked om den rigtige.
+- Omdirigeringer følges aldrig. Tilbagekaldelse tjekkes (3.4).
+  Selvsignerede certifikater kan IKKE godkendes for S3 (ingen
+  "godkendt certifikat"-tilstand som i WebDAV).
+- Filer over 5 GB afvises (multipart-upload findes ikke). Omdøbning er
+  kopi + sletning.
+- Udbydere i Site Manager: Amazon S3, Cloudflare R2, Backblaze B2, Wasabi,
+  DigitalOcean Spaces, MinIO.
+
+3.7 Azure Blob Storage
+----------------------
+Kort sagt: egen SharedKey-signering mod API-version 2021-08-06.
+
+- Brugernavn = lagerkontoens navn, kode = kontonøglen (base64).
+- Signatur: HMAC-SHA256 med kontonøglen over de kanoniske headere
+  (x-ms-date, x-ms-version …). Upload som BlockBlob i ét stykke; højst
+  5000 MB pr. fil.
+- Omdirigeringer følges aldrig; tilbagekaldelse tjekkes. "http://" foran
+  værten giver ukrypteret (til Azurite, fx 127.0.0.1:10000).
+- Kun SharedKey: SAS-tokens og Entra ID (OAuth) understøttes ikke.
+
+3.8 Windows-deling (SMB)
+------------------------
+Kort sagt: Windows' egen SMB-klient. OneSFTP laver kun forbindelsen
+(WNetAddConnection2) og bruger derefter almindelige UNC-stier.
+
+- Med brugernavn: forbindelse til \\server\IPC$ (for at kunne liste
+  delinger med NetShareEnum), ellers direkte til startdelingen. Uden
+  brugernavn bruges dit Windows-login.
+- Forbindelser, OneSFTP selv har lavet, afbrydes igen ved afslutning.
+- Kryptering og signering bestemmes af Windows og serveren.
+  [USIKKERT] OneSFTP kræver ikke selv SMB3-kryptering; den bruges, når
+  serveren kræver/tilbyder den, efter Windows' egne regler. Programmet
+  skriver "krypteres, hvis serveren kræver SMB3-kryptering".
+- SMB er ikke med i "Bloker ukrypterede forbindelser".
+- [FUND] Koden ligger i klartekst i SMB-forbindelsens hukommelse, mens
+  forbindelsen er åben (bruges til at forbinde til flere delinger
+  undervejs), og overskrives ved afbrydelse.
+
+3.9 TFTP
+--------
+Kort sagt: RFC 1350 med blksize/tsize. Intet login, ingen kryptering, ingen
+mappeliste.
+
+- Blokstørrelse forhandles op til 1428 bytes (ellers 512); ugyldige svar
+  giver 512.
+- Svar accepteres kun fra den adresse og port, overførslen startede med
+  (same_peer).
+- Op til 6 forsøg pr. blok. Panelet viser de filer, du har hentet/sendt
+  eller skrevet i adresselinjen.
+- Blokeres af "Bloker ukrypterede forbindelser".
+
+3.10 Godkendte servere (known_hosts.txt)
+----------------------------------------
+- Én linje pr. nøgle: "vært:port type fingeraftryk", fx
+  "example.com:22 ssh-ed25519 SHA256:…" eller "ftp.x.dk:21 x509 SHA256:…".
+- Læses og skrives under en kritisk sektion; skrives atomisk (.ny +
+  MoveFileEx) og krypteres med "Hele programmet".
+- "Stol på og husk" erstatter en eksisterende linje for samme vært og type.
+- Import overskriver aldrig et fingeraftryk, du allerede har godkendt.
+
+3.11 Ukrypterede forbindelser: advarsel og blokering
+---------------------------------------------------
+- WarnPlain (standard til): før login over FTP, WebDAV/HTTP over http eller
+  S3/Azure over http (når der er bruger/kode) vises en advarsel med "Nej"
+  forvalgt.
+- BlockPlain (standard fra): FTP uden TLS, WebDAV/HTTP over http, S3/Azure
+  over http og TFTP stoppes, før der forbindes.
+
+3.12 Samlet: hvad der afvises
+-----------------------------
+- SSH: ukendt eller ændret værtsnøgle uden din accept; med StrongCrypto:
+  SHA-1, CBC, DSA og alt uden for listerne i 3.2.
+- TLS: SSL 2/3, TLS 1.0/1.1 (med Kun TLS 1.3 også 1.2); tilbagekaldte
+  certifikater altid; ukendt tilbagekaldelsesstatus med StrictRevocation;
+  ugyldige certifikater uden din accept (aldrig med StrictHost).
+- FTPES uden AUTH TLS/SSL-støtte; FTP med TLS uden PROT P.
+- HTTP-omdirigeringer (WebDAV, S3, Azure, opdatering).
+- Filnavne med sti-dele, styretegn eller reserverede Windows-navne.
+- Svar over lofterne i 3.1.
+- Nøglefiler: DSA, FIDO (sk-), PuTTY v1, ukendte krypteringer (afsnit 4).
+
+
+4. SSH-NØGLEFILER
+=================
+Kort sagt: nøglefilen læses af OneSFTP selv, omdannes i hukommelsen og gives
+til libssh2 fra hukommelsen. Hemmelige mellemresultater overskrives.
+
+- Højst 64 KB pr. nøglefil.
+- Formater: OPENSSH PRIVATE KEY (ed25519, ECDSA P-256/384/521, RSA),
+  PKCS#8 "PRIVATE KEY" (RSA/EC, ukrypteret), SEC1 "EC PRIVATE KEY",
+  PKCS#1 "RSA PRIVATE KEY", PuTTY .ppk v2 og v3.
+- OpenSSH-nøgler med kode: KDF "bcrypt" (libssh2's bcrypt_pbkdf) med højst
+  1000 runder (beskytter mod en fil, der beder om milliarder runder);
+  kryptering aes256-ctr, aes192-ctr eller aes128-ctr. Andre (fx
+  aes256-gcm, chacha20) afvises med en vejledning (ssh-keygen -p -Z
+  aes256-ctr).
+- Afvises: DSA-nøgler, FIDO/sk-nøgler (brug agenten), krypteret PKCS#8,
+  offentlige nøgler (.pub), PuTTY v1.
+- PuTTY (ppk.c):
+    v3: kode → Argon2 (id, i eller d via OpenSSL) → AES-256-CBC +
+        HMAC-SHA-256. Grænser: Argon2-Memory højst 1 GiB (1.048.576 KiB),
+        Argon2-Passes højst 1000.
+    v2: kode → SHA-1 → AES-256-CBC + HMAC-SHA-1.
+    Filens MAC kontrolleres ALTID (også uden kode) i konstant tid, før
+    nøglen bruges. Resultatet omdannes til OpenSSH-format i hukommelsen og
+    overskrives bagefter.
+- Fuzz-testet (mål 10 og 16), afprøvet med 30 PuTTYgen-nøgler (5 typer × 6
+  varianter) ifølge fuzz/LÆS MIG.txt.
+
+
+5. ADGANGSKODER OG HEMMELIGHEDER
+================================
+
+5.1 Overblik
+------------
+Kort sagt: gemte koder ligger aldrig i klartekst på disken (bortset fra den
+ene undtagelse i 5.2). De er beskyttet af Windows (DPAPI), og med master-
+adgangskode desuden af en Argon2id-nøgle. I hukommelsen krypteres de med
+CryptProtectMemory og overskrives efter brug.
+
+  Hvad                         Hvor                   Beskyttelse
+  ---------------------------  ---------------------  -------------------------------
+  Gemt kode (uden master)      sites.ini  "*…"        DPAPI (din Windows-bruger)
+  Gemt kode (med master)       sites.ini  "#…"        AES-256-GCM (master) + DPAPI
+  Gemt kode (bærbar + master)  sites.ini  "!…"        kun AES-256-GCM (master)
+  Hele sites.ini/known_hosts/  fil, "ONESFTP-ENC1"    M: master+DPAPI, P: kun master
+  overførselslog (niveau 2)                            (bærbar), D: kun DPAPI
+  Master-nøglens kontrolværdi  settings.ini [Vault]   HMAC-SHA256 (ikke selve nøglen)
+  Låsekode                     settings.ini [Vault]   Argon2id-hash, aldrig koden
+  Eksporterede koder           eksportfil             AES-256-GCM, Argon2id af filkode
+  Kode under forbindelse       hukommelse             CryptProtectMemory (SAME_PROCESS)
+  Master-nøgle (oplåst)        hukommelse             CryptProtectMemory (SAME_PROCESS)
+
+5.2 Gemte adgangskoder i sites.ini
+----------------------------------
+- Formater (sites.c: enc_pass/dec_pass):
+    *base64  DPAPI (CryptProtectData, beskrivelse "OneSFTP",
+             CRYPTPROTECT_UI_FORBIDDEN, uden ekstra entropi, brugerens
+             nøgle)
+    #base64  først AES-256-GCM med master-nøglen, derefter DPAPI
+    !base64  kun AES-256-GCM med master-nøglen (bærbar tilstand)
+- Er master-adgangskoden slået til, men låst, gemmes der hellere INGEN kode
+  end en svagere.
+- "Gem aldrig adgangskoder" (NeverSavePass) vinder altid over feltet
+  "Gem kode" i Site Manager.
+- [FUND] En Pass-værdi, der ikke starter med *, # eller !, læses som
+  klartekst. OneSFTP skriver aldrig selv sådan en, men en hånd-redigeret
+  eller fremmed sites.ini kan indeholde en.
+- [FUND] DPAPI uden ekstra entropi betyder, at ethvert program, der kører
+  som din Windows-bruger, kan dekryptere "*"-koder. Master-adgangskoden
+  (#/!) beskytter mod det, så længe den ikke er låst op.
+
+5.3 Master-adgangskoden (Argon2id)
+----------------------------------
+Kort sagt: koden bliver til en 256-bit nøgle med Argon2id. Kun en
+kontrolværdi gemmes – aldrig koden eller nøglen. Koden kan ikke gendannes.
+
+- Nøgleafledning (vault.c): Argon2id (RFC 9106) via OpenSSL's EVP_KDF
+  "ARGON2ID": 256 MiB hukommelse, 3 runder, 4 spor, op til 4 tråde,
+  tilfældigt salt på 16 bytes (BCryptGenRandom), 32 bytes ud.
+- Parametrene står i settings.ini [Vault] (KDF, Mem, Time, Lanes, Salt).
+  De kontrolleres før brug: 19 MiB ≤ Mem ≤ 1 GiB, 1 ≤ Time ≤ 16,
+  1 ≤ Lanes ≤ 16. Urimelige værdier afvises uden at tælle som forkert
+  forsøg (beskytter mod en ændret fil, der beder om 100 GB RAM eller
+  næsten ingen beskyttelse).
+- Kontrol: Check = HMAC-SHA256(nøgle, "OneSFTP-vault-check"), sammenlignet
+  i konstant tid.
+- Kryptering af data: AES-256-GCM (Windows CNG), 12 bytes tilfældig nonce,
+  16 bytes tag; format nonce|data|tag. [FUND] Der bruges ingen "associated
+  data" for gemte koder, så en "#"-kode kan i princippet flyttes til en
+  anden forbindelse i samme sites.ini af en, der kan skrive i filen
+  (eksportfilen binder derimod koden til forbindelsens navn, se 9.5).
+- Selvtest: Argon2id kontrolleres mod RFC 9106's testvektor ved hver start
+  (resultatet står i loggen).
+- Gamle data (OneSFTP 1.6 og ældre: PBKDF2-HMAC-SHA256, 1.000.000 runder
+  via BCryptDeriveKeyPBKDF2) kan låses op og opgraderes automatisk til
+  Argon2id (nyt salt, alt krypteres om).
+- Gætte-bremse: efter forkerte forsøg 1, 2, 4 … højst 60 s ventetid.
+  Tæller og tidspunkt står i settings.ini (Fails, LastFail). [FUND] Det er
+  en bremse i programmet, ikke kryptografi: den, der kan skrive i
+  settings.ini, kan nulstille den. Den egentlige beskyttelse mod gæt er
+  Argon2id's pris (256 MiB og ca. et sekund pr. gæt).
+- Niveauer: fra (VL_OFF), "kun gemte koder" (VL_PASSWORDS), "hele
+  programmet" (VL_FULL). Med "hele programmet" spørges der før alt andet
+  ved start, og loggen gemmes ikke på disk (kan slås til igen).
+- Glemt kode: "nulstil" sletter alt (5.6).
+
+5.4 "Hele programmet": kryptering af hele filer
+-----------------------------------------------
+- sites.ini, known_hosts.txt og overførselsloggen skrives krypteret.
+- Filer: "ONESFTP-ENC1\n" efterfulgt af et mærke og base64:
+    M  AES-256-GCM (master) og derefter DPAPI
+    P  kun AES-256-GCM (bærbar tilstand)
+    D  kun DPAPI (bruges, hvis master-nøglen ikke er åben)
+- Overførselsloggen krypteres linje for linje ("#base64" pr. linje).
+- settings.ini krypteres IKKE (den indeholder [Vault]-data, der skal kunne
+  læses før oplåsning, og ingen hemmeligheder).
+- Skrivning er atomisk: "<fil>.ny" skrives og flyttes over med
+  MoveFileEx(REPLACE_EXISTING).
+
+5.5 Hemmeligheder i hukommelsen
+-------------------------------
+- Koden i en åben forbindelse (Site.pass, 512 bytes) krypteres med
+  CryptProtectMemory(SAME_PROCESS) med det samme (pass_protect). Den
+  dekrypteres kun til en lokal buffer, når den skal bruges, og bufferen
+  overskrives med SecureZeroMemory.
+- Master-nøglen: 32 bytes, krypteret med CryptProtectMemory, mens boksen er
+  åben; en klartekstkopi findes kun kortvarigt under kryptering/dekryptering
+  og overskrives straks. vault_lock() overskriver den.
+- Dialoger med kodefelter overskriver deres buffere efter brug.
+- [FUND] Hukommelsen låses ikke (ingen VirtualLock), så klartekstkopier kan
+  i princippet havne i sidefilen i de korte øjeblikke, de findes.
+- [FUND] Kortvarige klartekstkopier findes i: SSH-strukturen (til login er
+  færdigt), WebDAV's Basic-header (hele forbindelsen, base64), S3/Azure-
+  nøglen (i protokolstrukturen, mens forbindelsen er åben, til signering)
+  [USIKKERT: ikke kontrolleret, om S3/Azure-nøglen overskrives ved
+  afbrydelse], SMB-strukturen (3.8) og arkivkoder (5.8).
+- Master-adgangskoden glemmes og forbindelser afbrydes ved inaktivitet
+  (IdleMinutes, standard 60, ikke under en overførsel eller F4-redigering)
+  og når Windows låses eller går i dvale (LockOnWinLock + WinLockMode:
+  skærmlås eller afbryd alt).
+
+5.6 Sletning og nulstilling
+---------------------------
+- wipe_file: filen overskrives med nuller (hvis under 64 MB), FlushFileBuffers,
+  og slettes.
+- Nulstil (glemt master-kode): sites.ini, known_hosts.txt, settings.ini,
+  overførsler.log og overførsler.log.1 overskrives og slettes, og alle
+  backupper slettes.
+- Skift af datamappe/bærbar tilstand: alt læses med den gamle beskyttelse,
+  skrives med den nye, og de gamle filer overskrives og slettes (valgfrit
+  ved skift til bærbar, altid ved skift tilbage).
+- [FUND] Overskrivning med nuller er ikke en garanti på SSD'er, USB-stik,
+  netværksdrev, OneDrive eller med Volume Shadow Copy/filhistorik – gamle
+  blokke eller versioner kan findes andre steder.
+
+5.7 Skærmlås og låsekode
+------------------------
+- Ctrl+Alt+L (og automatisk efter ScreenLockMinutes, eller når Windows
+  låses med WinLockMode = 0): alt indhold skjules, også titellinjen med
+  servernavnet; kun fremskridt (procent, antal filer, ingen filnavne) vises.
+  Overførsler fortsætter.
+- Oplåsning (ScreenLockAuth): 0 Windows Hello via WinRT
+  UserConsentVerifier (combase.dll indlæses fra System32; intet gemmes i
+  OneSFTP), 1 master-adgangskoden, 2 egen låsekode. Findes den valgte måde
+  ikke, bruges den næste.
+- Låsekoden: mindst 6 tegn, gemt som Argon2id (samme parametre som 5.3)
+  med 16 bytes salt (LockKdf, LockSalt, LockHash); koden gemmes aldrig.
+- Forkerte forsøg: fra 3. forsøg 1, 2, 4 … højst 300 s ventetid; logges som
+  sikkerhedshændelse. [FUND] Tælleren er kun i hukommelsen.
+- Programmet kan ikke lukkes, mens det er låst (WM_CLOSE afvises). Windows
+  kan stadig lukke det (logoff/nedlukning, Jobliste).
+
+5.8 Andre hemmeligheder
+-----------------------
+- Arkivkoder (krypteret zip): spørges om, sendes til hjælpeprocessen over
+  dens pipe og ligger i klartekst i arkivets tilstand, til arkivet lukkes
+  (overskrives da). Hjælpeprocessen overskriver sin kopi.
+- S3 Secret Access Key og Azure-kontonøgle behandles som "adgangskode"
+  (samme lagring som 5.2).
+- Eksportfilens kode: mindst 10 tegn, se 9.5.
+
+
+6. HÆRDNING AF EXE-FILEN
+========================
+
+6.1 Oversættelse og byggeflag
+-----------------------------
+Kort sagt: clang + lld med CFG, CET-mærke, ASLR, DEP og stak-beskyttelse.
+Alle biblioteker bygges fra kildekode med de samme flag.
+
+- Compiler: clang (MSYS2 CLANG64), linker lld, -static.
+- Flag for OneSFTP: -O2 -fstack-protector-strong -D_FORTIFY_SOURCE=2
+  -mguard=cf -municode -mwindows -Wall -Wextra (advarsler holdes på nul).
+- Linker: --dynamicbase, --nxcompat, --high-entropy-va, -cetcompat.
+  Exe-filen strippes (llvm-strip).
+- Biblioteker (OpenSSL, libssh2, zlib, bzip2, xz, zstd, libarchive):
+  -O2 -mguard=cf -fstack-protector-strong.
+- OpenSSL bygges kun med kryptografien: no-shared no-module no-dso
+  no-engine no-autoload-config no-legacy no-apps no-ssl no-dtls no-tls
+  no-quic no-srp no-comp no-ct no-ocsp no-cmp no-cms no-ts no-http
+  no-sock no-srtp no-filenames no-winstore no-ec2m no-sm2/3/4 no-gost,
+  --openssldir peger på en mappe, der ikke findes. Effekt: en fremmed
+  openssl.cnf eller modul-DLL på pc'en kan ikke påvirke OneSFTP.
+- Ressourcer: llvm-windres med --codepage=65001; bygget stopper, hvis æ/ø/å
+  er blevet forkert kodet.
+
+6.2 Control Flow Guard, load config og TLS-callbacks
+----------------------------------------------------
+Kort sagt: Windows kontrollerer ved hvert indirekte kald, at målet er en
+rigtig funktion. Byggeværktøjet cfgtjek afviser en exe-fil, hvor det ikke
+er i orden.
+
+- loadcfg.S definerer _load_config_used (IMAGE_LOAD_CONFIG_DIRECTORY64) med
+  pegepinde til linkerens CFG-tabeller og DependentLoadFlags = 0x0800
+  (LOAD_LIBRARY_SEARCH_SYSTEM32), så Windows' indlæser kun henter
+  programmets faste DLL'er fra System32 – før programmets første linje.
+- cfgtjek.exe (bygges og køres af byg.sh) kræver:
+    CFG-flaget (0x4000) i DllCharacteristics; ASLR (0x40), DEP (0x100) og
+    høj entropi (0x20); en load config med CFG-tabel; at indgangspunktet og
+    ALLE TLS-callbacks står i CFG-tabellen; CETCOMPAT-mærket.
+  Fejler én, stopper bygget ("udgiv IKKE denne exe-fil").
+  DependentLoadFlags uden "kun System32" giver kun en bemærkning.
+- Baggrund: i den første 1.7.0 manglede TLS-callbacks i tabellen, og Windows
+  stoppede programmet ved start (0xC0000409).
+- [AFVIGELSE/USIKKERT] Den korte dokumentation siger, at dele af mingw's
+  C-runtime (opstart, TLS-callbacks, atexit) bygges med CFG fra mingw-w64
+  11.0.1's kildekode, og mappen runtime-cfg/ indeholder de fire filer. Men
+  byg.sh oversætter ikke runtime-cfg/ – den bruger MSYS2's egen runtime og
+  stoler på cfgtjek (det står også i runtime-cfg/LÆS MIG.txt). Ifølge
+  loadcfg.S's kommentar bruges filen kun, når mingw ikke selv har en load
+  config, og "byg.sh tjekker det" – men byg.sh linker altid loadcfg.o og
+  har ingen sådan kontrol. Hvilken _load_config_used der ender i exe-filen
+  med en nyere MSYS2, kan ikke afgøres ud fra koden alene; cfgtjek
+  kontrollerer resultatet uanset hvad.
+
+6.3 CET-skyggestak
+------------------
+- Exe-filen er mærket CETCOMPAT. På Windows 11 med en CPU med CET (Intel
+  11. gen./AMD Zen 3 og nyere) og "Hardwarebaseret stakbeskyttelse" holder
+  CPU'en en skjult kopi af returadresser, så ROP-angreb stoppes.
+- Ved start skrives i loggen, om CFG og skyggestakken faktisk er aktive
+  (GetProcessMitigationPolicy).
+
+6.4 DLL-indlæsning
+------------------
+Kort sagt: DLL'er hentes kun fra System32 – på tre måder oven i hinanden.
+
+  1. DependentLoadFlags i load config (indlæserens faste DLL'er).
+  2. SetDefaultDllDirectories(SYSTEM32) + SetDllDirectoryW("") ved start,
+     og PreferSystem32Images, NoRemoteImages og NoLowMandatoryLabelImages.
+  3. Forsinket indlæsning (delay-load, delay/*.def) af alle DLL'er, der
+     ikke er "KnownDLLs": winhttp, crypt32, mpr, netapi32, secur32,
+     uxtheme, bcrypt, dwmapi, wtsapi32, winmm. De indlæses først ved første
+     brug – efter at søgningen er låst til System32.
+  Dynamisk indlæste DLL'er (userenv, combase) hentes med
+  LOAD_LIBRARY_SEARCH_SYSTEM32.
+  Faste (ikke-forsinkede) importer: ws2_32, comctl32, shlwapi, ole32,
+  shell32, comdlg32, user32, gdi32, advapi32 (de fleste er KnownDLLs).
+  [USIKKERT] comctl32 v6 kommer via manifestet fra WinSxS, ikke System32.
+- Effekt: en falsk DLL i Overførsler eller ved siden af exe-filen bliver
+  ikke indlæst ("DLL-plantning/-kapring").
+
+6.5 Procesbeskyttelse ved start (altid)
+---------------------------------------
+- HeapEnableTerminationOnCorruption.
+- ExtensionPointDisable: ingen AppInit-DLL'er, Winsock-LSP'er, globale
+  hooks m.m.
+- FontDisable: kun skrifttyper fra Windows' skrifttypemappe.
+- ImageLoad: se 6.4.
+- "Kun DLL'er signeret af Microsoft" (MicrosoftDllsOnly, standard til; sat
+  efter indstillingerne er læst). Kan slås fra, fx hvis en skærmlæser eller
+  et IME ikke virker.
+Hver beskyttelse logges ved start som "til" eller "IKKE MULIG".
+
+6.6 Ekstra hærdning (ExtraHardening, standard til)
+--------------------------------------------------
+Slås til én for én, så en, Windows-udgaven ikke kender, ikke tager de andre
+med sig. Resultatet logges.
+- Tvungen ASLR (BottomUp, ForceRelocate, HighEntropy, DisallowStripped).
+- ACG (ProhibitDynamicCode): ingen ny kørbar kode i hukommelsen.
+- Streng håndtagskontrol (undtagelse ved ugyldigt håndtag, permanent).
+- Sidekanal-isolation (4 dele: DisablePageCombine,
+  SpeculativeStoreBypassDisable, SmtBranchTargetIsolation,
+  IsolateSecurityDomain) – loggen viser "x af 4".
+- EAF/EAF+/IAF og, hvor Windows kan, ROP-stak-pivot-kontrol.
+- RedirectionGuard (Windows 11 22H2+): følger ikke junctions lavet af
+  almindelige brugere.
+- CFG strict: DLL'er uden CFG må ikke indlæses.
+Alle ændringer gælder fra næste start.
+
+6.7 Nødudgang og nedbrudsmelder
+-------------------------------
+- /uden-haerdning springer "Ekstra hærdning" og "kun Microsoft-DLL'er" over
+  i den kørsel (logges som advarsel). Den faste beskyttelse (CFG, CET, DLL
+  kun fra System32, heap, udvidelsespunkter, skrifttyper) er altid med.
+- Nedbrudsmelder: en ufanget undtagelse skrives (kode, modul + forskydning,
+  hærdningsstatus) i onesftp-nedbrud.txt i datamappen og vises.
+  CFG-stop ("fail fast") kan ikke fanges – se Windows' Logbog.
+
+6.8 Manifest
+------------
+asInvoker (beder aldrig om administrator), Common Controls v6, Per-Monitor
+V2 DPI, longPathAware, activeCodePage UTF-8, supportedOS Windows 10/11.
+
+
+7. ARKIVER SOM MAPPER – SANDKASSEN
+==================================
+Kort sagt: OneSFTP læser og skriver aldrig selv et arkivs indhold. Al
+arkivkode (libarchive, zlib, bzip2, xz, zstd) kører i en separat proces i en
+Windows-sandkasse, og alt, den sender tilbage, behandles som fjendtligt.
+
+Formater
+- Læses: zip, 7z, rar (4 og 5), tar, iso9660, cab, cpio, lha, ar (+ "raw"),
+  filtre gzip, bzip2, xz, lzma, zstd, compress (.Z).
+- Skrives: zip, 7z og tar (pax restricted) – ukomprimeret eller med gzip,
+  bzip2, xz, lzma, zstd (og compress ved omskrivning af et eksisterende).
+- Krypteret zip (AES via Windows CNG, og ZipCrypto) kan læses; krypterede
+  arkiver kan ikke ændres.
+
+Hjælpeprocessen ("OneSFTP.exe /arkiv-arbejder")
+- Sandkasse 1: AppContainer "OneSFTP.Arkivsandkasse" uden capabilities:
+  intet netværk, ingen adgang til dine filer, register eller andre
+  processer. Kan AppContainer ikke startes (fx fordi exe-filen ikke kan
+  læses af AppContainer'en), prøves først at give AppContainer-SID'et
+  læse/kør-ret på selve OneSFTP.exe.
+  [FUND] Det ændrer exe-filens adgangsliste (SetNamedSecurityInfo) – en
+  synlig ændring i filens rettigheder.
+- Sandkasse 2 (fallback): begrænset token (DISABLE_MAX_PRIVILEGE,
+  administratorer kun som "nægt") med lav integritet.
+- Kan ingen af delene startes, åbnes arkivet ikke.
+- Proces-attributter: kun ét arvet håndtag (pipe-enden), "ingen børne-
+  processer" (CHILD_PROCESS_RESTRICTED) og afbødninger fra start: DEP,
+  SEHOP, heap-stop, bottom-up og høj-entropi ASLR, streng håndtagskontrol,
+  ingen udvidelsespunkter, ACG, kun systemskrifttyper, ingen DLL'er fra
+  netværk eller lav integritet, System32 foretrukket. Indefra slår den
+  desuden "kun Microsoft-signerede DLL'er" til.
+- Miljø: kun SystemRoot og TEMP/TMP (AppContainer'ens egen Temp eller
+  LocalLow\OneSFTP-arkiv). Arbejdsmappe: System32. Intet vindue.
+- Job-objekt: højst 1 aktiv proces, højst 1,5 GB hukommelse, dræbes når
+  OneSFTP lukker (KILL_ON_JOB_CLOSE), dør ved ufanget undtagelse, alle
+  UI-begrænsninger (ingen udklipsholder, skrivebord, globale atomer …).
+- Kommunikation: navngivet pipe med tilfældigt navn
+  (\\.\pipe\OneSFTP-arkiv-<pid>-<nr>-<64 bit tilfældigt>), én instans,
+  PIPE_REJECT_REMOTE_CLIENTS, SECURITY_IDENTIFICATION. Håndtryk med
+  versionsstrengen "OneSFTP-arkiv 1" inden for 15 s.
+- Den får kun et SKRIVEBESKYTTET håndtag til arkivet (DuplicateHandle med
+  GENERIC_READ) og, når der gemmes, et skrivehåndtag til den nye fil – ikke
+  filnavnene.
+
+Alt fra hjælpeprocessen er fjendtligt
+- Rammer: højst ca. 1 MB + 4 KB (MAXFRAME); en ukendt ramme stopper den.
+- Stier renses (arc_norm): ".." afvises, drevbogstaver, \ og dobbelte /
+  fjernes, styretegn afvises, højst 1000 bytes og 64 niveauer.
+- Poster med farlige navne, symbolske og hårde links og enheder vises ikke
+  (men bevares uændret, hvis arkivet gemmes).
+- Højst 1.000.000 poster (2.000.000 headere).
+- ZIP-bomber: udpakning stopper, hvis en fil fylder mere end oplyst; en fil
+  med ukendt størrelse må højst fylde 2000 × arkivets størrelse.
+- Mark of the Web og reglerne for programfiler gælder også udpakkede filer
+  fra et arkiv, der kom fra nettet.
+- Højst 3 arkiver inden i hinanden.
+
+Gem
+- Alle ændringer i ét job samles og skrives til en NY fil ved siden af
+  originalen. Den nye fil læses igen og skal have præcis det forventede
+  antal poster; først da erstatter den originalen med ReplaceFileW (bevarer
+  originalens rettigheder). Er originalen ændret af et andet program
+  imens, gemmes intet.
+- På en server: arkivet hentes til en privat midlertidig mappe (mkdir_own,
+  kun din bruger); ved gem uploades under et midlertidigt navn, originalen
+  omdøbes, den nye får det rigtige navn, og den gamle slettes – fejler et
+  trin, rulles der tilbage. Er arkivet ændret på serveren siden hentning,
+  gemmes intet.
+- ODF/EPUB: "mimetype" skrives først og ukomprimeret.
+- Arkiver over 500 MB giver en advarsel (hele arkivet skrives om ved hver
+  ændring). Nye arkiver overskriver aldrig en eksisterende fil.
+
+
+8. FUNKTIONER I BRUGERFLADEN OG DERES SIKKERHEDSVALG
+====================================================
+
+8.1 Hurtigvisning og billeder (WIC)
+-----------------------------------
+Kort sagt (Ctrl+Q, slået fra fra start): det andet panel viser tekst,
+billede eller hex for filen under markøren. Kun Windows' egne billed-
+afkodere, valgt ud fra filens indhold.
+
+- Lokale filer: højst de første 256 KB læses; et billede læses helt, hvis
+  det højst er 20 MB. Kun i hukommelsen.
+- Filer på servere og i arkiver: højst 1 MB; større vises ikke (brug F3).
+  Hentes som et J_PEEK-job, kun i hukommelsen, aldrig på disk.
+- Billedtype afgøres af de første bytes (PNG-signatur, JPEG FF D8 FF,
+  GIF87a/89a, "BM"). Derefter oprettes Windows' indbyggede afkoder
+  DIREKTE via dens CLSID (PNG, JPEG, GIF, BMP) – ikke via WIC's
+  automatiske valg. Effekt: tredjeparts-codecs (RAW-, HEIC-, WebP-pakker
+  m.fl.) indlæses aldrig i OneSFTP.
+- Billeder over 100 megapixel afvises før afkodning (dekomprimerings-
+  bomber); der skaleres ned til højst 2048 punkter før lagring.
+- Kun første billede (frame 0) i fx animerede GIF'er.
+- Tekst: UTF-8 (også med en afskåret sekvens til sidst) eller Windows'
+  tegnsæt; styretegn vises som "·". Binære filer: hex af første 4 KB.
+- [USIKKERT] Usynlige retningstegn (fx U+202E) i tekstindhold filtreres ikke
+  i hurtigvisningen (kun styretegn under 0x20).
+
+8.2 Søg efter filer (Alt+F7)
+----------------------------
+- Lokalt, på servere og i arkiver; mønstre med * og ?; undermapper.
+- Lokalt søges i indholdet af filer (UTF-8, ANSI og UTF-16, store/små ens).
+  På servere og i arkiver kun i filer op til 5 MB, som læses ind i
+  hukommelsen og aldrig gemmes på disk.
+- Grænser: højst 40 niveauer og 5000 resultater; symbolske links følges
+  ikke.
+- Resultater kopieres med F5 via det normale kopijob (navnefilter, MOTW og
+  programfil-regler gælder).
+- Mønster- og tekstmatch er fuzz-testet (mål 18).
+
+8.3 Faneblade og favoritter
+---------------------------
+- Faneblade (Ctrl+T/Ctrl+W/Ctrl+Tab, slået fra fra start): huskes ved
+  lukning i settings.ini som "L\tsti" eller "R\tforbindelsesnavn\tsti" –
+  aldrig vært, bruger eller kode. Servere forbindes først, når du klikker
+  på fanebladet. Forbindelser i skjulte faneblade holdes i live med
+  livstegn. "Dupliker" på en server laver en ny, selvstændig forbindelse.
+- Favoritmapper (Ctrl+D, slået fra fra start): op til 20, gemt som
+  "sted\tsti" (sted = tomt for lokal, ellers forbindelsens navn).
+
+8.4 Ikonlinjen (slået fra fra start)
+------------------------------------
+- Op til 40 knapper ("Toolbar1".."Toolbar40" i settings.ini) af typerne
+  C kommando (menu-id, skal findes i programmets egen menu), F lokal fil,
+  D lokal mappe, S forbindelse (kun navnet), R sted på en server (navn,
+  mappe, fil). Aldrig koder, værter eller brugernavne.
+- tb_parse kontrollerer alt, der læses (også ved import): ingen styretegn
+  eller usynlige retnings-/formateringstegn (U+200B-200F, U+2028-202E,
+  U+2060-206F, U+FEFF …), kun fulde lokale stier (X:\… eller \\server\…),
+  ingen \\?\ eller \\.\, ingen jokertegn, ingen alternative datastrømme,
+  ingen ".."-led, intet led der ender på punktum/mellemrum.
+- Ikoner er Windows' symboler: linjen læser aldrig filerne, pakker aldrig
+  ikoner ud af programfiler og rører aldrig netværket ved start.
+- Programfiler (samme liste som 8.7, med "den effektive endelse") bekræftes
+  med fuld sti HVER gang med "Nej" forvalgt; ToolbarBlockPrograms (bruger
+  eller politik) forhindrer dem helt.
+- Politikker: Toolbar, ToolbarLocked, ToolbarBlockPrograms. Den fælles
+  standardfil kan ikke lægge knapper på.
+- Fuzz-testet (mål 19) og selvtest /toolbartest.
+
+8.5 Lyd (slået fra fra start)
+-----------------------------
+- Fem små lyde (færdig, fejl, forbundet, afbrudt, menuklik), genereret i
+  hukommelsen som WAV (sinustoner) – ingen lydfiler følger med.
+- De registreres i HKCU\AppEvents\Schemes\Apps\OneSFTP og
+  HKCU\AppEvents\EventLabels, og WAV-filerne skrives til
+  %LOCALAPPDATA%\OneSFTP\lyde, så de kan skiftes i Windows' Lyde-panel.
+  Har brugeren valgt en anden fil dér, afspilles den (PlaySound,
+  SND_FILENAME); "(Ingen)" giver stille. I bærbar tilstand røres registret
+  ikke, og kun de indbyggede lyde bruges.
+- winmm.dll indlæses forsinket fra System32.
+
+8.6 Windows-beskeder (notifikationer, slået fra fra start)
+----------------------------------------------------------
+- Kun efter en overførsel, der varede mindst 10 s, og kun hvis OneSFTP ikke
+  er i forgrunden.
+- Teksten indeholder KUN antal filer og tid eller "fejl" – aldrig fil-,
+  mappe- eller servernavne (de kan ses på låseskærmen og i Windows'
+  meddelelsescenter).
+- Bakkeikon (Shell_NotifyIcon) uden lyd; fjernes ved klik, timeout og
+  lukning.
+
+8.7 F3/F4 (vis og rediger), midlertidige filer
+----------------------------------------------
+- F3/F4 på en serverfil henter den til %TEMP%\<OneSFTP-mappe>\<pid>\…;
+  F4 overvåger filen og uploader ændringer.
+- F3 kører aldrig programmer: filer med "farlige" endelser vises i editoren
+  i stedet. Listen (is_risky_ext): exe com bat cmd ps1 psm1 psd1 vbs vbe js
+  jse wsf wsh hta msi msp mst scr pif lnk url reg cpl jar inf scf
+  application gadget msc appx msix appref-ms settingcontent-ms library-ms
+  chm dll sys iso img vhd vhdx xll xlam ppam docm xlsm pptm website.
+- Editoren er brugerens valg (Editor) eller notepad.exe; den kan låses med
+  politik, men kan ikke sættes af den fælles standardfil.
+- Midlertidige mapper slettes ved lukning, og rester fra døde OneSFTP-
+  processer slettes ved næste start (pid-kontrol).
+- [FUND] Midlertidige kopier er ukrypterede, også med "Hele programmet", og
+  slettes almindeligt (overskrives ikke). Lukker du, mens en F4-fil er
+  åben, advares du om, at senere ændringer ikke uploades.
+
+8.8 Træk og slip, udklipsholder, skærmoptagelse
+-----------------------------------------------
+- Træk og slip (OLE): eget dataformat med proces-id og panel; kun træk fra
+  samme proces genkendes som "eget". Lokale filer får også CF_HDROP, så
+  Stifinder kan modtage dem. Selve kopieringen går altid gennem den normale
+  kopi med bekræftelse; dataobjektet sletter aldrig noget. Serverfiler kan
+  ikke trækkes direkte ud til Stifinder.
+- "Kopiér sti": udklipsholderen ryddes efter 30 s (ClipboardClear, standard
+  til) – men kun, hvis indholdet stadig er det, OneSFTP lagde der.
+  [FUND] Windows' udklipsholder-historik (Win+V) og cloud-synkronisering
+  frakobles ikke; stien kan derfor blive liggende dér.
+- Beskyttelse mod skærmoptagelse (CaptureProtect, standard til):
+  kodedialoger, Site Manager, eksport/import-koder og importlisten får
+  SetWindowDisplayAffinity(WDA_EXCLUDEFROMCAPTURE), ellers WDA_MONITOR.
+  Gælder ikke hovedvinduet.
+
+8.9 Sprog og temaer
+-------------------
+- Sprog (da/de/en) er bygget ind som ressourcer. En oversættelse skal have
+  præcis de samme %-felter i samme rækkefølge som den danske tekst, ellers
+  bruges den danske – så en fejl i en oversættelse aldrig kan få printf til
+  at læse forkerte argumenter. Tekstfelter med dine data oversættes aldrig.
+  Loggen skrives altid på dansk.
+- Mørkt tema bruger udokumenterede, men stabile funktioner i uxtheme.dll
+  (ordinal 104, 133, 135, 136 – de samme som Notepad++ m.fl. bruger).
+
+
+9. DATA, INDSTILLINGER OG ORGANISATIONER
+========================================
+
+9.1 Datamappen og filerne
+-------------------------
+Valg af datamappe (første, der passer):
+  1. ONESFTP_HOME (kun til selvtest, se Bilag B)
+  2. Politikken DataDir (organisationen) – første gang kopieres data fra
+     AppData, hvis mappen er tom
+  3. Bærbar: mappen "OneSFTP-data" ved siden af OneSFTP.exe (skal være en
+     rigtig mappe – en fil, genvej eller reparse point tæller ikke)
+  4. Egen datamappe valgt af brugeren (gemt i HKCU\Software\OneSFTP\DataDir)
+  5. %APPDATA%\OneSFTP
+
+Filer:
+  settings.ini       indstillinger (UTF-16 med BOM) + [Vault] + [Update]
+  sites.ini          forbindelser (koder krypteret, se 5.2)
+  known_hosts.txt    godkendte værtsnøgler og certifikater
+  onesftp.log        programmets log (10 MB → onesftp-gammel.log)
+  overførsler.log    overførselslog (5 MB → overførsler.log.1)
+  onesftp-nedbrud.txt  kun efter et nedbrud
+  backup\            op til 10 backupper
+  (cache af den fælles standardfil)
+Andre steder:
+  %TEMP%\…                          F3/F4-kopier
+  %LOCALAPPDATA%\OneSFTP\lyde       lydfiler (kun hvis lyd er slået til)
+  AppContainer-profil / LocalLow\OneSFTP-arkiv   arkiv-hjælpeprocessens temp
+  HKCU\Software\OneSFTP             DataDir
+  HKCU\AppEvents\…\OneSFTP          lyde
+  HKLM\…\EventLog\Application\OneSFTP  kun efter /registrer-haendelseslog
+
+9.2 Filrettigheder
+------------------
+- wfopen_own(…, priv=1) opretter NYE filer med en beskyttet adgangsliste
+  "D:P(A;OICI;FA;;;<din SID>)(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)": kun dig,
+  SYSTEM og administratorer, ingen arv fra mappen. Bruges til sites.ini,
+  known_hosts.txt (via sfile_write), onesftp.log og overførselsloggen.
+  Backup-mappen og arkivernes midlertidige mappe oprettes med mkdir_own.
+  Tager et netværksdrev ikke imod rettighederne, oprettes filen med
+  arvede rettigheder.
+- [AFVIGELSE] settings.ini oprettes med ini_create_unicode (CreateFileW uden
+  sikkerhedsbeskrivelse) og skrives med WritePrivateProfileStringW, og selve
+  datamappen oprettes med CreateDirectoryW(…, NULL). De ARVER altså
+  mappens rettigheder. I %APPDATA% er det kun dig, men på et netværksdrev
+  eller i en delt mappe afhænger det af mappen. settings.ini indeholder
+  [Vault]-salt, KDF-parametre og kontrolværdi, men ingen koder.
+- Filer, der flyttes på plads med MoveFileEx, beholder den midlertidige
+  fils rettigheder.
+- Eksporter til et sted, du vælger, arver mappens rettigheder (priv=0).
+
+9.3 Bærbar (portabel) tilstand og egen datamappe
+------------------------------------------------
+- Med master-adgangskode: koder (!) og hele filer (P) krypteres KUN med
+  master-nøglen, så de virker på alle pc'er. Beskyttelsen er så præcis så
+  stærk som master-adgangskoden.
+- Uden master-adgangskode bruges DPAPI stadig: koderne virker kun på den
+  pc, hvor de blev gemt; servernavne o.l. kan læses af den, der har
+  stikket.
+- I bærbar tilstand skriver OneSFTP ikke lyde i registret.
+- Skift af datamappe: alt læses med den gamle beskyttelse, skrives med den
+  nye, de gamle filer overskrives og slettes (5.6). Junctions/symbolske
+  links godtages ikke som datamappe.
+
+9.4 Backup
+----------
+- Op til 10 kopier (dato og tid i navnet) af settings.ini, sites.ini og
+  known_hosts.txt i backup\ – logfiler kommer ikke med.
+- Tages kun, når indholdet faktisk er ændret (vinduesplacering, sidste
+  mapper, sortering og kolonnebredder tæller ikke). Kan slås fra
+  (AutoBackup).
+- Koderne i en backup er krypteret som i originalen. Gendannelse tager
+  først en backup af det nuværende og genstarter uden at gemme oven i.
+
+9.5 Eksport og import af indstillinger
+--------------------------------------
+- Fil: UTF-8-ini (standard Dokumenter\settings.ini); kan ikke gemmes i
+  OneSFTP's egen datamappe.
+- Kommer aldrig med: vinduesplacering, sidste mapper, [Vault].
+- Adgangskoder KUN, hvis du vælger det. Så: kode til filen (mindst 10 tegn)
+  → Argon2id (256 MiB, 3 runder, 4 spor, 16 bytes salt) → nøgle;
+  Check = HMAC-SHA256(nøgle, "OneSFTP-export-check-v1"); hver kode
+  krypteres for sig med AES-256-GCM over "<forbindelsesnavn>\n<kode>", så
+  en kode ikke kan flyttes til en anden forbindelse i filen (giver fejl
+  -2).
+- Format=2 (Argon2id, med koder) eller Format=1 (uden koder – kan læses af
+  ældre udgaver). Gamle filer med PBKDF2 (100.000-10.000.000 runder,
+  standard 1.000.000) kan stadig importeres.
+- Import behandler filen som fremmed data: højst 2 MB, 2000 sektioner og
+  300 nøgler pr. sektion, kun kendte nøgler, tal rettes til gyldige
+  værdier, ugyldige navne/protokoller/værtslinjer springes over.
+  Sikkerhedsindstillinger, filen ville slå fra, vises og skal bekræftes
+  (med "Nej" forvalgt). Et godkendt fingeraftryk overskrives aldrig.
+- Én forbindelse kan eksporteres/importeres for sig (fx til en kollega),
+  evt. med serverens fingeraftryk.
+- [FUND] Selve eksportfilen kan sætte Editor (det program, F4 starter),
+  hvis den er med i filen. [USIKKERT] Det er ikke kontrolleret i detaljer,
+  om importdialogen fremhæver en ændret editor som en sikkerhedsændring.
+
+9.6 Import fra andre programmer
+-------------------------------
+- Total Commander (wcx_ftp.ini og sftpplug.ini), WinSCP (register og
+  WinSCP.ini), FileZilla (sitemanager.xml og eksportfiler), PuTTY og KiTTY
+  (registeret), OpenSSH (%USERPROFILE%\.ssh\config: Host, HostName, User,
+  Port, IdentityFile), Cyberduck/Mountain Duck (.duck), MobaXterm
+  (MobaXterm.ini, .mxtsessions).
+- Kun læsning – de andre programmers filer ændres aldrig. Størrelser
+  begrænses, navne og værter kontrolleres, og du ser listen og vælger, før
+  noget gemmes.
+- Koder, der kun er "forklædt" (Total Commander, WinSCP, FileZilla),
+  gemmes i OneSFTP med DPAPI/master. Koder bag de andre programmers egne
+  master-koder kan ikke læses.
+- Fuzz-testet (mål 14).
+
+9.7 Politikker (gruppepolitik/Intune, ADMX)
+-------------------------------------------
+Kort sagt: værdier i HKLM\SOFTWARE\Policies\OneSFTP (derefter
+HKCU\SOFTWARE\Policies\OneSFTP) vinder over alt og låser feltet.
+
+- 46 politikker: 42 tal-/til-fra-indstillinger (Bilag A og fx Theme,
+  DateFormat, ConnPanel, ConnTimeout, KeepaliveSec, LimitUpKB/DownKB,
+  UploadPermMode, Toolbar …) og 4 tekster (Language, Editor, DataDir,
+  DefaultsFile). Skabeloner: admx\OneSFTP.admx med da-DK og en-US .adml.
+- Tal holdes inden for gyldige grænser (fx IdleMinutes 99999 → 1440).
+- Låste felter er grå ("Låst af din organisation") i Indstillinger, i
+  menuerne og ved import.
+- Rækkefølge: indbygget standard → fælles standardfil → brugerens
+  settings.ini → politik.
+- [FUND] Koden læser miljøvariablerne ONESFTP_NOPOLICY (slår læsning af
+  politikker fra) og ONESFTP_TESTPOLICY (sætter "politik"-værdier) i ALLE
+  kørsler, ikke kun i selvtest. En bruger, der kan sætte miljøvariabler for
+  sin egen proces, kan dermed omgå eller ændre politikkerne. Politikkerne
+  er derfor en hjælp til at styre almindelig brug – ikke en hård grænse
+  over for en bruger, der vil omgå dem.
+
+9.8 Fælles standarder fra netværket
+-----------------------------------
+- En fil (samme format som en eksport uden koder) på fx en netværksdeling.
+  Kopieres til datamappen i en baggrundstråd; svarer netværket ikke inden
+  4 s, bruges kopien fra sidst.
+- Læses med samme begrænsede parser som import (2 MB, 2000 sektioner, 300
+  nøgler).
+- Da alle med skriveadgang til delingen kan ændre filen, stoler OneSFTP
+  ikke på den: en sikkerhedsindstilling godtages kun, hvis den er mindst
+  lige så stram som den indbyggede standard (minutter: kun lavere, aldrig
+  0). Den kan ikke vælge editoren, ikke lægge knapper på ikonlinjen, ikke
+  gøre uploads skrivbare for gruppe/alle, og indeholder aldrig koder.
+- Nye forbindelser lægges i Site Manager én gang pr. navn; fingeraftrykket
+  skal stadig godkendes første gang.
+
+
+10. LOGNING
+===========
+Kort sagt: alt, programmet gør, logges med tid, niveau og kategori – men
+aldrig adgangskoder, og styretegn fjernes, så en server ikke kan forfalske
+loglinjer.
+
+Programmets log (Vis → Log, Ctrl+L)
+- Hukommelse: højst 60.000 hændelser (de ældste 10 % ryger først).
+- Disk: onesftp.log (UTF-8 med BOM, tabulatorsepareret: tid, niveau,
+  kategori, tekst); ved 10 MB omdøbes til onesftp-gammel.log. De seneste
+  op til 3 MB indlæses ved start som historik.
+- Med "Hele programmet" skrives loggen ikke på disk (kan slås til; så
+  slettes filen ikke automatisk – [USIKKERT] den præcise opførsel ved skift
+  er ikke gennemgået).
+- Kategorier: Program, Forbindelse, Overførsel, Filer, Navigation,
+  Indstillinger, Sikkerhed, Opdatering. Niveauer: Info, Advarsel, Fejl.
+- Logges bl.a.: start/stop med Windows-version, sprog, datamappe, TLS-
+  politik og hærdningsstatus; forbindelser, valgte algoritmer
+  ("Forbundet: SFTP-3 – chacha20-poly1305…, mlkem768x25519-sha256"),
+  værtsnøglens fingeraftryk, login-metoder; hver overført, slettet,
+  omdøbt og oprettet fil med størrelse og hastighed; fejl; ændrede
+  indstillinger (gammel → ny); godkendte servere; låsning og oplåsning;
+  import, eksport, backup; opdateringstjek; drev ind/ud; sprog og tema.
+- Logges ALDRIG: adgangskoder, master-adgangskode, låsekode, arkivkoder,
+  nøglefilers indhold, S3/Azure-nøgler, Basic-headere.
+  Bemærk: brugernavne, værtsnavne, stier og filnavne logges.
+- Rensning af tekst: alle tegn under 0x20 og 0x7F erstattes med mellemrum.
+  [USIKKERT] Unicode-retningstegn (fx U+202E) fjernes ikke i loggen.
+- Logvinduet: filter, søgning, sortering, "følg med", kopiér, eksport til
+  .txt og .csv, "Rens loggen" (bekræftes og logges). CSV: UTF-8 med BOM og
+  semikolon; felter, der starter med = + - @, får ' foran ("CSV-
+  injektion").
+
+Overførselslog (Vis → Overførselslog, TransferLog, standard til)
+- overførsler.log: tid, handling (UPLOAD, DOWNLOAD, KOPI, FLYT, SYNK,
+  F4-UPLOAD, F4-HENT, MAPPE, SLET, SLET-MAPPE, OMDØB, NY-FIL, CHMOD,
+  KOMMANDO, UDPAK, NYT-ARKIV, PAK), OK/FEJL, "protokol://bruger@vært:port",
+  sti(er), størrelse. Ved 5 MB → overførsler.log.1. Krypteres linje for
+  linje med "Hele programmet".
+
+Windows' hændelseslog (EventLog, standard fra)
+- Kilde "OneSFTP" i Program-loggen, hændelses-id 1000 + kategori, brugerens
+  SID med. Navigation og almindelige program-info-linjer udelades. Teksten
+  er den samme som i programmets log (allerede renset).
+- /registrer-haendelseslog (administrator) registrerer kilden med en
+  beskedtabel inde i OneSFTP.exe (haendelseslog.bin, lavet af
+  tools/lav-haendelseslog-bin.py).
+
+Selvtests skriver deres egen logfil (stien gives på kommandolinjen).
+
+
+11. OPDATERINGER OG UDGIVELSE
+=============================
+Kort sagt: programmet henter kun en lille tekstfil og åbner aldrig selv et
+program. Udgivelser bygges af GitHub Actions fra den offentlige kildekode,
+med SHA-256 og et Sigstore-fødselsbevis.
+
+Opdateringstjek (update.c, UpdateCheck, standard til)
+- Højst ca. én gang i døgnet (20 timer mellem tjek, LastCheck i
+  settings.ini [Update]), i baggrunden.
+- Henter https://knuds.net/knudepunktet/versioner/onesftp-version.txt med
+  WinHTTP: kun HTTPS, TLS 1.2+ (1.3 hvis muligt), ingen omdirigeringer
+  (REDIRECT_POLICY_NEVER), højst 4096 bytes, 5 s tidsgrænser, Windows'
+  proxy. Der sendes intet om dig (User-Agent er programnavn og version
+  [USIKKERT: den præcise UA-streng er ikke citeret her]).
+- Versionsfilen (UTF-8, nøgle=værdi):
+      version=1.9.1          kun cifre og to punktummer, højst 5 cifre pr. del
+      sikkerhed=ja           ja/yes/1 = sikkerhedsopdatering
+      besked=Kort tekst      vises ikke, hvis den ligner et link, en
+                             webadresse eller e-mail (://, www., @, domæne)
+- "Hent nu" åbner https://knuds.net/knudepunktet/programmer/onesftp.zip i
+  browseren. OneSFTP henter eller kører aldrig selv noget.
+- En sikkerhedsopdatering kan ikke springes over (knappen "Spring over"
+  vises ikke); andre kan (SkipVersion).
+- [FUND] Versionsfilen er ikke signeret; dens ægthed hviler alene på TLS
+  til knuds.net. Den kan dog kun få programmet til at vise en besked uden
+  links og åbne den faste download-adresse.
+- [USIKKERT] Opdateringstjekket bruger ikke OneSFTP's egen tilbagekaldelses-
+  kontrol (winhttp_cert_revoked), kun WinHTTP's normale certifikatkontrol.
+- Fuzz-testet (mål 12: fortolkningen af versionsfilen).
+
+Byg og udgivelse (GitHub Actions)
+- byg.yml (push til main og udvikling, tags v*, pull requests, manuelt,
+  og som del af udgivelsen): windows-latest, MSYS2 CLANG64, ./byg.sh,
+  sha256sum af OneSFTP.exe, upload som artifact, derefter selvtestene
+  (12.1). Rettigheder: contents: read; actions er fastlåst på commit-SHA;
+  checkout uden gemte legitimationsoplysninger (persist-credentials: false).
+- byg.sh: kontrollerer SHA-256 af ALLE filer i libssh2 (81), openssl
+  (3637), zlib (206), bzip2 (44), xz (307), zstd (172) og libarchive
+  (344) mod <navn>.sha256 og bygger ikke, hvis én fil er ændret eller
+  mangler. Byggede biblioteker genbruges kun, hvis deres STAMP (hash af
+  alle .sha256-lister) passer. Værktøjer hentes kun som MSYS2's signerede
+  pakker. libarchive skal have fundet alle fire komprimeringsbiblioteker.
+  Til sidst cfgtjek (6.2).
+- udgiv.yml (kun manuelt, med versionsnummer):
+    1. tjek: versionen skal have formen x.y.z, passe med APP_VER_A i
+       onesftp.h, og tagget vX.Y.Z må ikke findes.
+    2. byg: kører byg.yml (inkl. alle selvtests) – en udgivelse kan kun
+       laves, når de er grønne.
+    3. udgiv: henter artifact, kontrollerer SHA-256 fra bygget, laver
+       fødselsbevis (actions/attest-build-provenance → Sigstore), lægger
+       OneSFTP.exe, OneSFTP.exe.sha256 og OneSFTP.exe.sigstore.json på en
+       GitHub Release med noter fra "NYT I x.y.z" i LÆS MIG.txt. Kun dette
+       job har contents: write, id-token: write og attestations: write.
+- Efterprøv en udgivelse:  gh attestation verify OneSFTP.exe --repo
+  knudkp/onesftp  – og sammenlign SHA-256 med den, "Om OneSFTP" viser.
+- Kodesignering: ikke signeret endnu. SignPath Foundation er planlagt
+  (CODE_SIGNING_POLICY.md); Windows SmartScreen advarer derfor første gang.
+- [USIKKERT] Forholdet mellem GitHub Releases og zip-pakken på knuds.net,
+  som "Hent nu" peger på, fremgår ikke af koden (SÅDAN UDGIVER DU.txt og
+  SÅDAN LÆGGES DEN OP.txt beskriver den manuelle del).
+- Andre workflows: codeql.yml (CodeQL security-extended på OneSFTP's egen
+  C-kode; push til main, PR og ugentligt; tredjepartskode, delay/,
+  cfgtjek.c og fuzz/ undtaget), scorecard.yml (OpenSSF Scorecard, ugentligt
+  og ved push til main, offentliggøres), fuzz.yml (12.3). Dependabot holder
+  de fastlåste actions opdateret (ugentligt).
+- Sikkerhedspolitik (SECURITY.md): private indberetninger via GitHub, svar
+  inden 14 dage, rettelse senest efter 60 dage, kun nyeste version får
+  rettelser. OpenSSF Best Practices "passing" (projekt 17791).
+
+
+12. TEST OG KVALITETSSIKRING
+============================
+
+12.1 Programmets selvtest
+-------------------------
+Hver selvtest kører i OneSFTP.exe uden brugerflade, skriver en log og
+slutter med "TEST RESULTAT: OK/FEJL" og exit-kode 0/1. De ni første køres
+automatisk på windows-latest ved hver ændring (byg.yml, højst 300 s hver):
+  /vaulttest      master-adgangskode, DPAPI, Argon2id (RFC 9106-vektor,
+                  grænser), opgradering fra PBKDF2
+  /cfgtest        eksport/import (to "pc'er", krypterede koder, forkert
+                  kode, ondsindede filer, Argon2id- og gamle PBKDF2-filer)
+  /logtest        loggen (æøå, styretegn, historik, disklog, CSV-injektion,
+                  rens, loft)
+  /importtest     import fra andre programmer, lange stier, netværksstier,
+                  drevlisten
+  /langtest       sprogfiler (%-felter, alle menuer/dialoger), navne
+                  oversættes ikke, hjælp og teknik-teksten på alle sprog
+  /portabletest   bærbar tilstand frem og tilbage, med/uden master, "Hele
+                  programmet", låst boks, skrivebeskyttet mappe
+  /enterprisetest politikker, standardfil, låsning, grænser
+  /archivetest    alle skrivbare formater i sandkassen: åbn, udpak, tilføj,
+                  overskriv, omdøb, slet, gem, nye arkiver, arkiv i arkiv,
+                  krypteret zip, ødelagt arkiv, farlige navne
+  /toolbartest    ikonlinjen (fortolkning, standardknapper, politik)
+Desuden manuelt:
+  /test <adresse> <log>   fuld rundtur mod en rigtig server (upload,
+                  download, sammenligning, omdøbning, synkronisering,
+                  sletning, arkiv på serveren). Antal kontroller pr.
+                  protokol står i LÆS MIG.txt.
+                  [FUND] I selvtest-tilstand besvares spørgsmål automatisk:
+                  ukendte værtsnøgler og certifikater godkendes "kun denne
+                  gang". Brug kun /test mod en server, du stoler på.
+ui.c indeholder i alt 257 CHECK-kontroller (statisk optalt; antallet, der
+køres, afhænger af testen).
+
+12.2 Statisk analyse
+--------------------
+- Compiler-advarsler (-Wall -Wextra) holdes på nul.
+- CodeQL security-extended i CI (se 11).
+- Ifølge den korte dokumentation er hele koden i 1.7.2 gennemgået med
+  clang's statiske analyse (core, unix, security, deadcode). [USIKKERT]
+  Den kører ikke i CI.
+
+12.3 Fuzz-test
+--------------
+Kort sagt: programmets egen kode – trukket ORDRET ud af kildefilerne af
+gen*.py/extract.py – køres med libFuzzer + AddressSanitizer +
+UndefinedBehaviorSanitizer (-fno-sanitize-recover=undefined).
+
+CI (fuzz.yml, Ubuntu 24.04, clang-18): ved push til main og pull requests
+30 s pr. mål; hver søndag 180 s pr. mål. RSS-loft 2048 MB, 10 s pr. input.
+Fund gemmes som artifact (crash/leak/timeout/oom) i 30 dage.
+Bemærk: fuzz.yml og codeql.yml kører ikke ved push til "udvikling".
+
+Mål (fuzz/ci.sh – 18 i alt):
+   1  FTP LIST-linjer (Unix/Windows-format)
+   2  FTP MLSD
+   3  FTP PASV/EPSV/FEAT (+ OPTS MLST)
+   4  WebDAV PROPFIND-XML                      (xml.dict)
+   5  HTTP-mappeoversigter (HTML)              (xml.dict)
+   6  S3-XML (buckets, objekter)               (xml.dict)
+   7  Azure-XML (containere, blobs)            (xml.dict)
+   8  TFTP (OACK m.m.)
+   9  base64, URL-afkodning, XML-escapes, datoer
+  10  SSH-nøglefiler (keyconv.c + ppk.c, med OpenSSL)
+  12  opdateringens versionsfil
+  13  INI-læseren, navne og godkendte servere ved import (ini.dict)
+  14  import fra andre programmer               (imp.dict)
+  15  sprog: sprogfiler og genkendelse af færdige beskeder (lang.dict)
+  16  PuTTY .ppk v2/v3
+  17  arkiver: navne og poster fra hjælpeprocessen (stirensning, træ,
+      hashtabel, omdøb, slet)
+  18  søgning: * og ? (mod en enkel model) og tekstmatch i UTF-16/UTF-8/ANSI
+  19  ikonlinjen: tb_parse/tb_format/tb_effective_ext mod en model
+  (Der findes intet mål 11. [USIKKERT] Årsagen fremgår ikke af koden.)
+Startinput ligger i fuzz/startinput/<mål>/, bl.a. gamle fund (crash-*).
+Ifølge fuzz/LÆS MIG.txt: mål 16 17,6 mio. kørsler, mål 17 1,26 mio., mål
+18 1,43 mio., mål 19 7,0 mio. – alle uden fund. Den korte dokumentation
+nævner over 220 mio. testinput i alt.
+
+12.4 Bygget som kontrol
+-----------------------
+SHA-256 af al tredjepartskode, cfgtjek, kontrol af æ/ø/å i ressourcerne og
+af libarchive's komprimeringsbiblioteker (11).
+
+
+13. TREDJEPARTSBIBLIOTEKER, VERSIONER OG LICENSER
+================================================
+Alle er bygget fra kildekode i repoet, linket statisk ind og kontrolleret
+med SHA-256 før hvert byg. Licensteksterne ligger i TREDJEPARTSLICENSER.txt
+og vises i programmet.
+
+  Bibliotek    Version       Kilde / commit                       Licens      Bruges til
+  -----------  ------------  -----------------------------------  ----------  -------------------------
+  libssh2      1.11.2_DEV    master, commit 5a3462b198e4          BSD-3       SFTP/SCP
+  OpenSSL      3.5.10 (LTS)  tag openssl-3.5.10, 938b2b47eb2a,    Apache 2.0  kryptografi til SSH,
+                             signeret af openssl-machine                      Argon2, PuTTY-nøgler
+  libarchive   3.8.11        tag v3.8.11, 03036ffa409a            BSD-2 (*)   arkiver (kun sandkassen)
+  zlib         1.4           tag v1.4, 99623ef70973               zlib        arkiver (kun sandkassen)
+  bzip2        1.0.8         tag bzip2-1.0.8, 6a8690fc8d26        bzip2 (BSD- arkiver (kun sandkassen)
+                             (spejl på github.com/libarchive)     lignende)
+  xz/liblzma   5.8.5         tag v5.8.5, 4ff438ec456a             0BSD        arkiver (kun sandkassen)
+  zstd         1.6.0         tag v1.6.0, 916e8e70b333             BSD-3 (**)  arkiver (kun sandkassen)
+  mingw-w64    (MSYS2)       C-runtime fra MSYS2 CLANG64          ZPL/public  opstart, C-bibliotek
+  runtime                                                         domain
+
+  (*)  libarchive har enkelte filer under andre frie licenser; se COPYING.
+  (**) zstd er dobbeltlicenseret BSD/GPLv2; OneSFTP bruger BSD.
+  Git-tags er kontrolleret mod udviklernes signaturer (nøgler i
+  ARKIV-BIBLIOTEKER.txt og OPENSSL-AENDRINGER.txt). xz bruger bevidst det
+  signerede git-tag (ikke en udgivelsespakke) efter bagdøren i 2024.
+- Fjernet fra kildekoden: test-, demo- og dokumentationsmapper, git-filer,
+  symbolske links og OpenSSL's 11 demo-nøgler.
+- libssh2-rettelser: den korte dokumentation siger, at commit 5a3462b
+  indeholder rettelser for CVE-2026-55200, -55199, -7598, -66032..66035 og
+  CVE-2025-15661. [USIKKERT] Det er ikke efterprøvet ud fra koden her.
+- Windows-komponenter (ikke medfølgende, opdateres af Windows Update):
+  Schannel, WinHTTP, CNG/BCrypt, DPAPI, crypt32 (certifikatkæder), WIC,
+  WNet/SMB, WinRT UserConsentVerifier, Common Controls, OLE.
+- OneSFTP selv: MIT-licens (LICENSE).
+
+
+14. KENDTE BEGRÆNSNINGER
+========================
+Funktion
+- SCP, WebDAV, S3, Azure og TFTP kan ikke genoptage afbrudte overførsler.
+- S3: højst 5 GB pr. fil (ingen multipart). Azure: højst 5000 MB pr. fil
+  (ingen blokvis upload), kun SharedKey.
+- FTP: kun passiv tilstand; PASV kun IPv4.
+- Server-til-server-kopiering går gennem din pc.
+- FIDO/sk-nøgler, DSA-nøgler, PuTTY v1 og krypteret PKCS#8 kan ikke læses
+  direkte – brug Pageant/OpenSSH-agenten.
+- ML-KEM bruges kun, hvis serveren kan det (OpenSSH 9.9+).
+- Ingen OAuth-tjenester (Google Drive, OneDrive, Dropbox).
+- MTP-enheder (telefoner/kameraer uden drevbogstav) kan ikke bruges.
+- Serverfiler kan ikke trækkes direkte til Stifinder.
+- Kun ét job ad gangen; køen har plads til 64.
+- CET-skyggestak kræver Windows 11 og en CPU med CET.
+- Oplåsning med master-adgangskode bruger kortvarigt 256 MiB RAM.
+- Oversættelserne er ikke professionelt korrekturlæst.
+
+Sikkerhed (fra koden – se også [FUND] i teksten)
+- OpenSSL og libssh2 er bygget ind og opdateres IKKE af Windows Update; en
+  rettelse kræver en ny OneSFTP.
+- Exe-filen er ikke kodesigneret.
+- WebDAV med et manuelt godkendt certifikat sender Basic-login, før
+  certifikatet er vist og godkendt, og fingeraftrykket kontrolleres først
+  efter hver forespørgsel (3.5).
+- WebDAV bruger kun Basic-login (base64, ikke kryptering) – sikkert kun
+  over https.
+- S3-uploads er UNSIGNED-PAYLOAD (3.6).
+- Uden "Kun stærk kryptografi" accepteres libssh2's ældre standard-
+  algoritmer og ssh-rsa/ssh-dss værtsnøgler.
+- "Streng værtskontrol" er fra som standard: første forbindelse stoler på
+  brugerens godkendelse (TOFU).
+- DPAPI uden ekstra entropi: programmer under din bruger kan læse "*"-koder.
+- "#"-koder er ikke bundet til forbindelsens navn (ingen AAD).
+- settings.ini og datamappen arver mappens rettigheder (9.2).
+- Gætte-bremsen for master-adgangskoden står i settings.ini og kan
+  nulstilles af den, der kan skrive i filen.
+- Politikker kan omgås med miljøvariablerne ONESFTP_NOPOLICY/TESTPOLICY
+  (9.7); ONESFTP_HOME kan pege datamappen et andet sted hen (Bilag B).
+- Koder på kommandolinjen accepteres (2.5).
+- F3/F4-kopier ligger ukrypteret i %TEMP% (8.7).
+- Ingen VirtualLock af hemmeligheder (5.5).
+- Overskrivning med nuller er ikke sikker sletning på SSD/USB/netværk
+  (5.6).
+- Arkiv-sandkassen kan ændre OneSFTP.exe's adgangsliste (7).
+- Udklipsholder-historik (Win+V) frakobles ikke (8.8).
+- Unicode-retningstegn fjernes ikke fra log og hurtigvisning (kun i
+  ikonlinjen) [USIKKERT – se 8.1 og 10].
+- Selvtesten /test godkender automatisk ukendte servere i den kørsel.
+
+
+15. HVAD ONESFTP IKKE BESKYTTER MOD
+===================================
+- En kompromitteret pc eller Windows-konto: skadelig kode, der kører som
+  dig, kan læse skærmen (ud over de beskyttede dialoger), tastetryk,
+  DPAPI-beskyttede koder og – når master-adgangskoden er låst op – også
+  den, samt processens hukommelse.
+- Administratorer og SYSTEM på pc'en (de har adgang til alt, også de
+  beskyttede filer).
+- En kompromitteret eller ondsindet server, du selv har godkendt: den ser
+  alt, du sender til den, og kan levere ondsindet indhold (OneSFTP mærker
+  og advarer, men kan ikke vide, om en fil er farlig).
+- Første forbindelse til en ukendt server uden at kontrollere
+  fingeraftrykket (TOFU) – medmindre "Streng værtskontrol" er slået til, og
+  fingeraftrykket er lagt ind på forhånd.
+- Ukrypterede protokoller (FTP, http, TFTP, evt. SMB uden kryptering):
+  alt kan læses og ændres på netværket. OneSFTP advarer/blokerer kun.
+- Svage eller genbrugte master-adgangskoder: Argon2id gør gæt dyre, men
+  ikke umulige. I bærbar tilstand er master-koden den eneste beskyttelse.
+- Fysisk adgang til en ulåst, oplåst session.
+- Kopier af data, Windows eller andre programmer laver (sidefil,
+  dvalefil, Volume Shadow Copy, OneDrive-versioner, backup, udklipsholder-
+  historik, editorens egne midlertidige filer).
+- Fejl i Windows' egne komponenter (Schannel, WinHTTP, WIC, SMB-klient,
+  DPAPI) – de rettes af Windows Update.
+- Fejl i den indbyggede OpenSSL/libssh2 indtil en ny OneSFTP er udgivet.
+- Brugere, der bevidst omgår firmaets politikker (9.7).
+- Phishing: en falsk server med et navn, der ligner det rigtige.
+- Programmer, du selv kører fra en hentet fil, efter at have set
+  advarslen.
+
+
+16. AFVIGELSER MELLEM DEN KORTE DOKUMENTATION OG KODEN
+=====================================================
+Den korte udgave er "TEKNIK OG SIKKERHED.txt" (står som 1.8.0 i titlen).
+  1. Titel/version: den korte udgave siger "OneSFTP 1.8.0", koden er 1.9.0.
+  2. Filrettigheder: "OneSFTP opretter sine egne filer (indstillinger, log,
+     godkendte servere, backup) med en beskyttet adgangsliste". settings.ini
+     og selve datamappen oprettes uden den (9.2).
+  3. mingw-runtime med CFG: "de bygges med CFG fra mingw-w64 11.0.1's
+     kildekode". byg.sh bygger ikke runtime-cfg/ (6.2).
+  4. Politikker: "43 indstillinger kan styres". Koden har 46 (42 + 4).
+  5. SMB: "SMB3-kryptering bruges, når serveren tilbyder det". Koden
+     overlader det til Windows og skriver selv "hvis serveren kræver" (3.8).
+  6. Eksport: kommentaren øverst i export.c nævner stadig PBKDF2 (1 mio.
+     runder) som nøgleafledning; koden bruger Argon2id i format 2 og PBKDF2
+     kun til at læse gamle filer.
+  7. tls.c's kommentar siger "TLS via Windows Schannel (til FTPS)"; filen
+     indeholder også certifikatkontrollen for WinHTTP-protokollerne.
+  8. Fuzz: den korte udgave nævner "16 testprogrammer"/"alle 15 fuzz-mål";
+     ci.sh kører 18 mål.
+  9. Overførselsloggens rotation (5 MB → .1) står ikke i den korte udgave.
+ 10. Opdatering: den korte udgave nævner ikke, at "Hent nu" åbner en
+     zip-fil på knuds.net (ikke GitHub Releases).
+
+
+BILAG A. SIKKERHEDSINDSTILLINGER OG STANDARDVÆRDIER
+===================================================
+settings.ini, sektion [Security] (navn = standard). "P" = kan styres med
+politik. Grænser i parentes.
+
+  StrongCrypto          1   P  Kun stærk kryptografi (SSH)
+  AllowTls13            1   P  Tillad TLS 1.3
+  Tls13Only             0   P  Kun TLS 1.3
+  StrictRevocation      0   P  Afvis ukendt tilbagekaldelsesstatus
+  StrictHost            0   P  Streng værtskontrol (afvis ukendte servere)
+  WarnPlain             1   P  Advar før ukrypteret login
+  BlockPlain            0   P  Bloker ukrypterede forbindelser
+  PasvControlIp         1   P  FTP-data kun til serverens egen IP
+  MarkOfTheWeb          1   P  Mark of the Web på hentede filer
+  ExeDownload           1   P  Programfiler: 0 tillad, 1 advar, 2 bloker
+  TransferLog           1   P  Overførselslog
+  LogToDisk             1   P  Programlog på disken
+  EventLog              0   P  Revisionslog til Windows' hændelseslog
+  MicrosoftDllsOnly     1   P  Kun Microsoft-signerede DLL'er
+  ExtraHardening        1   P  Ekstra hærdning
+  IdleMinutes          60   P  Afbryd/lås efter inaktivitet (0-1440, 0 = aldrig)
+  CaptureProtect        1   P  Beskyt kodevinduer mod skærmoptagelse
+  ClipboardClear        1   P  Ryd udklipsholderen efter 30 s
+  UpdateCheck           1   P  Søg efter opdateringer
+  LockOnWinLock         1   P  Lås, når Windows låses / går i dvale
+  WinLockMode           0   P  0 skærmlås, 1 afbryd alt
+  ScreenLockMinutes     0   P  Skærmlås efter inaktivitet (0-1440)
+  ScreenLockAuth        0   P  0 Windows Hello, 1 master, 2 låsekode
+  NeverSavePass         0   P  Gem aldrig adgangskoder
+  ClearHistory          0   P  Ryd seneste mapper ved lukning
+  ConnTimeout          20   P  Sekunder (5-120)
+  KeepaliveSec         45   P  Sekunder (0 eller 10-3600)
+  LimitUpKB / LimitDownKB 0 P  KB/s (0 = ubegrænset)
+  UploadPermMode        0   P  0 serverens, 1 faste (UploadFilePerm 644,
+                               UploadDirPerm 755), 2 bevar fra kilden
+  ConnPanel             0   P  0 højre, 1 venstre, 2 aktivt panel
+I [Settings]: Recycle, ConfirmDelete, ConfirmOverwrite, ShowHidden,
+KeepTime, Theme, DateFormat, AutoBackup (1), Tabs (0), Favorites (0),
+QuickView (0), Toolbar (0), ToolbarLocked (0), ToolbarBlockPrograms (0),
+Language, Editor m.fl. Alle tal holdes inden for grænser, når filen læses.
+
+
+BILAG B. MILJØVARIABLER, SOM KODEN LÆSER
+========================================
+Beregnet til selvtestene, men læses i alle kørsler [FUND]:
+  ONESFTP_HOME           datamappe (og slår bærbar tilstand fra)
+  ONESFTP_APPDATA_ROOT   erstatter %APPDATA% (bærbar-selvtest)
+  ONESFTP_PORTABLE_ROOT  erstatter exe-mappen ved bærbar tilstand
+  ONESFTP_NOPOLICY       læs ikke politikker
+  ONESFTP_TESTPOLICY     "Navn=værdi;…" bruges som politikker
+  ONESFTP_NOBACKUP       ingen automatisk backup
+Kun i selvtestens kodeveje:
+  ONESFTP_TESTKEY        nøglefil til /test
+  ONESFTP_KEEP           behold testfiler
+[USIKKERT] Det er ikke gennemgået linje for linje, om hver variabel også
+virker i normal drift; ONESFTP_HOME, ONESFTP_NOPOLICY og
+ONESFTP_TESTPOLICY gør det efter koden i sites.c og enterprise.c.
+
+– slut –
