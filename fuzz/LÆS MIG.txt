@@ -33,6 +33,13 @@ UndefinedBehaviorSanitizer. Kræver Linux eller WSL med clang.
                                        hjælpeprocessen – stirensning (..), træet og
                                        hashtabellen, omdøb og slet; startinput/17.
                                        1,26 mio. kørsler uden fund)
+    python3 gen18.py && clang $F fz18.c -o fz18
+                                      (1.9.0, søg efter filer: navnemønstre * og ?
+                                       (wild1, wild_any) sammenlignet med en enkel
+                                       model, og tekstsøgning i filindhold fra
+                                       servere (match_at, buf_contains) – teksten
+                                       skal findes i UTF-16, UTF-8 og ANSI; start-
+                                       input/18. 1,43 mio. kørsler uden fund)
 - Mål 1-9: 1 FTP LIST, 2 MLSD, 3 PASV/EPSV/FEAT, 4 WebDAV, 5 HTTP-
   oversigt, 6 S3, 7 Azure, 8 TFTP, 9 base64/URL/XML/datoer
 - Kør fx:  mkdir k1 && ./fz1 k1 startinput/1 -max_total_time=600

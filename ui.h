@@ -126,5 +126,6 @@ int img_kind(const unsigned char *b, size_t n);
 HBITMAP img_decode(const void *buf, size_t n, int *w, int *h);
 HWND img_window(HWND parent, int id);
 void img_set(HWND h, HBITMAP b, COLORREF bg);
+void img_setbg(HWND h, COLORREF bg);              /* temaet er skiftet */
 
 #endif

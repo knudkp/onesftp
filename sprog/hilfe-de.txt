@@ -45,8 +45,12 @@ DATEIEN
   Alt+F7               Dateien suchen – ab dem Ordner im aktiven Bereich, lokal, auf
                        Servern und in Archiven. Namen mit * und ? (mehrere durch ;
                        getrennt), wahlweise mit Unterordnern. „Enthält den Text“ sucht
-                       im Inhalt (nur lokal; UTF-8, ANSI und UTF-16; ohne Groß/klein).
-                       Doppelklick oder „Zur Datei“ springt zur Datei im Bereich.
+                       im Inhalt (UTF-8, ANSI und UTF-16; ohne Groß/klein) – auf Servern
+                       und in Archiven nur in Dateien bis 5 MB, die im Arbeitsspeicher
+                       gelesen und nie auf der Festplatte gespeichert werden. Doppelklick
+                       oder „Zur Datei“ springt zur Datei im Bereich. Mehrere Treffer
+                       markieren (Shift/Ctrl+Klick, Ctrl+A) und mit F5 in den anderen
+                       Bereich kopieren.
 
 ARCHIVE ALS ORDNER (zip, 7z, rar, tar.gz, tar.xz, tar.zst, iso, cab …)
   Enter                Archiv wie einen Ordner öffnen – lokal, auf Servern und in Archiven in
@@ -109,7 +113,8 @@ SITE MANAGER (Ctrl+N)
 
 ZUSATZFUNKTIONEN (Einstellungen → Zusatzfunktionen – alle sind anfangs aus)
   Registerkarten Ctrl+T neu, Ctrl+W schließen, Ctrl+Tab / Ctrl+Shift+Tab wechseln,
-                 Ctrl+Klick auf eine Karte schließt sie. Die Karten bleiben nach dem
+                 Ctrl+Klick auf eine Karte schließt sie, Rechtsklick bietet Schließen,
+                 Andere schließen und Duplizieren. Die Karten bleiben nach dem
                  Schließen von OneSFTP erhalten: lokale Ordner öffnen sofort, Server (○)
                  verbinden erst beim Klick auf die Karte. Verbindungen in verdeckten
                  Karten erhalten Lebenszeichen, damit der Server sie nicht schließt.
@@ -117,7 +122,9 @@ ZUSATZFUNKTIONEN (Einstellungen → Zusatzfunktionen – alle sind anfangs aus)
                  Server) und später dorthin springen.
   Schnellansicht Ctrl+Q – der andere Bereich zeigt die Datei unter dem Cursor: Text,
                  Bilder (PNG, JPEG, GIF, BMP – mit den Decodern von Windows) oder Hex.
-                 Auf Servern höchstens 1 MB. Beenden wird zu Alt+F4.
+                 Auf Servern höchstens 1 MB. Bilder: Ctrl+Mausrad zoomt, Ziehen oder
+                 Mausrad verschiebt, Doppelklick wechselt zwischen „einpassen“ und
+                 100 %. Beenden wird zu Alt+F4.
   Windows-Benachrichtigung, wenn eine lange Übertragung fertig ist und OneSFTP nicht
   im Vordergrund ist.
 

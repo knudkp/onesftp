@@ -44,8 +44,11 @@ FILES
   Alt+F7               Find files – from the folder in the active panel, locally, on
                        servers and in archives. Names with * and ? (several separated
                        by ;), optionally with subfolders. "Containing text" searches the
-                       contents (local only; UTF-8, ANSI and UTF-16; case-insensitive).
-                       Double-click or "Go to file" jumps to the file in the panel.
+                       contents (UTF-8, ANSI and UTF-16; case-insensitive) – on servers
+                       and in archives only in files up to 5 MB, which are read into
+                       memory and never saved to disk. Double-click or "Go to file"
+                       jumps to the file in the panel. Mark several results
+                       (Shift/Ctrl+click, Ctrl+A) and copy them to the other panel with F5.
 
 ARCHIVES AS FOLDERS (zip, 7z, rar, tar.gz, tar.xz, tar.zst, iso, cab …)
   Enter                Enter the archive like a folder – locally, on servers and in archives
@@ -106,14 +109,17 @@ SITE MANAGER (Ctrl+N)
 
 EXTRA FEATURES (Settings → Extra features – all are off by default)
   Tabs           Ctrl+T new, Ctrl+W close, Ctrl+Tab / Ctrl+Shift+Tab switch, Ctrl+click
-                 on a tab closes it. Tabs are remembered when you close OneSFTP: local
+                 on a tab closes it, right-click gives Close, Close others and Duplicate.
+                 Tabs are remembered when you close OneSFTP: local
                  folders reopen at once, servers (○) connect only when you click the tab.
                  Connections in hidden tabs get keepalives so the server does not close them.
   Favourites     Ctrl+D – save the current folder (also on a saved server) and jump
                  back to it later.
   Quick view     Ctrl+Q – the other panel shows the file under the cursor: text, images
                  (PNG, JPEG, GIF, BMP – shown with Windows' own decoders) or hex.
-                 On servers at most 1 MB. Exit moves to Alt+F4.
+                 On servers at most 1 MB. Images: Ctrl+wheel zooms, drag or wheel
+                 pans, double-click switches between "fit" and 100 %. Exit moves to
+                 Alt+F4.
   Windows notification when a long transfer finishes and OneSFTP is not in front.
 
 SOUND (Settings → Sound)

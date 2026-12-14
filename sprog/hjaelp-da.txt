@@ -44,8 +44,11 @@ FILER
   Alt+F7               Søg efter filer – fra mappen i det aktive panel, lokalt, på
                        servere og i arkiver. Navne med * og ? (flere adskilt af ;),
                        evt. med undermapper. "Indeholder teksten" søger i filernes
-                       indhold (kun lokalt; UTF-8, ANSI og UTF-16; store/små ens).
-                       Dobbeltklik eller "Gå til fil" hopper til filen i panelet.
+                       indhold (UTF-8, ANSI og UTF-16; store/små ens) – på servere og i
+                       arkiver kun i filer op til 5 MB, som læses i hukommelsen og
+                       aldrig gemmes på disken. Dobbeltklik eller "Gå til fil" hopper
+                       til filen i panelet. Markér flere resultater (Shift/Ctrl+klik,
+                       Ctrl+A) og kopiér dem til det andet panel med F5.
 
 ARKIVER SOM MAPPER (zip, 7z, rar, tar.gz, tar.xz, tar.zst, iso, cab …)
   Enter                Gå ind i arkivet som i en mappe – lokalt, på servere og i arkiver i
@@ -104,7 +107,8 @@ SITE MANAGER (Ctrl+N)
 
 EKSTRA FUNKTIONER (Indstillinger → Ekstra funktioner – alle er slået fra fra start)
   Faneblade      Ctrl+T nyt, Ctrl+W luk, Ctrl+Tab / Ctrl+Shift+Tab skift, Ctrl+klik
-                 på et faneblad lukker det. Fanebladene huskes, når du lukker OneSFTP:
+                 på et faneblad lukker det, højreklik giver Luk, Luk andre og Dupliker.
+                 Fanebladene huskes, når du lukker OneSFTP:
                  lokale mapper åbnes igen med det samme, servere (○) forbindes først,
                  når du klikker på fanebladet. Forbindelser i skjulte faneblade holdes
                  i live med livstegn, så serveren ikke lukker dem.
@@ -112,7 +116,9 @@ EKSTRA FUNKTIONER (Indstillinger → Ekstra funktioner – alle er slået fra fr
                  tilbage til den senere.
   Hurtigvisning  Ctrl+Q – det andet panel viser filen under markøren: tekst, billeder
                  (PNG, JPEG, GIF, BMP – vist med Windows' egne afkodere) eller hex.
-                 På servere højst 1 MB. Afslut flytter til Alt+F4.
+                 På servere højst 1 MB. Billeder: Ctrl+hjul zoomer, træk eller hjul
+                 flytter, dobbeltklik skifter mellem "passer" og 100 %. Afslut flytter
+                 til Alt+F4.
   Windows-besked når en lang overførsel er færdig, og OneSFTP ikke er i forgrunden.
 
 LYD (Indstillinger → Lyd)

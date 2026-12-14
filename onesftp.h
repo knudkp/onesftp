@@ -501,6 +501,7 @@ typedef struct Job {
     int nitems;
     char arg[1024], arg2[1024], focus[512];
     int move, recursive, sizeonly, syncdelete, silent;
+    int flat;                       /* J_COPY: items er relative stier (fx fra søgning) – kopieres uden mapperne */
     unsigned mode;
     /* resultat */
     int result;

@@ -457,9 +457,9 @@ static int wild_any(const char *pats, const char *name)
     return 0;
 }
 
-/* lokal fil: indeholder den teksten? Store og små bogstaver er ens (også æ/Æ, é/É osv.).
+/* indeholder filen teksten? Store og små bogstaver er ens (også æ/Æ, é/É osv.).
    Filen læses som UTF-8, Windows-tegnsæt (ANSI) og UTF-16, så fx .ini-filer i UTF-16 også findes.
-   Filer over 500 MB springes over. */
+   Lokale filer over 500 MB og filer på servere/i arkiver over 5 MB springes over. */
 static WCHAR *g_fold, g_ansi[256];
 
 static void fold_init(void)
@@ -514,14 +514,31 @@ static int match_at(const unsigned char *b, size_t have, size_t i, const WCHAR *
     return k == pl;
 }
 
+/* teksten gjort klar til match_at: UTF-16 med små bogstaver (NULL = ingen tegntabel) */
+static WCHAR *fold_pattern(const char *text, size_t *pl)
+{
+    fold_init();
+    if (!g_fold) return NULL;
+    WCHAR *pw = u2w(text);
+    if (!pw) return NULL;
+    *pl = wcslen(pw);
+    for (size_t i = 0; i < *pl; i++) pw[i] = g_fold[pw[i]];
+    return pw;
+}
+
+/* findes teksten et sted i b[0..have)? */
+static int buf_contains(const unsigned char *b, size_t have, const WCHAR *pw, size_t pl)
+{
+    for (size_t i = 0; i < have; i++) if (match_at(b, have, i, pw, pl)) return 1;
+    return 0;
+}
+
 static int file_contains(Job *j, const char *path, const char *text)
 {
     if (!text[0]) return 1;
-    fold_init();
-    if (!g_fold) return 0;
-    WCHAR *pw = u2w(text);
-    size_t pl = wcslen(pw);
-    for (size_t i = 0; i < pl; i++) pw[i] = g_fold[pw[i]];
+    size_t pl = 0;
+    WCHAR *pw = fold_pattern(text, &pl);
+    if (!pw) return 0;
     size_t over = pl * 4 + 4;                              /* nok til ét fund hen over to bidder */
     wchar_t *w = u2w(path);
     HANDLE h = CreateFileW(w, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, FILE_FLAG_SEQUENTIAL_SCAN, NULL);
@@ -539,8 +556,7 @@ static int file_contains(Job *j, const char *path, const char *text)
         DWORD n = 0;
         if (!ReadFile(h, b + keep, (DWORD)CH, &n, NULL) || !n) break;
         size_t have = keep + n;
-        for (size_t i = 0; i < have && !found; i++) if (match_at(b, have, i, pw, pl)) found = 1;
-        if (found) break;
+        if (buf_contains(b, have, pw, pl)) { found = 1; break; }
         keep = over < have ? over : have;
         memmove(b, b + have - keep, keep);
     }
@@ -548,6 +564,35 @@ static int file_contains(Job *j, const char *path, const char *text)
     free(pw);
     CloseHandle(h);
     (void)j;
+    return found;
+}
+
+/* fil på en server eller i et arkiv: indeholder den teksten? Filen læses KUN ind i hukommelsen
+   (aldrig til disken) og kun, hvis den højst er 5 MB – større filer springes over. */
+#define SEARCH_REMOTE_MAX (5u * 1024 * 1024)
+static int remote_contains(Job *j, Conn *c, const char *path, const RFile *f, const char *text)
+{
+    if (!text[0]) return 1;
+    if (f->size > SEARCH_REMOTE_MAX || !c->ops->open_read) return 0;
+    size_t pl = 0;
+    WCHAR *pw = fold_pattern(text, &pl);
+    if (!pw) return 0;
+    set_cur(j, path, 0);
+    u64 sz = 0;
+    void *h = c->ops->open_read(c, path, 0, &sz);
+    if (!h) { free(pw); return 0; }
+    unsigned char *b = sz <= SEARCH_REMOTE_MAX ? malloc(SEARCH_REMOTE_MAX + 1) : NULL;
+    if (!b) { c->ops->close_read(c, h, 0); free(pw); return 0; }
+    size_t n = 0;
+    int r = 0;
+    while (n <= SEARCH_REMOTE_MAX && !CANCELLED() && (r = c->ops->read(c, h, (char *)b + n, (int)(SEARCH_REMOTE_MAX + 1 - n))) > 0)
+        n += (size_t)r;
+    c->ops->close_read(c, h, r == 0 && n <= SEARCH_REMOTE_MAX);
+    /* større end listen sagde (over 5 MB), læsefejl eller afbrudt: springes over */
+    int found = r == 0 && n <= SEARCH_REMOTE_MAX && !CANCELLED() && buf_contains(b, n, pw, pl);
+    SecureZeroMemory(b, n);
+    free(b);
+    free(pw);
     return found;
 }
 
@@ -566,7 +611,8 @@ static void search_walk(Job *j, Conn *c, const char *dir, const char *rel, int d
         if (rel[0]) snprintf(r2, sizeof r2, "%s%c%s", rel, sep, f->name);
         else scpy(r2, f->name, sizeof r2);
         int hit = wild_any(j->arg2, f->name);
-        if (hit && j->focus[0]) hit = !f->isdir && c->islocal && file_contains(j, sub, j->focus);
+        if (hit && j->focus[0])
+            hit = !f->isdir && (c->islocal ? file_contains(j, sub, j->focus) : remote_contains(j, c, sub, f, j->focus));
         if (hit) {
             RFile g = *f;
             g.name = xstrdup(r2);
@@ -798,6 +844,7 @@ static void run_copy(Job *j)
         RFile f = j->items[i];
         path_join(s2, sizeof s2, j->srcdir, f.name, j->src->ops->sep);
         const char *tn = (j->nitems == 1 && j->arg2[0]) ? j->arg2 : f.name;   /* "kopiér som" */
+        if (j->flat) tn = path_name(f.name, j->src->ops->sep);                 /* fra søgning: kun filnavnet */
         path_join(d2, sizeof d2, j->dstdir, tn, j->dst->ops->sep);
         RFile f2 = f;
         f2.name = (char *)tn;
@@ -980,7 +1027,7 @@ static void job_run_inner(Job *j)
         j->output[n] = 0;
         break;
     }
-    case J_SEARCH:      /* arg = mappe, arg2 = navnemønster, focus = tekst (kun lokalt), move = undermapper */
+    case J_SEARCH:      /* arg = mappe, arg2 = navnemønster, focus = tekst (servere: filer op til 5 MB), move = undermapper */
         if (ensure(j, c)) break;
         search_walk(j, c, j->arg, "", 0);
         if (CANCELLED()) j->result = -1;

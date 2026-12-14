@@ -94,6 +94,7 @@
 #define IDC_FS_L2          807
 #define IDC_FS_COUNT       808
 #define IDC_FS_FIND        809
+#define IDC_FS_COPY        814   /* Søg efter filer: kopiér de markerede til det andet panel (F5) */
 #define IDC_S_ZOOML        810
 #define IDC_S_ZOOM         811
 #define IDC_S_VOLL         812

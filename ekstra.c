@@ -360,10 +360,99 @@ out:
     return bmp;
 }
 
-/* billedvindue: viser et HBITMAP skaleret ned, så det passer (aldrig forstørret over 100 %) */
+/* billedvindue: viser et HBITMAP. Fra start skaleret ned, så det passer (aldrig forstørret over 100 %).
+   Ctrl+hjul zoomer ind/ud omkring musen (højst 1600 %, ud til "passer i vinduet"); er billedet større
+   end vinduet, flyttes det med musen (træk), hjulet (op/ned) og Shift+hjul (til siden).
+   Dobbeltklik skifter mellem "passer" og 100 %. Baggrunden er panelets farve fra temaet (img_setbg). */
+typedef struct ImgView {
+    double z;                /* 0 = passer i vinduet, ellers faktor (1.0 = 100 %) */
+    double cx, cy;           /* punktet i billedet (0..1), der står midt i vinduet */
+    int drag;
+    POINT last;
+} ImgView;
+#define IMG_ZMAX 16.0
+
+static ImgView *img_view(HWND h) { return (ImgView *)GetWindowLongPtrW(h, 2 * sizeof(LONG_PTR)); }
+
+/* placering: skalering k og øverste venstre hjørne (x, y) i vinduet; holder cx/cy inden for billedet */
+static double img_layout(HWND h, const BITMAP *bm, const RECT *r, int *x, int *y, int *dw, int *dh)
+{
+    ImgView *v = img_view(h);
+    double k = 1.0;
+    if (bm->bmWidth > r->right - 8 || bm->bmHeight > r->bottom - 8) {
+        double kx = (double)(r->right - 8) / bm->bmWidth, ky = (double)(r->bottom - 8) / bm->bmHeight;
+        k = kx < ky ? kx : ky;
+        if (k <= 0) k = 0.01;
+    }
+    if (v && v->z > 0) k = v->z;
+    *dw = (int)(bm->bmWidth * k);
+    *dh = (int)(bm->bmHeight * k);
+    if (*dw < 1) *dw = 1;
+    if (*dh < 1) *dh = 1;
+    double cx = v ? v->cx : 0.5, cy = v ? v->cy : 0.5;
+    if (*dw <= r->right) { *x = (r->right - *dw) / 2; cx = 0.5; }
+    else {
+        double lo = r->right / 2.0 / *dw, hi = 1.0 - lo;          /* billedets kant må ikke komme ind i vinduet */
+        if (cx < lo) cx = lo;
+        if (cx > hi) cx = hi;
+        *x = (int)floor(r->right / 2.0 - cx * *dw);
+    }
+    if (*dh <= r->bottom) { *y = (r->bottom - *dh) / 2; cy = 0.5; }
+    else {
+        double lo = r->bottom / 2.0 / *dh, hi = 1.0 - lo;
+        if (cy < lo) cy = lo;
+        if (cy > hi) cy = hi;
+        *y = (int)floor(r->bottom / 2.0 - cy * *dh);
+    }
+    if (v) { v->cx = cx; v->cy = cy; }
+    return k;
+}
+
+/* faktoren, når billedet "passer" */
+static double img_fitk(const BITMAP *bm, const RECT *r)
+{
+    if (bm->bmWidth <= r->right - 8 && bm->bmHeight <= r->bottom - 8) return 1.0;
+    double kx = (double)(r->right - 8) / bm->bmWidth, ky = (double)(r->bottom - 8) / bm->bmHeight, k = kx < ky ? kx : ky;
+    return k > 0 ? k : 0.01;
+}
+
+/* ny faktor nk (0 = passer), med punktet pt (klient) stående stille */
+static void img_zoom_to(HWND h, double nk, POINT pt)
+{
+    ImgView *v = img_view(h);
+    HBITMAP b = (HBITMAP)GetWindowLongPtrW(h, 0);
+    if (!v || !b) return;
+    BITMAP bm;
+    RECT r;
+    GetObjectW(b, sizeof bm, &bm);
+    GetClientRect(h, &r);
+    if (r.right < 1 || r.bottom < 1) return;
+    int x, y, dw, dh;
+    img_layout(h, &bm, &r, &x, &y, &dw, &dh);
+    double u = (double)(pt.x - x) / dw, w = (double)(pt.y - y) / dh;
+    if (u < 0) u = 0;
+    if (u > 1) u = 1;
+    if (w < 0) w = 0;
+    if (w > 1) w = 1;
+    double fit = img_fitk(&bm, &r);
+    if (nk > IMG_ZMAX) nk = IMG_ZMAX;
+    if (nk && nk <= fit * 1.0001) nk = 0;                       /* længere ud end "passer" giver ingen mening */
+    v->z = nk;
+    double k = nk ? nk : fit, ndw = bm.bmWidth * k, ndh = bm.bmHeight * k;
+    v->cx = (r.right / 2.0 - (pt.x - u * ndw)) / ndw;
+    v->cy = (r.bottom / 2.0 - (pt.y - w * ndh)) / ndh;
+    InvalidateRect(h, NULL, FALSE);
+}
+
 static LRESULT CALLBACK img_proc(HWND h, UINT m, WPARAM w, LPARAM l)
 {
     switch (m) {
+    case WM_CREATE: {
+        ImgView *v = calloc(1, sizeof *v);
+        if (v) { v->cx = v->cy = 0.5; }
+        SetWindowLongPtrW(h, 2 * sizeof(LONG_PTR), (LONG_PTR)v);
+        return 0;
+    }
     case WM_ERASEBKGND: return 1;
     case WM_PAINT: {
         PAINTSTRUCT ps;
@@ -376,26 +465,33 @@ static LRESULT CALLBACK img_proc(HWND h, UINT m, WPARAM w, LPARAM l)
         HBITMAP buf = CreateCompatibleBitmap(dc, r.right ? r.right : 1, r.bottom ? r.bottom : 1);
         HGDIOBJ ob = SelectObject(mem, buf);
         FillRect(mem, &r, bg);
-        if (b) {
+        if (b && r.right > 0 && r.bottom > 0) {
             BITMAP bm;
             GetObjectW(b, sizeof bm, &bm);
-            double k = 1.0;
-            if (bm.bmWidth > r.right - 8 || bm.bmHeight > r.bottom - 8) {
-                double kx = (double)(r.right - 8) / bm.bmWidth, ky = (double)(r.bottom - 8) / bm.bmHeight;
-                k = kx < ky ? kx : ky;
-                if (k <= 0) k = 0.01;
+            int x, y, dw, dh;
+            double k = img_layout(h, &bm, &r, &x, &y, &dw, &dh);
+            /* kun den synlige del tegnes – også ved stor zoom */
+            int vx0 = x > 0 ? x : 0, vy0 = y > 0 ? y : 0;
+            int vx1 = x + dw < r.right ? x + dw : r.right, vy1 = y + dh < r.bottom ? y + dh : r.bottom;
+            int sx0 = (int)floor((vx0 - x) / k), sy0 = (int)floor((vy0 - y) / k);
+            int sx1 = (int)ceil((vx1 - x) / k), sy1 = (int)ceil((vy1 - y) / k);
+            if (sx0 < 0) sx0 = 0;
+            if (sy0 < 0) sy0 = 0;
+            if (sx1 > bm.bmWidth) sx1 = bm.bmWidth;
+            if (sy1 > bm.bmHeight) sy1 = bm.bmHeight;
+            if (sx1 > sx0 && sy1 > sy0) {
+                int dx0 = x + (int)floor(sx0 * k), dy0 = y + (int)floor(sy0 * k);
+                int dx1 = sx1 == bm.bmWidth ? x + dw : x + (int)ceil(sx1 * k), dy1 = sy1 == bm.bmHeight ? y + dh : y + (int)ceil(sy1 * k);
+                HDC src = CreateCompatibleDC(dc);
+                HGDIOBJ os = SelectObject(src, b);
+                BLENDFUNCTION bf = {AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};      /* gennemsigtighed (PNG) */
+                SetStretchBltMode(mem, HALFTONE);
+                SetBrushOrgEx(mem, 0, 0, NULL);
+                GdiAlphaBlend(mem, dx0, dy0, dx1 - dx0 > 0 ? dx1 - dx0 : 1, dy1 - dy0 > 0 ? dy1 - dy0 : 1, src, sx0, sy0,
+                              sx1 - sx0, sy1 - sy0, bf);
+                SelectObject(src, os);
+                DeleteDC(src);
             }
-            int dw = (int)(bm.bmWidth * k), dh = (int)(bm.bmHeight * k);
-            if (dw < 1) dw = 1;
-            if (dh < 1) dh = 1;
-            HDC src = CreateCompatibleDC(dc);
-            HGDIOBJ os = SelectObject(src, b);
-            BLENDFUNCTION bf = {AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};          /* gennemsigtighed (PNG) */
-            SetStretchBltMode(mem, HALFTONE);
-            SetBrushOrgEx(mem, 0, 0, NULL);
-            GdiAlphaBlend(mem, (r.right - dw) / 2, (r.bottom - dh) / 2, dw, dh, src, 0, 0, bm.bmWidth, bm.bmHeight, bf);
-            SelectObject(src, os);
-            DeleteDC(src);
         }
         BitBlt(dc, 0, 0, r.right, r.bottom, mem, 0, 0, SRCCOPY);
         SelectObject(mem, ob);
@@ -405,10 +501,93 @@ static LRESULT CALLBACK img_proc(HWND h, UINT m, WPARAM w, LPARAM l)
         EndPaint(h, &ps);
         return 0;
     }
+    case WM_MOUSEWHEEL: {
+        ImgView *v = img_view(h);
+        HBITMAP b = (HBITMAP)GetWindowLongPtrW(h, 0);
+        if (!v || !b) return 0;
+        int delta = GET_WHEEL_DELTA_WPARAM(w);
+        POINT pt = {(short)LOWORD(l), (short)HIWORD(l)};          /* skærm-koordinater */
+        ScreenToClient(h, &pt);
+        BITMAP bm;
+        RECT r;
+        GetObjectW(b, sizeof bm, &bm);
+        GetClientRect(h, &r);
+        if (GET_KEYSTATE_WPARAM(w) & MK_CONTROL) {
+            double cur = v->z > 0 ? v->z : img_fitk(&bm, &r);
+            img_zoom_to(h, cur * pow(1.25, delta / 120.0), pt);
+        } else if (v->z > 0) {                                     /* rul i et stort billede */
+            int x, y, dw, dh;
+            img_layout(h, &bm, &r, &x, &y, &dw, &dh);
+            double step = delta / 120.0 * 60.0;
+            if (GET_KEYSTATE_WPARAM(w) & MK_SHIFT) v->cx -= step / dw;
+            else v->cy -= step / dh;
+            InvalidateRect(h, NULL, FALSE);
+        }
+        return 0;
+    }
+    case WM_MOUSEHWHEEL: {
+        ImgView *v = img_view(h);
+        HBITMAP b = (HBITMAP)GetWindowLongPtrW(h, 0);
+        if (!v || !b || v->z <= 0) return 0;
+        BITMAP bm;
+        RECT r;
+        int x, y, dw, dh;
+        GetObjectW(b, sizeof bm, &bm);
+        GetClientRect(h, &r);
+        img_layout(h, &bm, &r, &x, &y, &dw, &dh);
+        v->cx += GET_WHEEL_DELTA_WPARAM(w) / 120.0 * 60.0 / dw;
+        InvalidateRect(h, NULL, FALSE);
+        return 0;
+    }
+    case WM_LBUTTONDBLCLK: {                                       /* passer ↔ 100 % */
+        ImgView *v = img_view(h);
+        if (!v) return 0;
+        POINT pt = {(short)LOWORD(l), (short)HIWORD(l)};
+        img_zoom_to(h, v->z > 0 ? 0 : 1.0, pt);
+        return 0;
+    }
+    case WM_LBUTTONDOWN: {
+        ImgView *v = img_view(h);
+        if (!v || v->z <= 0) return 0;
+        v->drag = 1;
+        v->last.x = (short)LOWORD(l);
+        v->last.y = (short)HIWORD(l);
+        SetCapture(h);
+        return 0;
+    }
+    case WM_MOUSEMOVE: {
+        ImgView *v = img_view(h);
+        HBITMAP b = (HBITMAP)GetWindowLongPtrW(h, 0);
+        if (!v || !v->drag || !b) return 0;
+        POINT pt = {(short)LOWORD(l), (short)HIWORD(l)};
+        BITMAP bm;
+        RECT r;
+        int x, y, dw, dh;
+        GetObjectW(b, sizeof bm, &bm);
+        GetClientRect(h, &r);
+        img_layout(h, &bm, &r, &x, &y, &dw, &dh);
+        v->cx -= (double)(pt.x - v->last.x) / dw;
+        v->cy -= (double)(pt.y - v->last.y) / dh;
+        v->last = pt;
+        InvalidateRect(h, NULL, FALSE);
+        return 0;
+    }
+    case WM_LBUTTONUP:
+    case WM_CAPTURECHANGED: {
+        ImgView *v = img_view(h);
+        if (v && v->drag) { v->drag = 0; if (m == WM_LBUTTONUP) ReleaseCapture(); }
+        return 0;
+    }
+    case WM_SETCURSOR: {
+        ImgView *v = img_view(h);
+        if (LOWORD(l) == HTCLIENT && v && v->z > 0) { SetCursor(LoadCursorW(NULL, IDC_SIZEALL)); return TRUE; }
+        break;
+    }
     case WM_SIZE: InvalidateRect(h, NULL, FALSE); return 0;
     case WM_DESTROY: {
         HBITMAP b = (HBITMAP)SetWindowLongPtrW(h, 0, 0);
         if (b) DeleteObject(b);
+        free((ImgView *)SetWindowLongPtrW(h, 2 * sizeof(LONG_PTR), 0));
         return 0;
     }
     }
@@ -425,7 +604,8 @@ HWND img_window(HWND parent, int id)
         wc.hInstance = GetModuleHandleW(NULL);
         wc.hCursor = LoadCursorW(NULL, IDC_ARROW);
         wc.lpszClassName = L"OneSFTPImage";
-        wc.cbWndExtra = 2 * sizeof(LONG_PTR);
+        wc.style = CS_DBLCLKS;
+        wc.cbWndExtra = 3 * sizeof(LONG_PTR);
         RegisterClassW(&wc);
         reg = 1;
     }
@@ -433,11 +613,20 @@ HWND img_window(HWND parent, int id)
                            GetModuleHandleW(NULL), NULL);
 }
 
-/* nyt billede (NULL = intet); det gamle frigives */
+/* nyt billede (NULL = intet); det gamle frigives, og zoom starter forfra ("passer") */
 void img_set(HWND h, HBITMAP b, COLORREF bg)
 {
     HBITMAP old = (HBITMAP)SetWindowLongPtrW(h, 0, (LONG_PTR)b);
     SetWindowLongPtrW(h, sizeof(LONG_PTR), (LONG_PTR)bg);
     if (old && old != b) DeleteObject(old);
+    ImgView *v = img_view(h);
+    if (v && old != b) { v->z = 0; v->cx = v->cy = 0.5; }
+    InvalidateRect(h, NULL, FALSE);
+}
+
+/* kun ny baggrundsfarve (temaet er skiftet) */
+void img_setbg(HWND h, COLORREF bg)
+{
+    SetWindowLongPtrW(h, sizeof(LONG_PTR), (LONG_PTR)bg);
     InvalidateRect(h, NULL, FALSE);
 }

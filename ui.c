@@ -1391,17 +1391,24 @@ static void cmd_copy(int move, int as)
 }
 
 /* kopiér/flyt de givne elementer fra det aktive panel til det andet (overtager items) */
+static void copy_items_ex(Panel *s, Panel *d, const char *srcdir, int flat, int move, int as, RFile *items, int n);
 static void cmd_copy_items(int move, int as, RFile *items, int n)
 {
-    Panel *s = AP(), *d = OP();
+    copy_items_ex(AP(), OP(), AP()->path, 0, move, as, items, n);
+}
+
+/* flat: items er stier i forhold til srcdir (søgeresultater) og lægges direkte i målmappen */
+static void copy_items_ex(Panel *s, Panel *d, const char *srcdir, int flat, int move, int as, RFile *items, int n)
+{
     if (!arc_big_check(as ? s->conn : d->conn) || (move && !arc_big_check(s->conn))) { free_sel(items, n); return; }
     Job *j = job_new(J_COPY);
     j->move = move;
+    j->flat = flat;
     j->items = items;
     j->nitems = n;
     j->src = s->conn;
     j->panel = s->id;
-    scpy(j->srcdir, s->path, sizeof j->srcdir);
+    scpy(j->srcdir, srcdir, sizeof j->srcdir);
     wchar_t desc[300], prompt[500], target[1200];
     sel_desc(items, n, desc, 300);
     if (as) {
@@ -1463,10 +1470,33 @@ static void cmd_copy_items(int move, int as, RFile *items, int n)
     else scpy(j->dstdir, t8, sizeof j->dstdir);
     j->dst = d->conn;
     j->other = d->id;
-    if (j->dst == j->src && !strcmp(j->dstdir, j->srcdir)) {
+    if (j->dst == j->src && !strcmp(j->dstdir, j->srcdir) && !flat) {
         msg_info(g_hwndMain, L"Samme mappe", L"Kilde og mål er den samme mappe.");
         job_free(j);
         return;
+    }
+    if (flat && j->dst == j->src) {                   /* søgeresultater: ingen fil må kopieres oven i sig selv */
+        char sep = j->src->ops->sep;
+        for (int i = 0; i < n; i++) {
+            char dir[2048];
+            const char *sl = strrchr(items[i].name, sep);
+            if (sl) {
+                char sub[1024];
+                size_t l = (size_t)(sl - items[i].name);
+                if (l >= sizeof sub) l = sizeof sub - 1;
+                memcpy(sub, items[i].name, l);
+                sub[l] = 0;
+                path_join(dir, sizeof dir, j->srcdir, sub, sep);
+            } else scpy(dir, j->srcdir, sizeof dir);
+            size_t a = strlen(dir), b = strlen(j->dstdir);
+            while (a > 1 && dir[a - 1] == sep) a--;
+            while (b > 1 && j->dstdir[b - 1] == sep) b--;
+            if (a == b && (j->src->islocal ? !_strnicmp(dir, j->dstdir, a) : !strncmp(dir, j->dstdir, a))) {
+                msg_info(g_hwndMain, L"Samme mappe", L"Mindst én af filerne ligger allerede i målmappen.");
+                job_free(j);
+                return;
+            }
+        }
     }
     submit(j);
 }
@@ -2207,6 +2237,7 @@ static void apply_theme(void)
     for (int i = 0; i < 2; i++) {
         theme_control(P[i].hList, TC_LIST);
         if (g_hQV[i]) theme_control(g_hQV[i], TC_EDIT);
+        if (g_hQI[i]) img_setbg(g_hQI[i], g_th.panelBg);           /* billeder i hurtigvisningen */
         theme_control(P[i].hPath, TC_EDIT);
         theme_control(P[i].hDrive, TC_BUTTON);
         InvalidateRect(P[i].hInfo, NULL, TRUE);
@@ -2360,11 +2391,18 @@ static void tab_load(int side, int k)
     update_title();
 }
 
+static void tab_show(int side, int k);
 static void tab_activate(int side, int k)
 {
     if (k == g_ctab[side] || k < 0 || k >= g_ntab[side]) return;
     if (busy_check()) { TabCtrl_SetCurSel(g_hTab[side], g_ctab[side]); return; }
     tab_save(&P[side], &g_tabs[side][g_ctab[side]]);
+    tab_show(side, k);
+}
+
+/* vis faneblad k (det viste er allerede gemt); et husket server-faneblad forbindes nu */
+static void tab_show(int side, int k)
+{
     TabSt *t = &g_tabs[side][k];
     if (t->lazySite[0]) {                                /* husket server: forbind nu */
         wchar_t site[128];
@@ -2502,6 +2540,95 @@ static void tab_close_at(int side, int k)
 }
 
 static void tab_close(void) { tab_close_at(g_active, g_ctab[g_active]); }
+
+/* luk alle andre faneblade end k (k vises bagefter) */
+static void tab_close_others(int side, int k)
+{
+    if (g_ntab[side] <= 1 || k < 0 || k >= g_ntab[side] || busy_check()) return;
+    int cur = g_ctab[side];
+    if (k != cur) {
+        tab_save(&P[side], &g_tabs[side][cur]);      /* det viste gemmes, så det kan frigives som de andre */
+        TabSt keep = g_tabs[side][k];
+        if (keep.lazySite[0]) {                      /* husket server: vis en lokal pladsholder først */
+            g_tabs[side][k].lazySite[0] = 0;
+            g_tabs[side][k].lazyPath[0] = 0;
+        }
+        tab_load(side, k);
+        g_tabs[side][k] = keep;
+    }
+    for (int i = 0; i < g_ntab[side]; i++) if (i != k) tab_release(&g_tabs[side][i]);
+    if (k) g_tabs[side][0] = g_tabs[side][k];
+    g_ntab[side] = 1;
+    g_ctab[side] = 0;
+    tabs_rebuild(side);
+    update_title();
+    if (g_tabs[side][0].lazySite[0]) tab_show(side, 0);        /* husket server: forbind nu */
+    else {
+        set_active(side);
+        SetFocus(P[side].hList);
+    }
+}
+
+/* nyt faneblad med samme sted som faneblad k, lige efter det. Servere fra Site Manager
+   får deres egen, nye forbindelse; andre servere og arkiver åbner mappen, de ligger i, lokalt. */
+static void tab_duplicate(int side, int k)
+{
+    if (k < 0 || k >= g_ntab[side] || busy_check()) return;
+    if (g_ntab[side] >= MAXTABS) { msg_info(g_hwndMain, L"Faneblade", L"Højst 16 faneblade pr. panel."); return; }
+    Panel *p = &P[side];
+    tab_save(p, &g_tabs[side][g_ctab[side]]);
+    TabSt src = g_tabs[side][k], *t;
+    memmove(&g_tabs[side][k + 2], &g_tabs[side][k + 1], sizeof(TabSt) * (size_t)(g_ntab[side] - k - 1));
+    g_ntab[side]++;
+    if (g_ctab[side] > k) g_ctab[side]++;
+    t = &g_tabs[side][k + 1];
+    memset(t, 0, sizeof *t);
+    t->conn = &g_localConn;
+    t->sortCol = src.sortCol;
+    t->sortDesc = src.sortDesc;
+    Conn *base = src.depth > 0 ? src.stk[0].conn : src.conn;
+    const char *bpath = src.depth > 0 ? src.stk[0].path : src.path;
+    if (src.lazySite[0]) {                           /* husket server, ikke forbundet endnu */
+        wcpy(t->lazySite, src.lazySite, 128);
+        scpy(t->lazyPath, src.lazyPath, sizeof t->lazyPath);
+    } else if (base && !base->islocal && base->site.name[0]) {
+        wcpy(t->lazySite, base->site.name, 128);
+        scpy(t->lazyPath, bpath, sizeof t->lazyPath);
+    } else if (base && base->islocal) {
+        scpy(t->path, bpath, sizeof t->path);
+        scpy(t->focus, src.depth > 0 ? src.stk[0].name : src.focus, sizeof t->focus);
+    } else {
+        scpy(t->path, src.localPath, sizeof t->path);
+        set_status(L"Serveren findes ikke i Site Manager – det nye faneblad viser den lokale mappe");
+    }
+    if (t->lazySite[0]) scpy(t->path, src.localPath, sizeof t->path);   /* pladsholder, til forbindelsen er oprettet */
+    scpy(t->localPath, t->path, sizeof t->localPath);
+    tabs_rebuild(side);
+    tab_show(side, k + 1);
+    if (!g_tabs[side][k + 1].lazySite[0]) SetFocus(p->hList);
+}
+
+/* højreklik på et faneblad */
+static void tab_menu(int side)
+{
+    TCHITTESTINFO ht = {{0, 0}, 0};
+    POINT pt;
+    GetCursorPos(&pt);
+    ht.pt = pt;
+    ScreenToClient(g_hTab[side], &ht.pt);
+    int k = TabCtrl_HitTest(g_hTab[side], &ht);
+    if (k < 0) return;
+    HMENU m = CreatePopupMenu();
+    UINT more = g_ntab[side] > 1 ? MF_STRING : MF_STRING | MF_GRAYED;
+    AppendMenuW(m, more, 1, TR(L"&Luk\tCtrl+W"));
+    AppendMenuW(m, more, 2, TR(L"Luk &andre"));
+    AppendMenuW(m, g_ntab[side] < MAXTABS ? MF_STRING : MF_STRING | MF_GRAYED, 3, TR(L"&Dupliker"));
+    int c = TrackPopupMenu(m, TPM_RETURNCMD | TPM_RIGHTBUTTON, pt.x, pt.y, 0, g_hwndMain, NULL);
+    DestroyMenu(m);
+    if (c == 1) tab_close_at(side, k);
+    else if (c == 2) tab_close_others(side, k);
+    else if (c == 3) tab_duplicate(side, k);
+}
 
 static void tab_cycle(int dir)
 {
@@ -2861,7 +2988,9 @@ static void qv_peek_done(Job *j)
 
 /* ================= Søg efter filer (Alt+F7) =================
    Ikke-modal boks: søger fra mappen i det aktive panel (lokalt, på serveren eller i et arkiv).
-   Tekstsøgning i filernes indhold kun i lokale mapper (på en server ville det kræve, at alt hentes). */
+   Tekstsøgning i filernes indhold overalt; på servere og i arkiver kun i filer op til 5 MB, som
+   læses ind i hukommelsen (aldrig gemmes på disken). Resultaterne kan markeres (Shift/Ctrl+klik,
+   Ctrl+A) og kopieres til det andet panel med F5. */
 static HWND g_hSearch;
 static RList g_srch;                     /* fundne filer (sti i forhold til g_srchBase) */
 static Conn *g_srchConn;
@@ -2877,15 +3006,58 @@ static void search_where(HWND d)
     t[1199] = 0;
     SetDlgItemTextW(d, IDC_FS_WHERE, t);
     free(w);
-    int local = p->conn->islocal;
-    EnableWindow(GetDlgItem(d, IDC_FS_TEXT), local);
-    EnableWindow(GetDlgItem(d, IDC_FS_L2), local);
+}
+
+/* markøren (fokus) i resultatlisten, -1 = ingen */
+static int search_caret(HWND d)
+{
+    int sel = (int)SendDlgItemMessageW(d, IDC_FS_LIST, LB_GETCARETINDEX, 0, 0);
+    return sel >= 0 && sel < g_srch.n ? sel : -1;
+}
+
+/* F5: kopiér de markerede resultater (eller det under markøren) til det andet panel */
+static void search_copy(HWND d)
+{
+    if (g_srchRun || !g_srch.n) return;
+    Panel *s = &P[g_srchSide];
+    if (s->conn != g_srchConn) {
+        msg_info(d, L"Søg efter filer", L"Panelet viser ikke længere det sted, der blev søgt i. Søg igen.");
+        return;
+    }
+    if (busy_check()) return;
+    HWND lb = GetDlgItem(d, IDC_FS_LIST);
+    int ns = (int)SendMessageW(lb, LB_GETSELCOUNT, 0, 0);
+    int *idx = NULL;
+    if (ns > 0) {
+        idx = malloc(sizeof(int) * (size_t)ns);
+        if (!idx) return;
+        ns = (int)SendMessageW(lb, LB_GETSELITEMS, (WPARAM)ns, (LPARAM)idx);
+    } else {
+        int c = search_caret(d);
+        if (c < 0) return;
+        idx = malloc(sizeof(int));
+        if (!idx) return;
+        idx[0] = c;
+        ns = 1;
+    }
+    RFile *items = calloc((size_t)ns, sizeof(RFile));
+    int n = 0;
+    for (int i = 0; items && i < ns; i++) {
+        if (idx[i] < 0 || idx[i] >= g_srch.n) continue;
+        items[n] = g_srch.v[idx[i]];
+        items[n].name = xstrdup(g_srch.v[idx[i]].name);
+        n++;
+    }
+    free(idx);
+    if (!items || !n) { free(items); return; }
+    set_active(g_srchSide);
+    copy_items_ex(s, &P[1 - g_srchSide], g_srchBase, 1, 0, 0, items, n);
 }
 
 static void search_go(HWND d)
 {
-    int sel = (int)SendDlgItemMessageW(d, IDC_FS_LIST, LB_GETCURSEL, 0, 0);
-    if (sel < 0 || sel >= g_srch.n) return;
+    int sel = search_caret(d);
+    if (sel < 0) return;
     Panel *p = &P[g_srchSide];
     if (p->conn != g_srchConn || busy_check()) {
         if (p->conn != g_srchConn) msg_info(d, L"Søg efter filer", L"Panelet viser ikke længere det sted, der blev søgt i. Søg igen.");
@@ -2920,7 +3092,6 @@ static void search_start(HWND d)
     wchar_t wn[400], wt[400];
     GetDlgItemTextW(d, IDC_FS_NAME, wn, 400);
     GetDlgItemTextW(d, IDC_FS_TEXT, wt, 400);
-    if (!p->conn->islocal) wt[0] = 0;
     if (!wn[0] && !wt[0]) wcscpy(wn, L"*");
     Job *j = job_new(J_SEARCH);
     j->src = p->conn;
@@ -2939,6 +3110,8 @@ static void search_start(HWND d)
     SendDlgItemMessageW(d, IDC_FS_LIST, LB_RESETCONTENT, 0, 0);
     SetDlgItemTextW(d, IDC_FS_COUNT, TR(L"Søger … (Stop afbryder)"));
     SetDlgItemTextW(d, IDC_FS_FIND, TR(L"S&top"));
+    EnableWindow(GetDlgItem(d, IDC_FS_GO), FALSE);
+    EnableWindow(GetDlgItem(d, IDC_FS_COPY), FALSE);
     g_srchRun = 1;
     submit(j);
 }
@@ -2971,7 +3144,7 @@ static void search_done(Job *j, int cancelled)
     SendMessageW(lb, LB_SETHORIZONTALEXTENT, (WPARAM)(wmax + 20), 0);
     SendMessageW(lb, WM_SETREDRAW, TRUE, 0);
     InvalidateRect(lb, NULL, TRUE);
-    if (g_srch.n) SendMessageW(lb, LB_SETCURSEL, 0, 0);
+    if (g_srch.n) { SendMessageW(lb, LB_SETSEL, TRUE, 0); SendMessageW(lb, LB_SETCARETINDEX, 0, FALSE); }
     wchar_t t[200];
     if (j->result && !cancelled) {
         wchar_t *e = u2w(j->err[0] ? j->err : "Søgningen mislykkedes");
@@ -2984,6 +3157,7 @@ static void search_done(Job *j, int cancelled)
     SetDlgItemTextW(g_hSearch, IDC_FS_COUNT, t);
     SetDlgItemTextW(g_hSearch, IDC_FS_FIND, TR(L"&Søg"));
     EnableWindow(GetDlgItem(g_hSearch, IDC_FS_GO), g_srch.n > 0);
+    EnableWindow(GetDlgItem(g_hSearch, IDC_FS_COPY), g_srch.n > 0);
 }
 
 static INT_PTR CALLBACK search_proc(HWND d, UINT m, WPARAM w, LPARAM l)
@@ -2993,6 +3167,7 @@ static INT_PTR CALLBACK search_proc(HWND d, UINT m, WPARAM w, LPARAM l)
         lang_dialog(d);
         CheckDlgButton(d, IDC_FS_SUB, BST_CHECKED);
         EnableWindow(GetDlgItem(d, IDC_FS_GO), FALSE);
+        EnableWindow(GetDlgItem(d, IDC_FS_COPY), FALSE);
         search_where(d);
         return TRUE;
     case WM_ACTIVATE:
@@ -3002,6 +3177,7 @@ static INT_PTR CALLBACK search_proc(HWND d, UINT m, WPARAM w, LPARAM l)
         switch (LOWORD(w)) {
         case IDC_FS_FIND: search_start(d); return TRUE;
         case IDC_FS_GO: search_go(d); return TRUE;
+        case IDC_FS_COPY: search_copy(d); return TRUE;
         case IDC_FS_LIST:
             if (HIWORD(w) == LBN_DBLCLK) search_go(d);
             return TRUE;
@@ -3992,6 +4168,7 @@ static LRESULT on_notify(NMHDR *nh)
     for (int i = 0; i < 2; i++)                   /* klik på et faneblad */
         if (g_hTab[i] && nh->hwndFrom == g_hTab[i]) {
             if (nh->code == TCN_SELCHANGE) tab_activate(i, TabCtrl_GetCurSel(g_hTab[i]));
+            else if (nh->code == NM_RCLICK) { tab_menu(i); return 1; }        /* Luk / Luk andre / Dupliker */
             else if (nh->code == NM_CLICK && GetKeyState(VK_CONTROL) < 0) {     /* Ctrl+klik lukker */
                 TCHITTESTINFO ht = {{0, 0}, 0};
                 GetCursorPos(&ht.pt);
@@ -6354,6 +6531,14 @@ int WINAPI wWinMain(HINSTANCE hi, HINSTANCE prev, PWSTR cmdline, int show)
             continue;
         }
         if (g_hProg && IsWindowVisible(g_hProg) && IsDialogMessageW(g_hProg, &msg)) continue;
+        if (g_hSearch && msg.message == WM_KEYDOWN && (msg.hwnd == g_hSearch || IsChild(g_hSearch, msg.hwnd))) {
+            HWND lb = GetDlgItem(g_hSearch, IDC_FS_LIST);
+            if (msg.wParam == VK_F5) { search_copy(g_hSearch); continue; }          /* F5: kopiér til det andet panel */
+            if (msg.wParam == 'A' && msg.hwnd == lb && GetKeyState(VK_CONTROL) < 0) {   /* Ctrl+A: markér alle */
+                SendMessageW(lb, LB_SETSEL, TRUE, -1);
+                continue;
+            }
+        }
         if (g_hSearch && IsDialogMessageW(g_hSearch, &msg)) continue;
         {
             HWND lw = log_window_hwnd();
@@ -6362,6 +6547,14 @@ int WINAPI wWinMain(HINSTANCE hi, HINSTANCE prev, PWSTR cmdline, int show)
         if ((msg.message == WM_KEYDOWN || msg.message == WM_SYSKEYDOWN) &&
             (msg.hwnd == P[0].hList || msg.hwnd == P[1].hList) && handle_key(msg.hwnd, (UINT)msg.wParam))
             continue;
+        if (msg.message == WM_MOUSEWHEEL || msg.message == WM_MOUSEHWHEEL) {      /* hjul over et billede i hurtigvisningen */
+            POINT pt = {(short)LOWORD(msg.lParam), (short)HIWORD(msg.lParam)};
+            HWND hw = WindowFromPoint(pt);
+            if (hw && ((g_hQI[0] && hw == g_hQI[0]) || (g_hQI[1] && hw == g_hQI[1])) && IsWindowVisible(hw)) {
+                SendMessageW(hw, msg.message, msg.wParam, msg.lParam);   /* Ctrl+hjul zoomer, hjul ruller */
+                continue;
+            }
+        }
         if (msg.message == WM_MOUSEWHEEL && (GET_KEYSTATE_WPARAM(msg.wParam) & MK_CONTROL) &&
             (msg.hwnd == P[0].hList || msg.hwnd == P[1].hList)) {             /* Ctrl+hjul: skriftstørrelse */
             list_zoom(GET_WHEEL_DELTA_WPARAM(msg.wParam) > 0 ? 10 : -10);

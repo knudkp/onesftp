@@ -20,7 +20,11 @@ NYT I 1.9.0
 - Søg efter filer (Alt+F7): lokalt, på alle slags servere og i arkiver,
   med * og ?, undermapper og – lokalt – tekst i filernes indhold
   (UTF-8, ANSI og UTF-16, store/små bogstaver ens). "Gå til fil" hopper
-  direkte til filen.
+  direkte til filen. På servere og i arkiver søges der også i indholdet
+  af filer op til 5 MB – de læses kun ind i hukommelsen og gemmes aldrig
+  på disken. Resultaterne kan markeres (Shift/Ctrl+klik, Ctrl+A) og
+  kopieres til det andet panel med F5 (filerne lægges direkte i
+  målmappen, uden undermapperne).
 - Lyd (Indstillinger → Lyd): små lyde ved færdig overførsel, fejl,
   forbindelse, afbrydelse og menuklik, med lydstyrke. Lydene ligger også
   i Windows' Lyde-panel, hvor du kan skifte dem ud. Alle er slået fra fra
@@ -29,15 +33,20 @@ NYT I 1.9.0
   fra start):
   - Faneblade i panelerne (Ctrl+T / Ctrl+W / Ctrl+Tab). De huskes ved
     genstart; servere forbindes først, når du klikker på fanebladet, og
-    forbindelser i skjulte faneblade holdes i live.
+    forbindelser i skjulte faneblade holdes i live. Højreklik på et
+    faneblad giver Luk, Luk andre og Dupliker (en server fra Site
+    Manager får sin egen, nye forbindelse).
   - Favoritmapper (Ctrl+D) – også på servere.
   - Hurtigvisning (Ctrl+Q): det andet panel viser tekst, billeder (PNG,
-    JPEG, GIF, BMP) eller hex for filen under markøren.
+    JPEG, GIF, BMP) eller hex for filen under markøren. Billeder zoomes
+    med Ctrl+musehjul og flyttes med musen; dobbeltklik skifter mellem
+    "passer" og 100 %. Baggrunden følger temaet, også når det skiftes.
   - Windows-besked, når en lang overførsel er færdig.
 - Sikkerhed: billeder i hurtigvisningen afkodes kun med Windows' egne
   indbyggede afkodere, valgt ud fra filens indhold (aldrig tredjeparts-
   codecs), og billeder over 100 megapixel afvises. winmm.dll (lyd)
   indlæses forsinket som programmets andre ikke-faste DLL'er.
+  Søgningens mønster- og tekstmatch er fuzz-testet (fuzz/fz18.c).
 
 NYT I 1.8.0
 -----------
