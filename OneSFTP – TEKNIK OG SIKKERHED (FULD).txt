@@ -1572,8 +1572,8 @@ Sikkerhed (fra koden – se også [FUND] i teksten)
 
 16. AFVIGELSER MELLEM DEN KORTE DOKUMENTATION OG KODEN
 =====================================================
-Den korte udgave er "TEKNIK OG SIKKERHED.txt" (står som 1.8.0 i titlen).
-  1. Titel/version: den korte udgave siger "OneSFTP 1.8.0", koden er 1.9.0.
+Den korte udgave er "TEKNIK OG SIKKERHED.txt".
+  1. Titel/version: rettet – den korte udgave står nu også som 1.9.0.
   2. Filrettigheder: "OneSFTP opretter sine egne filer (indstillinger, log,
      godkendte servere, backup) med en beskyttet adgangsliste". settings.ini
      og selve datamappen oprettes uden den (9.2).
