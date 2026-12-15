@@ -258,7 +258,9 @@ BEGIN
     LTEXT           "", IDC_S_PDESC, 26, 49, 300, 22
 
     /* Velkommen */
-    LTEXT           "Jeg har valgt at bygge programmet, fordi jeg mangler en hurtig filklient. Som du kan se af GUI'en i programmet, føler jeg mig inspireret af andre kendte klienter, på hvis idéer jeg har forsøgt at bygge videre.", IDC_S_WELCOME, 26, 76, 300, 120
+    CONTROL         "", IDC_S_WBANNER, "Static", SS_OWNERDRAW, 26, 76, 300, 92
+    LTEXT           "Tak, fordi du bruger OneSFTP", IDC_S_WHEAD, 26, 178, 300, 14
+    LTEXT           "Jeg byggede OneSFTP, fordi jeg manglede en hurtig filklient. Brugerfladen er inspireret af andre kendte klienter – deres gode idéer har jeg forsøgt at bygge videre på.\n\nKom godt i gang:\n•   Ctrl+N  –  opret og åbn forbindelser i Site Manager\n•   F5 kopiér   ·   F6 flyt   ·   F8 slet\n•   F1  –  alle genveje og hjælp\n\nGod fornøjelse!\nKnud", IDC_S_WELCOME, 26, 196, 300, 104
 
     /* oversigtssider (Generelt, Forbindelse, System) */
     LTEXT           "", IDC_S_OVTEXT, 26, 76, 300, 190

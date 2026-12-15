@@ -16,6 +16,11 @@ int  dlg_settings(HWND owner);
 void dlg_text(HWND owner, const wchar_t *title, const wchar_t *text, int islog);
 int  dlg_sync(HWND owner, const wchar_t *text, int *del, int *sizeonly);
 int  ask_dialog(HWND owner, int kind, const wchar_t *text);
+/* Velkommen-siden i Indstillinger: det animerede logo fra "Om OneSFTP" (about.c) */
+void welcome_setup(HWND pane, int bannerId, int headId);
+void welcome_draw(DRAWITEMSTRUCT *di);
+int  welcome_tick(HWND pane, UINT_PTR id, int bannerId);
+void welcome_free(void);
 /* som ask_dialog, men med eget vinduesnavn og en fodlinje (fx overførslens fremskridt) – NULL = standard */
 int  ask_dialog_ex(HWND owner, int kind, const wchar_t *text, const wchar_t *wintitle, const wchar_t *footer);
 int  confirm(HWND owner, const wchar_t *title, const wchar_t *text);

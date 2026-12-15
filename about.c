@@ -263,7 +263,7 @@ static void draw_logo(int cx, int cy, int size, double t, int dark)
     }
 }
 
-static void draw_banner(DRAWITEMSTRUCT *di)
+static void draw_banner_ex(DRAWITEMSTRUCT *di, int iconDip, HFONT fTitle, HFONT fSub)
 {
     RECT r0 = di->rcItem;
     int w = r0.right - r0.left, hgt = r0.bottom - r0.top;
@@ -325,7 +325,7 @@ static void draw_banner(DRAWITEMSTRUCT *di)
         DeleteObject(pen);
         DeleteObject(pk);
     }
-    int isz = MulDiv(64, (int)dpi, 96), pad = MulDiv(18, (int)dpi, 96);
+    int isz = MulDiv(iconDip, (int)dpi, 96), pad = MulDiv(18, (int)dpi, 96);
     if (g_th.hc) {                                   /* høj kontrast: fladt ikon som før */
         HICON ic = (HICON)LoadImageW(g_hInst, MAKEINTRESOURCEW(IDI_APP), IMAGE_ICON, isz, isz, 0);
         if (ic) { DrawIconEx(dc, pad, (hgt - isz) / 2, ic, isz, isz, 0, NULL, DI_NORMAL); DestroyIcon(ic); }
@@ -337,13 +337,13 @@ static void draw_banner(DRAWITEMSTRUCT *di)
     SetBkMode(dc, TRANSPARENT);
     int tx = pad * 2 + isz;
     RECT tr = {tx, hgt / 2 - MulDiv(30, (int)dpi, 96), w - pad, hgt};
-    HGDIOBJ of = SelectObject(dc, g_fTitle);
+    HGDIOBJ of = SelectObject(dc, fTitle);
     SetTextColor(dc, fg);
     DrawTextW(dc, L"OneSFTP", -1, &tr, DT_LEFT | DT_TOP | DT_SINGLELINE | DT_NOPREFIX);
     SIZE ts;
     GetTextExtentPoint32W(dc, L"OneSFTP", 7, &ts);
     tr.top += ts.cy;
-    SelectObject(dc, g_fSub);
+    SelectObject(dc, fSub);
     SetTextColor(dc, fg2);
     wchar_t sub[160], bd[40];
     build_date(bd, 40);
@@ -355,6 +355,45 @@ static void draw_banner(DRAWITEMSTRUCT *di)
               DT_LEFT | DT_TOP | DT_SINGLELINE | DT_NOPREFIX | DT_END_ELLIPSIS);
     SelectObject(dc, of);
     BitBlt(di->hDC, r0.left, r0.top, w, hgt, dc, 0, 0, SRCCOPY);
+}
+
+static void draw_banner(DRAWITEMSTRUCT *di) { draw_banner_ex(di, 64, g_fTitle, g_fSub); }
+
+/* ---- samme animerede banner på Velkommen-siden i Indstillinger: ikonet 50 % større ---- */
+static HFONT g_wTitle, g_wSub, g_wHead;
+#define WELCOME_TIMER 78
+
+void welcome_setup(HWND pane, int bannerId, int headId)
+{
+    UINT dpi = GetDpiForWindow(pane);
+    if (!dpi) dpi = 96;
+    if (!g_wTitle) g_wTitle = CreateFontW(-MulDiv(34, (int)dpi, 72), 0, 0, 0, FW_SEMIBOLD, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, L"Segoe UI");
+    if (!g_wSub) g_wSub = CreateFontW(-MulDiv(10, (int)dpi, 72), 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, L"Segoe UI");
+    if (!g_wHead) g_wHead = CreateFontW(-MulDiv(13, (int)dpi, 72), 0, 0, 0, FW_SEMIBOLD, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, L"Segoe UI");
+    SendDlgItemMessageW(pane, headId, WM_SETFONT, (WPARAM)g_wHead, FALSE);
+    (void)bannerId;
+    if (!g_about) g_t0 = (double)GetTickCount64() / 1000.0;
+    SetTimer(pane, WELCOME_TIMER, 33, NULL);
+}
+
+void welcome_draw(DRAWITEMSTRUCT *di) { draw_banner_ex(di, 96, g_wTitle, g_wSub); }
+
+/* kaldes fra rudens WM_TIMER: tegn kun igen, når banneret faktisk ses */
+int welcome_tick(HWND pane, UINT_PTR id, int bannerId)
+{
+    if (id != WELCOME_TIMER) return 0;
+    HWND b = GetDlgItem(pane, bannerId);
+    if (b && IsWindowVisible(b) && !IsIconic(GetAncestor(pane, GA_ROOTOWNER)) && anim_on()) InvalidateRect(b, NULL, FALSE);
+    return 1;
+}
+
+void welcome_free(void)
+{
+    if (!g_about && g_bdc) { DeleteDC(g_bdc); DeleteObject(g_bbm); g_bdc = NULL; g_bbm = NULL; g_bits = NULL; }
+    if (g_wTitle) DeleteObject(g_wTitle);
+    if (g_wSub) DeleteObject(g_wSub);
+    if (g_wHead) DeleteObject(g_wHead);
+    g_wTitle = g_wSub = g_wHead = NULL;
 }
 
 static void about_info(wchar_t *out, int cap)

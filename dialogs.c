@@ -940,14 +940,14 @@ static const int C_BACK[] = {IDC_S_BKAUTO, IDC_S_BKLIST, IDC_S_BKNOW, IDC_S_BKRE
 static const int C_UPD[] = {IDC_S_UPDATE, IDC_S_UPNOW, IDC_S_UPVER, 0};
 static const int C_ORG[] = {IDC_S_ORGSTAT, IDC_S_DEFL, IDC_S_DEFFILE, IDC_S_DEFBROWSE, IDC_S_DEFNOTE, IDC_S_DEFMAKE, 0};
 static const int C_DICT[] = {IDC_S_ORDLIST, IDC_S_ORDTEXT, 0};
-static const int C_WELCOME[] = {IDC_S_WELCOME, 0};
+static const int C_WELCOME[] = {IDC_S_WBANNER, IDC_S_WHEAD, IDC_S_WELCOME, 0};
 static const int C_DON[] = {IDC_S_DL1, IDC_S_DL2, IDC_S_DONATE, IDC_S_DL3, 0};
 
 enum { N_WELCOME, N_GEN, N_FILES, N_START, N_VIEW, N_LANG, N_SOUND, N_FEAT, N_TBAR, N_SEC, N_CRYPT, N_PASS, N_PROT, N_PERM, N_LOG, N_CON, N_TIME, N_SPEED,
        N_SYS, N_DATA, N_BACK, N_UPD, N_ORG, N_DICT, N_DON };
 typedef struct { int sub, siid; const wchar_t *name, *title, *desc; const int *ctl; } SetNode;
 static const SetNode NODES[] = {
-    {0, SIID_INFO, L"Velkommen", L"Velkommen til OneSFTP ...", L"", C_WELCOME},
+    {0, SIID_INFO, L"Velkommen", L"Velkommen til OneSFTP", L"", C_WELCOME},
     {0, SIID_SETTINGS, L"Generelt", NULL, L"Grundindstillinger for, hvordan OneSFTP arbejder med dine filer. Vælg et punkt i menuen for at ændre det.", C_GEN},
     {1, SIID_DOCNOASSOC, L"Filer og editor", NULL, L"Hvilket program F4 åbner filer i, og hvad OneSFTP spørger om, før noget slettes eller overskrives.", C_FILES},
     {1, SIID_FOLDER, L"Startmapper", NULL, L"Den mappe, hvert panel viser, når OneSFTP starter.", C_START},
@@ -1202,6 +1202,7 @@ static LRESULT CALLBACK pane_proc(HWND h, UINT m, WPARAM w, LPARAM l)
     case WM_DRAWITEM: {
         const DRAWITEMSTRUCT *d = (const DRAWITEMSTRUCT *)l;
         if (d->CtlID >= IDC_S_HELP0 && d->CtlID < IDC_S_HELP0 + NHELP) { draw_help_icon(d); return TRUE; }
+        if (d->CtlID == IDC_S_WBANNER) { welcome_draw((DRAWITEMSTRUCT *)d); return TRUE; }
         return SendMessageW(GetParent(h), m, w, l);
     }
     case WM_COMMAND: {
@@ -1211,6 +1212,9 @@ static LRESULT CALLBACK pane_proc(HWND h, UINT m, WPARAM w, LPARAM l)
     }
     case WM_NOTIFY:
         return SendMessageW(GetParent(h), m, w, l);
+    case WM_TIMER:
+        if (welcome_tick(h, w, IDC_S_WBANNER)) return 0;      /* Velkommen: logoet drejer */
+        break;
     case WM_VSCROLL: {
         SCROLLINFO si = {sizeof si, SIF_ALL};
         GetScrollInfo(h, SB_VERT, &si);
@@ -2298,6 +2302,7 @@ static INT_PTR CALLBACK settings_proc(HWND h, UINT m, WPARAM w, LPARAM l)
                 }
             }
         }
+        welcome_setup(s, IDC_S_WBANNER, IDC_S_WHEAD);
         settings_tree_build(h);
         settings_locks(h);
         SetPropW(h, L"page", (HANDLE)(INT_PTR)g_setStart);
@@ -2333,6 +2338,7 @@ static INT_PTR CALLBACK settings_proc(HWND h, UINT m, WPARAM w, LPARAM l)
         RemovePropW(h, L"onesftp.pane");
         HFONT hf = (HFONT)RemovePropW(h, L"onesftp.hfont");
         if (hf) DeleteObject(hf);
+        welcome_free();
         HIMAGELIST il = (HIMAGELIST)RemovePropW(h, L"onesftp.il");
         if (il) ImageList_Destroy(il);
         il = (HIMAGELIST)RemovePropW(h, L"onesftp.sil");     /* listviewet ejer ikke sin billedliste (ingen LVS_SHAREIMAGELISTS – men vi rydder selv) */

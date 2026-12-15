@@ -468,6 +468,8 @@
 #define IDC_S_TBCOLL       1616   /* Ikonlinje: "Farver:" */
 #define IDC_S_TBCOLOR      1617   /* Ikonlinje: farve eller sort/hvid */
 #define IDC_S_WELCOME      1618   /* Velkommen-siden */
+#define IDC_S_WBANNER      1619   /* Velkommen: animeret logo */
+#define IDC_S_WHEAD        1620   /* Velkommen: overskrift */
 #define IDC_S_TBLISTL      1605
 #define IDC_S_TBLIST       1606
 #define IDC_S_TBUP         1607
