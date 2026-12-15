@@ -492,7 +492,7 @@ DAGLIG BRUG
 
 EKSPORT OG IMPORT AF INDSTILLINGER
 ----------------------------------
-Eksportér (Indstillinger → Eksportér indstillinger):
+Eksportér (Indstillinger → Indstillinger..., knappen Eksportér nederst):
 - Vælg, hvad der skal med:
   - Indstillinger (alle tre faner, tema og kolonner – ikke vinduets
     placering og sidst brugte mapper, som kun passer til denne pc).
@@ -509,7 +509,7 @@ Eksportér (Indstillinger → Eksportér indstillinger):
 - Filen kan ikke gemmes i OneSFTP's egen mappe i AppData, så du ikke
   kommer til at overskrive programmets egne filer.
 
-Importér (Indstillinger → Importér indstillinger):
+Importér (Indstillinger → Indstillinger..., knappen Importér nederst):
 - Du ser først, hvad filen indeholder, og vælger, hvad der skal ind.
 - Slår filen sikkerhedsindstillinger fra (fx "Kun stærk kryptografi"
   eller låsning efter inaktivitet), vises de i en liste, og du skal

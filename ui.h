@@ -16,6 +16,8 @@ int  dlg_settings(HWND owner);
 void dlg_text(HWND owner, const wchar_t *title, const wchar_t *text, int islog);
 int  dlg_sync(HWND owner, const wchar_t *text, int *del, int *sizeonly);
 int  ask_dialog(HWND owner, int kind, const wchar_t *text);
+/* som ask_dialog, men med eget vinduesnavn og en fodlinje (fx overførslens fremskridt) – NULL = standard */
+int  ask_dialog_ex(HWND owner, int kind, const wchar_t *text, const wchar_t *wintitle, const wchar_t *footer);
 int  confirm(HWND owner, const wchar_t *title, const wchar_t *text);
 int  confirm_no(HWND owner, const wchar_t *title, const wchar_t *text);
 void msg_error(HWND owner, const wchar_t *title, const char *utf8);

@@ -477,8 +477,12 @@ static void green_paint(HWND h, HDC dc, int red)
 
 static LRESULT CALLBACK green_proc(HWND h, UINT m, WPARAM w, LPARAM l, UINT_PTR id, DWORD_PTR ref)
 {
+    /* Knappen er kun farvet, når den kan bruges: deaktiveret eller "slukket" (fx Forbind uden vært)
+       tegnes den som en almindelig knap. */
+    int plain = !IsWindowEnabled(h) || GetPropW(h, L"onesftp.unlit");
     switch (m) {
     case WM_PAINT: {
+        if (plain) break;
         PAINTSTRUCT ps;
         HDC dc = BeginPaint(h, &ps);
         RECT r;
@@ -496,16 +500,21 @@ static LRESULT CALLBACK green_proc(HWND h, UINT m, WPARAM w, LPARAM l, UINT_PTR 
         return 0;
     }
     case WM_ERASEBKGND:
+        if (plain) break;
         return 1;
     case WM_TIMER:
         if (w == GREEN_TIMER) {
-            if (green_animate()) InvalidateRect(h, NULL, FALSE);
+            if (!plain && green_animate()) InvalidateRect(h, NULL, FALSE);
             return 0;
         }
         break;
     case WM_SETFOCUS:
     case WM_KILLFOCUS:
-    case WM_ENABLE:
+    case WM_ENABLE: {
+        LRESULT r = DefSubclassProc(h, m, w, l);
+        InvalidateRect(h, NULL, TRUE);              /* skifter mellem farvet og almindelig knap */
+        return r;
+    }
     case BM_SETSTATE:
     case WM_UPDATEUISTATE:
     case WM_MOUSELEAVE: {

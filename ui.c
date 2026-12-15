@@ -537,6 +537,8 @@ static void submit(Job *j)
     start_job(j);
 }
 
+static int g_progAsking;      /* fremskridtsvinduet er midlertidigt skjult, mens et spørgsmål vises i dets sted */
+
 static void prog_hide(void)
 {
     if (IsWindowVisible(g_hProg)) {
@@ -609,7 +611,7 @@ static void prog_update(void)
     if (!j) return;
     if (scrlock_active()) return;            /* låst: låseskærmen viser selv fremskridtet (uden filnavne) */
     DWORD now = GetTickCount();
-    if (g_progShowAt && now >= g_progShowAt && !IsWindowVisible(g_hProg)) {
+    if (g_progShowAt && now >= g_progShowAt && !IsWindowVisible(g_hProg) && !g_progAsking) {
         RECT r, m;
         GetWindowRect(g_hProg, &r);
         GetWindowRect(g_hwndMain, &m);
@@ -4900,6 +4902,25 @@ static LRESULT CALLBACK wnd_proc(HWND h, UINT m, WPARAM w, LPARAM l)
         return 0;
     case WM_APP_ASK: {
         struct { int kind; const wchar_t *text; int result; } *a = (void *)l;
+        if (IsWindowVisible(g_hProg) && (a->kind == ASK_OVERWRITE || a->kind == ASK_ERROR)) {
+            /* Ét samlet vindue: spørgsmålet overtager fremskridtsvinduets plads, titel og status,
+               så der ikke står to bokse oven i hinanden. Fremskridtet vises igen bagefter. */
+            wchar_t cap[128], op[600], st[400], foot[1100];
+            GetWindowTextW(g_hProg, cap, 128);
+            GetDlgItemTextW(g_hProg, IDC_G_OP, op, 600);
+            GetDlgItemTextW(g_hProg, IDC_G_STAT, st, 400);
+            _snwprintf(foot, 1100, L"%s%s%s", op, op[0] && st[0] ? L"\n" : L"", st);
+            foot[1099] = 0;
+            g_progAsking = 1;
+            ShowWindow(g_hProg, SW_HIDE);
+            a->result = ask_dialog_ex(h, a->kind, a->text, cap, foot);
+            g_progAsking = 0;
+            if (g_job && !scrlock_active()) {
+                EnableWindow(h, FALSE);                  /* dialogen har slået hovedvinduet til igen */
+                ShowWindow(g_hProg, SW_SHOW);
+            }
+            return 0;
+        }
         HWND owner = IsWindowVisible(g_hProg) ? g_hProg : h;
         a->result = ask_dialog(owner, a->kind, a->text);
         return 0;

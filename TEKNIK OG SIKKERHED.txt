@@ -350,7 +350,7 @@ Overførselslog (Vis → Overførselslog)
 
 9. EKSPORT, IMPORT OG IMPORT FRA ANDRE PROGRAMMER
 -------------------------------------------------
-Indstillinger og forbindelser (Indstillinger → Eksportér/Importér)
+Indstillinger og forbindelser (knapperne Eksportér/Importér nederst i Indstillinger-vinduet)
 - Filen er en almindelig UTF-8-ini (standard: Dokumenter\settings.ini).
   Den kan ikke gemmes i OneSFTP's egen datamappe.
 - Vinduets placering, sidst brugte mapper og master-adgangskodens data

@@ -117,9 +117,6 @@ BEGIN
             MENUITEM "&Automatisk (følg Windows)", IDM_LANG_AUTO
         END
         MENUITEM SEPARATOR
-        MENUITEM "&Eksportér indstillinger...", IDM_EXPORT
-        MENUITEM "I&mportér indstillinger...", IDM_IMPORT
-        MENUITEM SEPARATOR
         MENUITEM "&Bærbar tilstand (data ved siden af programmet)...", IDM_PORTABLE
     END
     POPUP "&Hjælp"
@@ -260,6 +257,9 @@ BEGIN
     LTEXT           "", IDC_S_PTITLE, 26, 30, 300, 16
     LTEXT           "", IDC_S_PDESC, 26, 49, 300, 22
 
+    /* Velkommen */
+    LTEXT           "Jeg har valgt at bygge programmet, fordi jeg mangler en hurtig filklient. Som du kan se af GUI'en i programmet, føler jeg mig inspireret af andre kendte klienter, på hvis idéer jeg har forsøgt at bygge videre.", IDC_S_WELCOME, 26, 76, 300, 120
+
     /* oversigtssider (Generelt, Forbindelse, System) */
     LTEXT           "", IDC_S_OVTEXT, 26, 76, 300, 190
 
@@ -342,7 +342,9 @@ BEGIN
     /* Generelt → Ikonlinje (fra fra start) */
     AUTOCHECKBOX    "Vis ikonlinjen under menuen", IDC_S_TBON, 26, 78, 300, 10
     LTEXT           "Ikonstørrelse:", IDC_S_TBSIZEL, 26, 96, 80, 9
-    COMBOBOX        IDC_S_TBSIZE, 112, 94, 100, 60, CBS_DROPDOWNLIST | WS_TABSTOP
+    COMBOBOX        IDC_S_TBSIZE, 112, 94, 80, 60, CBS_DROPDOWNLIST | WS_TABSTOP
+    LTEXT           "Farver:", IDC_S_TBCOLL, 204, 96, 36, 9
+    COMBOBOX        IDC_S_TBCOLOR, 242, 94, 84, 60, CBS_DROPDOWNLIST | WS_TABSTOP
     AUTOCHECKBOX    "Vis tekst under ikonerne", IDC_S_TBTEXT, 26, 114, 300, 10
     LTEXT           "Knapper på linjen:", IDC_S_TBLISTL, 26, 132, 200, 9
     LISTBOX         IDC_S_TBLIST, 26, 143, 220, 104, LBS_NOTIFY | LBS_NOINTEGRALHEIGHT | WS_VSCROLL | WS_HSCROLL | WS_TABSTOP

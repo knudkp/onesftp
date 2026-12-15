@@ -200,7 +200,7 @@ int cfg_export_file_ex(const wchar_t *path, int parts, const wchar_t *pw, const 
              only ? "eksporteret forbindelse" : "eksporterede indstillinger", cu, APP_VER_A,
              (parts & XP_PASS) ? "med – krypteret (AES-256-GCM, nøgle via Argon2id). Filens kode skal bruges ved import."
                                : "IKKE med i filen.",
-             only ? "Site Manager → Importér → Fra en OneSFTP-fil" : "Indstillinger → Importér indstillinger");
+             only ? "Site Manager → Importér → Fra en OneSFTP-fil" : "Indstillinger → knappen Importér nederst");
     free(cu);
     sb_add(&s, hdr);
     /* format 2 = adgangskoder med Argon2id (OneSFTP 1.7+). Uden adgangskoder: format 1, som alle udgaver kan læse */

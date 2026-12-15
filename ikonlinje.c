@@ -393,6 +393,42 @@ static wchar_t item_glyph(const TbItem *it)
     return 0xE7C3;
 }
 
+/* Farvede ikoner (Indstillinger → Ikonlinje → Farver): én farve pr. slags handling.
+   Mørkt tema bruger lysere udgaver, så kontrasten bevares. Høj kontrast: altid temaets farve. */
+enum { K_NONE, K_BLUE, K_GREEN, K_RED, K_AMBER, K_PURPLE, K_TEAL };
+static int cmd_kind(int id)
+{
+    switch (id) {
+    case IDM_CONNECT: case IDM_REFRESH: case IDM_UPDATE: case IDM_NEWFILE: case IDM_TABNEW: return K_GREEN;
+    case IDM_DISCONNECT: case IDM_DELETE: case IDM_EXIT: case IDM_TABCLOSE: case IDM_CMD: return K_RED;
+    case IDM_MKDIR: case IDM_FAVS: case IDM_HOME: case IDM_ROOT: case IDM_PARENT: case IDM_DRIVE_L: case IDM_DRIVE_R:
+    case IDM_GOTO: case IDM_OPEN: return K_AMBER;
+    case IDM_ARCOPEN: case IDM_ARCCLOSE: case IDM_ARCNEW: case IDM_SCRLOCK: case IDM_LOCK: return K_PURPLE;
+    case IDM_COPY: case IDM_COPYAS: case IDM_MOVE: case IDM_SWAP: case IDM_TARGET_EQ: case IDM_SYNC: case IDM_COMPARE:
+    case IDM_RENAME: return K_BLUE;
+    case IDM_SEARCH: case IDM_VIEW: case IDM_QUICKVIEW: case IDM_EDIT: case IDM_COPYPATH: return K_TEAL;
+    }
+    return K_NONE;
+}
+static COLORREF item_color(const TbItem *it, COLORREF fg)
+{
+    if (!g_set.tbColor || g_th.hc) return fg;
+    int k = K_NONE;
+    switch (it->kind) {
+    case L'C': k = cmd_kind(_wtoi(it->a)); break;
+    case L'F': k = tb_is_program(it->a) ? K_RED : K_BLUE; break;
+    case L'D': k = K_AMBER; break;
+    case L'S': k = K_GREEN; break;
+    case L'R': k = K_TEAL; break;
+    }
+    static const COLORREF LIGHT[] = {0, RGB(0x00, 0x67, 0xC0), RGB(0x10, 0x7C, 0x10), RGB(0xC4, 0x2B, 0x1C),
+                                     RGB(0xB8, 0x6E, 0x00), RGB(0x88, 0x4C, 0xC0), RGB(0x00, 0x7C, 0x87)};
+    static const COLORREF DARK[] = {0, RGB(0x4C, 0xC2, 0xFF), RGB(0x6C, 0xCB, 0x5F), RGB(0xFF, 0x8A, 0x80),
+                                    RGB(0xFF, 0xC8, 0x3D), RGB(0xC5, 0xA3, 0xFF), RGB(0x4F, 0xD1, 0xD9)};
+    if (k == K_NONE) return fg;
+    return g_th.dark ? DARK[k] : LIGHT[k];
+}
+
 /* ---- model ↔ g_set ---- */
 void tb_reload(void)
 {
@@ -715,8 +751,10 @@ static void paint(HDC dc, const RECT *cr)
         if (g_glyphOk) {
             wchar_t g[2] = {item_glyph(&g_it[i]), 0};
             HGDIOBJ o = SelectObject(dc, g_glyph);
+            SetTextColor(dc, en ? item_color(&g_it[i], fc) : fc);
             DrawTextW(dc, g, 1, &gr, DT_SINGLELINE | DT_CENTER | DT_VCENTER | DT_NOPREFIX | DT_NOCLIP);
             SelectObject(dc, o);
+            SetTextColor(dc, fc);
         } else {                                                  /* ingen symbolskrift: forbogstav */
             wchar_t g[2] = {lb[0] ? (wchar_t)towupper(lb[0]) : L'?', 0};
             HGDIOBJ o = SelectObject(dc, g_txt);

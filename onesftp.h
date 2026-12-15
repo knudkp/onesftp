@@ -211,6 +211,7 @@ typedef struct Settings {
     int toolbar;                   /* vis ikonlinjen */
     int tbSize;                    /* 0 lille, 1 mellem, 2 stor */
     int tbText;                    /* tekst under ikonerne */
+    int tbColor;                   /* 0 sort/hvid (følger temaet), 1 farvede ikoner */
     int tbLocked;                  /* knapperne kan ikke ændres */
     int tbBlockPrograms;           /* programfiler startes aldrig fra ikonlinjen */
     int tbInit;                    /* standardknapperne er lagt på (første gang linjen slås til) */

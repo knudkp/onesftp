@@ -144,7 +144,9 @@ int confirm(HWND owner, const wchar_t *title, const wchar_t *text) { return conf
 int confirm_no(HWND owner, const wchar_t *title, const wchar_t *text) { return confirm_ex(owner, title, text, 1); }
 
 /* Spørgsmål fra arbejdstråden (værtsnøgle, overskriv, fejl) */
-int ask_dialog(HWND owner, int kind, const wchar_t *text)
+int ask_dialog(HWND owner, int kind, const wchar_t *text) { return ask_dialog_ex(owner, kind, text, NULL, NULL); }
+
+int ask_dialog_ex(HWND owner, int kind, const wchar_t *text, const wchar_t *wintitle, const wchar_t *footer)
 {
     TASKDIALOG_BUTTON b[8];
     int nb = 0, def = 0;
@@ -196,10 +198,11 @@ int ask_dialog(HWND owner, int kind, const wchar_t *text)
     tc.hwndParent = owner;
     tc.hInstance = g_hInst;
     tc.dwFlags = flags;
-    tc.pszWindowTitle = APP_NAME;
+    tc.pszWindowTitle = wintitle && wintitle[0] ? wintitle : APP_NAME;
     tc.pszMainIcon = icon;
     tc.pszMainInstruction = title;
     tc.pszContent = text;
+    if (footer && footer[0]) tc.pszFooter = footer;
     tc.cButtons = (UINT)nb;
     tc.pButtons = b;
     tc.nDefaultButton = def;
@@ -459,13 +462,25 @@ static void browse_folder(HWND h, int id)
     }
 }
 
+/* Forbind er kun farvet, når der er en server at forbinde til (en vært i feltet);
+   Afbryd forbindelse kun, når der er en aktiv forbindelse (ellers er den deaktiveret) */
+static void sm_buttons(HWND h)
+{
+    HWND ok = GetDlgItem(h, IDOK);
+    int was = GetPropW(ok, L"onesftp.unlit") != NULL, now = GetWindowTextLengthW(GetDlgItem(h, IDC_HOST)) == 0;
+    if (now) SetPropW(ok, L"onesftp.unlit", (HANDLE)1);
+    else RemovePropW(ok, L"onesftp.unlit");
+    if (was != now) InvalidateRect(ok, NULL, TRUE);
+    EnableWindow(GetDlgItem(h, IDC_SITEDISC), ui_remote_count() > 0);
+}
+
 static INT_PTR CALLBACK sites_proc(HWND h, UINT m, WPARAM w, LPARAM l)
 {
     switch (m) {
     case WM_APP + 77:                       /* efter temaet er lagt på: gør Forbind grøn */
         if (g_set.greenConnect) green_button(GetDlgItem(h, IDOK));
         if (g_set.redDisconnect) color_button(GetDlgItem(h, IDC_SITEDISC), 1);
-        EnableWindow(GetDlgItem(h, IDC_SITEDISC), ui_remote_count() > 0);
+        sm_buttons(h);
         return TRUE;
     case WM_INITDIALOG: {
         PostMessageW(h, WM_APP + 77, 0, 0);
@@ -494,6 +509,7 @@ static INT_PTR CALLBACK sites_proc(HWND h, UINT m, WPARAM w, LPARAM l)
     }
     case WM_COMMAND: {
         int id = LOWORD(w), code = HIWORD(w);
+        if (id == IDC_HOST && code == EN_CHANGE) sm_buttons(h);
         switch (id) {
         case IDC_SITELIST:
             if (code == LBN_SELCHANGE) {
@@ -633,7 +649,7 @@ static INT_PTR CALLBACK sites_proc(HWND h, UINT m, WPARAM w, LPARAM l)
         }
         case IDC_SITEDISC:                  /* afbryd alle åbne forbindelser – dialogen bliver stående */
             ui_disconnect_all();
-            EnableWindow(GetDlgItem(h, IDC_SITEDISC), ui_remote_count() > 0);
+            sm_buttons(h);
             if (!ui_remote_count()) SetFocus(GetDlgItem(h, IDOK));
             return TRUE;
         case IDC_SITEEXP:
@@ -904,7 +920,7 @@ static const int C_VIEW[] = {IDC_S_VL1, IDC_S_THEME, IDC_S_THEMEEDIT, IDC_S_ACCL
 static const int C_SOUND[] = {IDC_S_SND0, IDC_S_SND1, IDC_S_SND2, IDC_S_SND3, IDC_S_SND4, IDC_S_SNDP0, IDC_S_SNDP1, IDC_S_SNDP2,
                               IDC_S_SNDP3, IDC_S_SNDP4, IDC_S_SNDNOTE, IDC_S_SNDWIN, IDC_S_VOLL, IDC_S_VOL, 0};
 static const int C_FEAT[] = {IDC_S_FNOTIFY, IDC_S_FN1, IDC_S_FTABS, IDC_S_FN2, IDC_S_FFAV, IDC_S_FN3, IDC_S_FQV, IDC_S_FN4, IDC_S_FN5, 0};
-static const int C_TBAR[] = {IDC_S_TBON, IDC_S_TBSIZEL, IDC_S_TBSIZE, IDC_S_TBTEXT, IDC_S_TBLISTL, IDC_S_TBLIST, IDC_S_TBUP,
+static const int C_TBAR[] = {IDC_S_TBON, IDC_S_TBSIZEL, IDC_S_TBSIZE, IDC_S_TBCOLL, IDC_S_TBCOLOR, IDC_S_TBTEXT, IDC_S_TBLISTL, IDC_S_TBLIST, IDC_S_TBUP,
                              IDC_S_TBDOWN, IDC_S_TBREN, IDC_S_TBDEL, IDC_S_TBADD, IDC_S_TBRESET, IDC_S_TBLOCK, IDC_S_TBBLOCK, IDC_S_TBNOTE, 0};
 static const int C_LANG[] = {IDC_S_LL1, IDC_S_LANG, IDC_S_LL2, IDC_S_DATEFMT, IDC_S_LL3, 0};
 static const int C_SEC[] = {IDC_S_SECSCORE, IDC_S_SECLIST, IDC_S_SECREC, 0};
@@ -924,12 +940,14 @@ static const int C_BACK[] = {IDC_S_BKAUTO, IDC_S_BKLIST, IDC_S_BKNOW, IDC_S_BKRE
 static const int C_UPD[] = {IDC_S_UPDATE, IDC_S_UPNOW, IDC_S_UPVER, 0};
 static const int C_ORG[] = {IDC_S_ORGSTAT, IDC_S_DEFL, IDC_S_DEFFILE, IDC_S_DEFBROWSE, IDC_S_DEFNOTE, IDC_S_DEFMAKE, 0};
 static const int C_DICT[] = {IDC_S_ORDLIST, IDC_S_ORDTEXT, 0};
+static const int C_WELCOME[] = {IDC_S_WELCOME, 0};
 static const int C_DON[] = {IDC_S_DL1, IDC_S_DL2, IDC_S_DONATE, IDC_S_DL3, 0};
 
-enum { N_GEN, N_FILES, N_START, N_VIEW, N_LANG, N_SOUND, N_FEAT, N_TBAR, N_SEC, N_CRYPT, N_PASS, N_PROT, N_PERM, N_LOG, N_CON, N_TIME, N_SPEED,
+enum { N_WELCOME, N_GEN, N_FILES, N_START, N_VIEW, N_LANG, N_SOUND, N_FEAT, N_TBAR, N_SEC, N_CRYPT, N_PASS, N_PROT, N_PERM, N_LOG, N_CON, N_TIME, N_SPEED,
        N_SYS, N_DATA, N_BACK, N_UPD, N_ORG, N_DICT, N_DON };
 typedef struct { int sub, siid; const wchar_t *name, *title, *desc; const int *ctl; } SetNode;
 static const SetNode NODES[] = {
+    {0, SIID_INFO, L"Velkommen", L"Velkommen til OneSFTP ...", L"", C_WELCOME},
     {0, SIID_SETTINGS, L"Generelt", NULL, L"Grundindstillinger for, hvordan OneSFTP arbejder med dine filer. Vælg et punkt i menuen for at ændre det.", C_GEN},
     {1, SIID_DOCNOASSOC, L"Filer og editor", NULL, L"Hvilket program F4 åbner filer i, og hvad OneSFTP spørger om, før noget slettes eller overskrives.", C_FILES},
     {1, SIID_FOLDER, L"Startmapper", NULL, L"Den mappe, hvert panel viser, når OneSFTP starter.", C_START},
@@ -1246,9 +1264,10 @@ static void settings_build(HWND h)
     SendMessageW(pane, WM_SETFONT, (WPARAM)font, FALSE);
     RECT org = {7, 26, 0, 0};                        /* felterne i .rc står, som om ruden lå her */
     MapDialogRect(h, &org);
+    int ovMoved = 0;
     for (int pg = -1; pg < NNODE; pg++)
         for (const int *p = pg < 0 ? C_COMMON : NODES[pg].ctl; *p; p++) {
-            if (pg > 0 && (*p == IDC_S_OVTEXT)) continue;        /* fælles for flere oversigter: flyttes kun én gang */
+            if (*p == IDC_S_OVTEXT && ovMoved++) continue;      /* fælles for flere oversigter: flyttes kun én gang */
             HWND c = GetDlgItem(h, *p);
             if (!c) continue;
             RECT r;
@@ -1762,6 +1781,7 @@ static void tb_page_fill(HWND h)
     CheckDlgButton(s, IDC_S_TBLOCK, g_set.tbLocked);
     CheckDlgButton(s, IDC_S_TBBLOCK, g_set.tbBlockPrograms);
     SendDlgItemMessageW(s, IDC_S_TBSIZE, CB_SETCURSEL, (WPARAM)(g_set.tbSize >= 0 && g_set.tbSize <= 2 ? g_set.tbSize : 1), 0);
+    SendDlgItemMessageW(s, IDC_S_TBCOLOR, CB_SETCURSEL, (WPARAM)(g_set.tbColor ? 0 : 1), 0);
     tb_page_list(h, 0);
     tb_page_enable(h);
 }
@@ -1775,6 +1795,8 @@ static void tb_page_apply(HWND h)
     g_set.tbBlockPrograms = IsDlgButtonChecked(s, IDC_S_TBBLOCK) == BST_CHECKED;
     int sz = (int)SendDlgItemMessageW(s, IDC_S_TBSIZE, CB_GETCURSEL, 0, 0);
     if (sz >= 0 && sz <= 2) g_set.tbSize = sz;
+    int col = (int)SendDlgItemMessageW(s, IDC_S_TBCOLOR, CB_GETCURSEL, 0, 0);
+    if (col >= 0) g_set.tbColor = col == 0;
     if (s_tbDirty || g_set.tbInit || g_set.toolbar) {
         for (int i = 0; i < TB_MAX; i++) {
             if (i < s_tbN) wcpy(g_set.tbItem[i], s_tb[i], TB_LINE);
@@ -2232,6 +2254,7 @@ static INT_PTR CALLBACK settings_proc(HWND h, UINT m, WPARAM w, LPARAM l)
             {IDC_S_TLSVER, {L"TLS 1.2 og 1.3 (anbefalet)", L"Kun TLS 1.3 (strengest)", L"Kun TLS 1.2 (kompatibilitet)", NULL}},
             {IDC_S_EXEDL, {L"Tillad", L"Advar før download (anbefalet)", L"Bloker", NULL}},
             {IDC_S_TBSIZE, {L"Lille", L"Mellem", L"Stor", NULL}},
+            {IDC_S_TBCOLOR, {L"Farve", L"Sort/hvid", NULL, NULL}},
             {IDC_S_DDMODE, {L"AppData – kun denne Windows-bruger (standard)", L"Ved siden af programmet (bærbar, fx USB-stik)",
                             L"En mappe, du vælger (fx dit netværksdrev)", NULL}},
         };

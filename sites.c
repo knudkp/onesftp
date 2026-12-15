@@ -724,6 +724,7 @@ void settings_load(void)
     g_set.tbSize = gpi(S, L"ToolbarSize", 1, ini);
     if (g_set.tbSize < 0 || g_set.tbSize > 2) g_set.tbSize = 1;
     g_set.tbText = gpi(S, L"ToolbarText", 0, ini) != 0;
+    g_set.tbColor = gpi(S, L"ToolbarColor", 0, ini) != 0;
     g_set.tbLocked = gpi(S, L"ToolbarLocked", 0, ini) != 0;
     g_set.tbBlockPrograms = gpi(S, L"ToolbarBlockPrograms", 0, ini) != 0;
     g_set.tbInit = GetPrivateProfileIntW(S, L"ToolbarInit", 0, ini) != 0;
@@ -933,6 +934,7 @@ void settings_write(const wchar_t *ini, int portable)
     wint(L"Toolbar", g_set.toolbar, ini);
     wint(L"ToolbarSize", g_set.tbSize, ini);
     wint(L"ToolbarText", g_set.tbText, ini);
+    wint(L"ToolbarColor", g_set.tbColor, ini);
     wint(L"ToolbarLocked", g_set.tbLocked, ini);
     wint(L"ToolbarBlockPrograms", g_set.tbBlockPrograms, ini);
     wint(L"ToolbarInit", g_set.tbInit, ini);
