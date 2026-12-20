@@ -40,8 +40,8 @@
 #include "resource.h"
 
 #define APP_NAME   L"OneSFTP"
-#define APP_VER    L"1.9.0"
-#define APP_VER_A  "1.9.0"
+#define APP_VER    L"1.9.1"
+#define APP_VER_A  "1.9.1"
 #define SSH2_COMMIT "5a3462b"            /* libssh2-commit (master 2026-12-03) – skal passe med byg.sh */
 
 typedef unsigned long long u64;
@@ -153,7 +153,7 @@ typedef struct Settings {
     int redDisconnect;             /* Afbryd forbindelse-menupunkt og -knap i rødt */
     int colw[2][8];
     int colmask[2];                         /* synlige kolonner (bit pr. kolonne) */
-    int colorder[2][8];                     /* kolonnernes rækkefølge (logiske id'er), -1 = slut */
+    int colorder[2][9];                     /* kolonnernes rækkefølge (logiske id'er 0-7), -1 = slut */
     int rememberPos;
     int startMode[2];                       /* 0 sidst brugte mappe, 1 fast mappe */
     wchar_t startDir[2][MAX_PATH];

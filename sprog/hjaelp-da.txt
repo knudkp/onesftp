@@ -73,8 +73,8 @@ TRÆK OG SLIP
 
 MARKERING (røde filer)
   Insert / Mellemrum   Marker og gå ned     Shift+Pil  Marker og flyt
-  Ctrl+klik            Marker med musen
-  Num +  / Num -       Marker / fjern markering efter mønster (*.php;*.css)
+  Ctrl+klik            Marker med musen     Shift+klik  Marker fra markøren hertil
+  Num +  / Num -       Marker / fjern markering efter mønster (*.php;*.css) – filer og mapper
   Num *                Invertér            Ctrl+A  Marker alle
   Ctrl+Num -           Fjern alle markeringer
   Shift+F2             Sammenlign mapper (marker nyere/manglende filer)

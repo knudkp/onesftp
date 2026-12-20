@@ -743,12 +743,12 @@ void settings_load(void)
         _snwprintf(k, 24, L"StartDir%d", i);
         gps(S, k, L"", g_set.startDir[i], MAX_PATH, ini);
         _snwprintf(k, 24, L"Cols%d", i);
-        g_set.colmask[i] = gpi(S, k, 0x7F, ini);      /* alle kolonner */
+        g_set.colmask[i] = gpi(S, k, 0xFF, ini);      /* alle kolonner */
         _snwprintf(k, 24, L"ColOrder%d", i);
         wchar_t ord[64];
-        gps(S, k, L"0,1,2,3,4,5,6", ord, 64, ini);
+        gps(S, k, L"0,1,7,2,3,4,5,6", ord, 64, ini);      /* 7 = Type, som standard efter Størrelse */
         int c = 0;
-        for (wchar_t *p = ord; *p && c < 7; ) {
+        for (wchar_t *p = ord; *p && c < 8; ) {
             g_set.colorder[i][c++] = _wtoi(p);
             while (*p && *p != L',') p++;
             if (*p) p++;
@@ -757,11 +757,24 @@ void settings_load(void)
         int seen = 0, okord = 1;                           /* ugyldig rækkefølge (fx fra en importeret fil): nulstil */
         for (int k = 0; k < c; k++) {
             int v = g_set.colorder[i][k];
-            if (v < 0 || v > 6 || (seen & (1 << v))) okord = 0;
+            if (v < 0 || v > 7 || (seen & (1 << v))) okord = 0;
             else seen |= 1 << v;
         }
-        if (!okord) { for (int k = 0; k < 7; k++) g_set.colorder[i][k] = k; g_set.colorder[i][7] = -1; }
-        g_set.colmask[i] = (g_set.colmask[i] & 0x7F) | 1;  /* navnekolonnen kan ikke skjules */
+        static const int std[8] = {0, 1, 7, 2, 3, 4, 5, 6};
+        if (!okord) { for (int k = 0; k < 8; k++) g_set.colorder[i][k] = std[k]; g_set.colorder[i][8] = -1; }
+        else if (!(seen & 0x80)) {
+            /* indstillinger fra før 1.9.1 (uden kolonnen Type): sæt Type ind efter Størrelse og vis den */
+            int o[9], n = 0;
+            for (int k = 0; k < c; k++) {
+                o[n++] = g_set.colorder[i][k];
+                if (g_set.colorder[i][k] == 1) o[n++] = 7;
+            }
+            if (n == c) o[n++] = 7;
+            for (int k = 0; k < n; k++) g_set.colorder[i][k] = o[k];
+            g_set.colorder[i][n] = -1;
+            g_set.colmask[i] |= 0x80;
+        }
+        g_set.colmask[i] = (g_set.colmask[i] & 0xFF) | 1;  /* navnekolonnen kan ikke skjules */
     }
     const wchar_t *Z = L"Security";
     g_set.strongCrypto = gpi(Z, L"StrongCrypto", 1, ini);
@@ -801,7 +814,7 @@ void settings_load(void)
     gps(Z, L"UploadDirPerm", L"755", pb, 16, ini);
     g_set.upDirPerm = (unsigned)wcstoul(pb, NULL, 8) & 07777;
     for (int p = 0; p < 2; p++)
-        for (int i = 0; i < 7; i++) {
+        for (int i = 0; i < 8; i++) {
             wchar_t k[16];
             _snwprintf(k, 16, L"Col%d%d", p, i);
             g_set.colw[p][i] = gpi(S, k, 0, ini);
@@ -952,7 +965,7 @@ void settings_write(const wchar_t *ini, int portable)
         WritePrivateProfileStringW(L"Settings", k, g_set.startDir[i], ini);
         _snwprintf(k, 24, L"Cols%d", i);
         wint(k, g_set.colmask[i], ini);
-        for (int c = 0; c < 7 && g_set.colorder[i][c] >= 0; c++) {
+        for (int c = 0; c < 8 && g_set.colorder[i][c] >= 0; c++) {
             wchar_t b[8];
             _snwprintf(b, 8, c ? L",%d" : L"%d", g_set.colorder[i][c]);
             wcscat(ord, b);
@@ -1004,7 +1017,7 @@ void settings_write(const wchar_t *ini, int portable)
     _snwprintf(pb, 16, L"%o", g_set.upDirPerm);
     WritePrivateProfileStringW(Z, L"UploadDirPerm", pb, ini);
     for (int p = 0; p < 2; p++)
-        for (int i = 0; i < 7; i++) {
+        for (int i = 0; i < 8; i++) {
             wchar_t k[16];
             _snwprintf(k, 16, L"Col%d%d", p, i);
             wint(k, g_set.colw[p][i], ini);

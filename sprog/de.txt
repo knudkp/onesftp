@@ -1616,3 +1616,11 @@
 "Tak, fordi du bruger OneSFTP" = "Danke, dass Sie OneSFTP verwenden"
 "Jeg byggede OneSFTP, fordi jeg manglede en hurtig filklient. Brugerfladen er inspireret af andre kendte klienter – deres gode idéer har jeg forsøgt at bygge videre på.\n\nKom godt i gang:\n•   Ctrl+N  –  opret og åbn forbindelser i Site Manager\n•   F5 kopiér   ·   F6 flyt   ·   F8 slet\n•   F1  –  alle genveje og hjælp\n\nGod fornøjelse!\nKnud" = "Ich habe OneSFTP entwickelt, weil mir ein schneller Dateiclient gefehlt hat. Die Oberfläche ist von anderen bekannten Clients inspiriert – auf ihren guten Ideen habe ich aufzubauen versucht.\n\nErste Schritte:\n•   Strg+N  –  Verbindungen im Site Manager anlegen und öffnen\n•   F5 kopieren   ·   F6 verschieben   ·   F8 löschen\n•   F1  –  alle Tastenkürzel und Hilfe\n\nViel Freude!\nKnud"
 "Velkommen til OneSFTP" = "Willkommen bei OneSFTP"
+
+# 1.9.1
+"Mappe (link)" = "Ordner (Link)"
+"Link" = "Verknüpfung"
+"%s-fil" = "%s-Datei"
+"Type" = "Typ"
+"Kun &nyere (alle)" = "Nur &neuere (alle)"
+"&Genoptag" = "&Fortsetzen"

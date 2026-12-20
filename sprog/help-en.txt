@@ -73,8 +73,8 @@ DRAG AND DROP
 
 MARKING (red files)
   Insert / Space       Mark and move down   Shift+Arrow  Mark and move
-  Ctrl+click           Mark with the mouse
-  Num +  / Num -       Mark / unmark by pattern (*.php;*.css)
+  Ctrl+click           Mark with the mouse  Shift+click  Mark from the cursor to here
+  Num +  / Num -       Mark / unmark by pattern (*.php;*.css) – files and folders
   Num *                Invert              Ctrl+A  Mark all
   Ctrl+Num -           Unmark all
   Shift+F2             Compare folders (marks newer/missing files)

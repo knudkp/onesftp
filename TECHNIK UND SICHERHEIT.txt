@@ -1,4 +1,4 @@
-OneSFTP 1.9.0 – Technik und Sicherheit
+OneSFTP 1.9.1 – Technik und Sicherheit
 ======================================
 Für alle, die genau wissen möchten, was das Programm kann, was es tut
 und wie es Sie schützt. Derselbe Text steht im Programm unter

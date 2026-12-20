@@ -367,6 +367,9 @@
 #define IDC_G_BAR1         282
 #define IDC_G_BAR2         283
 #define IDC_G_STAT         284
+#define IDC_G_ASKH         285      /* spørgsmål i fremskridtsvinduet: overskrift */
+#define IDC_G_ASKT         286      /*   tekst */
+#define IDC_G_B0           293      /*   knapper 293-299 */
 
 /* Synkronisering */
 #define IDC_Y_TEXT         290

@@ -37,6 +37,7 @@ typedef struct Panel {
     int sortCol, sortDesc;
     char localPath[1024];
     int vis[8], nvis;          /* kolonne-indeks -> logisk kolonne */
+    int curItem, prevItem;     /* markørens række nu og før (til Shift+klik) */
     ArcFrame stk[4];           /* arkiver: hvor vi kom fra */
     int depth;                 /* antal arkiver, panelet er inde i */
 } Panel;
@@ -510,7 +511,8 @@ static void start_job(Job *j)
     else if (j->type == J_COPY || j->type == J_SYNCRUN) {
         wchar_t t[1200];
         panel_label(&P[j->other], t, 1200);
-        if (j->type == J_COPY && j->src == j->dst) panel_label(&P[j->panel], t, 1200);
+        if (j->type == J_COPY && j->dstdir[0] && j->dst && j->dst->islocal) u2wb(j->dstdir, t, 1200);   /* den faktiske målmappe */
+        else if (j->type == J_COPY && j->src == j->dst) panel_label(&P[j->panel], t, 1200);
         _snwprintf(op, 600, L"%s til: %s", job_name(j), t);
     } else _snwprintf(op, 600, L"%s ...", job_name(j));
     op[599] = 0;
@@ -658,9 +660,17 @@ static void prog_update(void)
     sb_text(1, s2);
 }
 
+/* Spørgsmål (filen findes allerede / fejl) vises INDE i fremskridtsvinduet – ét samlet vindue */
+static int g_pqOn, g_pqAns, g_pqCancel, g_pqVal[7];
+
 static INT_PTR CALLBACK prog_proc(HWND h, UINT m, WPARAM w, LPARAM l)
 {
     (void)l;
+    if (g_pqOn && m == WM_COMMAND && HIWORD(w) == BN_CLICKED) {
+        int id = LOWORD(w);
+        if (id >= IDC_G_B0 && id < IDC_G_B0 + 7) { g_pqAns = g_pqVal[id - IDC_G_B0]; return TRUE; }
+        if (id == IDCANCEL) { g_pqAns = g_pqCancel; return TRUE; }          /* Esc / luk-kryds */
+    }
     if (m == WM_COMMAND && LOWORD(w) == IDCANCEL) {
         InterlockedExchange(&g_cancel, 1);
         SetDlgItemTextW(h, IDCANCEL, L"Afbryder ...");
@@ -669,6 +679,93 @@ static INT_PTR CALLBACK prog_proc(HWND h, UINT m, WPARAM w, LPARAM l)
     }
     if (m == WM_INITDIALOG) return TRUE;
     return FALSE;
+}
+
+static void prog_center(void)
+{
+    RECT r, mr;
+    GetWindowRect(g_hProg, &r);
+    GetWindowRect(g_hwndMain, &mr);
+    SetWindowPos(g_hProg, HWND_TOP, mr.left + ((mr.right - mr.left) - (r.right - r.left)) / 2,
+                 mr.top + ((mr.bottom - mr.top) - (r.bottom - r.top)) / 3, 0, 0, SWP_NOSIZE);
+}
+
+static int prog_ask(int kind, const wchar_t *text)
+{
+    static const struct { int val; const wchar_t *t; } OW[7] = {
+        {OW_YES, L"&Overskriv"}, {OW_ALL, L"Overskriv &alle"}, {OW_NEWER, L"Kun &nyere (alle)"}, {OW_RESUME, L"&Genoptag"},
+        {OW_NO, L"&Spring over"}, {OW_NONE, L"Spring a&lle over"}, {OW_CANCEL, L"Annullér"}};
+    static const struct { int val; const wchar_t *t; } ER[4] = {
+        {ER_RETRY, L"&Prøv igen"}, {ER_SKIP, L"&Spring over"}, {ER_SKIPALL, L"Spring &alle fejl over"}, {ER_CANCEL, L"Annullér"}};
+    HWND d = g_hProg;
+    int n = kind == ASK_OVERWRITE ? 7 : 4;
+    for (int i = 0; i < 7; i++) {
+        HWND b = GetDlgItem(d, IDC_G_B0 + i);
+        if (i < n) {
+            g_pqVal[i] = kind == ASK_OVERWRITE ? OW[i].val : ER[i].val;
+            SetWindowTextW(b, kind == ASK_OVERWRITE ? OW[i].t : ER[i].t);
+        }
+        ShowWindow(b, i < n ? SW_SHOW : SW_HIDE);
+    }
+    g_pqCancel = kind == ASK_OVERWRITE ? OW_CANCEL : ER_CANCEL;
+    /* overskrift = første linje, resten under (oversat som helhed først, så sammensatte tekster genkendes) */
+    wchar_t *tr = tr_text(text), *buf = _wcsdup(tr ? tr : text);
+    free(tr);
+    const wchar_t *head = buf, *body = L"";
+    wchar_t *nl = wcschr(buf, L'\n');
+    if (nl) {
+        *nl = 0;
+        body = nl + 1;
+        while (*body == L'\n') body++;
+        size_t hl = wcslen(buf);
+        if (hl && buf[hl - 1] == L':') buf[hl - 1] = 0;
+    } else { head = kind == ASK_ERROR ? TR(L"Der opstod en fejl") : TR(L"Filen findes allerede"); body = buf; }
+    lang_set_raw_text(GetDlgItem(d, IDC_G_ASKH), head);
+    lang_set_raw_text(GetDlgItem(d, IDC_G_ASKT), body);
+    static HFONT bold;
+    if (!bold) {
+        LOGFONTW lf;
+        HFONT f = (HFONT)SendMessageW(d, WM_GETFONT, 0, 0);
+        if (f && GetObjectW(f, sizeof lf, &lf)) { lf.lfWeight = FW_BOLD; bold = CreateFontIndirectW(&lf); }
+    }
+    if (bold) SendDlgItemMessageW(d, IDC_G_ASKH, WM_SETFONT, (WPARAM)bold, TRUE);
+    ShowWindow(GetDlgItem(d, IDCANCEL), SW_HIDE);
+    ShowWindow(GetDlgItem(d, IDC_G_ASKH), SW_SHOW);
+    ShowWindow(GetDlgItem(d, IDC_G_ASKT), SW_SHOW);
+    /* gør vinduet højere (dialogenheder 102 -> 186; med én knaprække 167) */
+    RECT r0, ru = {0, 0, 0, kind == ASK_OVERWRITE ? 186 - 102 : 167 - 102};
+    GetWindowRect(d, &r0);
+    MapDialogRect(d, &ru);
+    SetWindowPos(d, NULL, 0, 0, r0.right - r0.left, r0.bottom - r0.top + ru.bottom, SWP_NOMOVE | SWP_NOZORDER);
+    if (!IsWindowVisible(d)) {               /* spørgsmålet kom før fremskridtsvinduet: vis det nu */
+        prog_center();
+        EnableWindow(g_hwndMain, FALSE);
+        ShowWindow(d, SW_SHOW);
+    }
+    SetForegroundWindow(d);
+    SendMessageW(d, DM_SETDEFID, IDC_G_B0, 0);
+    SetFocus(GetDlgItem(d, IDC_G_B0));
+    MessageBeep(MB_ICONQUESTION);
+    g_pqAns = -1;
+    g_pqOn = 1;
+    MSG msg;
+    while (g_pqAns < 0) {
+        int gm = GetMessageW(&msg, NULL, 0, 0);
+        if (gm <= 0) { if (gm == 0) PostQuitMessage((int)msg.wParam); g_pqAns = g_pqCancel; break; }
+        if (IsDialogMessageW(d, &msg)) continue;
+        TranslateMessage(&msg);
+        DispatchMessageW(&msg);
+    }
+    g_pqOn = 0;
+    int ans = g_pqAns;
+    for (int i = 0; i < 7; i++) ShowWindow(GetDlgItem(d, IDC_G_B0 + i), SW_HIDE);
+    ShowWindow(GetDlgItem(d, IDC_G_ASKH), SW_HIDE);
+    ShowWindow(GetDlgItem(d, IDC_G_ASKT), SW_HIDE);
+    ShowWindow(GetDlgItem(d, IDCANCEL), SW_SHOW);
+    SendMessageW(d, DM_SETDEFID, IDCANCEL, 0);
+    SetWindowPos(d, NULL, 0, 0, r0.right - r0.left, r0.bottom - r0.top, SWP_NOMOVE | SWP_NOZORDER);
+    free(buf);
+    return ans;
 }
 
 static void update_status(void)
@@ -1737,7 +1834,7 @@ static void cmd_select(int mode)   /* 1 marker gruppe, 2 fjern gruppe, 3 alle, 4
         if (!dlg_input(g_hwndMain, mode == 1 ? L"Marker" : L"Fjern markering",
                        L"Filnavnsmønster (fx *.php;*.html):", spec, 256, 0)) return;
         for (int i = 0; i < p->files.n; i++)
-            if (!p->files.v[i].isdir && match_spec(p->files.v[i].name, spec)) p->marks[i] = mode == 1;
+            if (match_spec(p->files.v[i].name, spec)) p->marks[i] = mode == 1;    /* filer OG mapper (som Total Commander) */
     } else {
         for (int i = 0; i < p->files.n; i++)
             p->marks[i] = mode == 3 ? 1 : mode == 4 ? 0 : (unsigned char)!p->marks[i];
@@ -4117,35 +4214,70 @@ static void layout(void)
     for (int i = 0; i < 8; i++) MoveWindow(g_hFbar[i], gap / 2 + i * bw, r.bottom - sh - fh, bw - S(2), fh - S(3), TRUE);
 }
 
-static const wchar_t *COLNAME[7] = {L"Navn", L"Størrelse", L"Ændret", L"Rettigheder", L"Attributter", L"Ejer", L"Gruppe"};
-static const int COLDEF[7] = {230, 80, 110, 76, 62, 70, 70};
+/* logiske kolonner – numrene er gemt i settings.ini, så Type (nyest) har nr. 7, men vises som standard efter Størrelse */
+#define NCOL 8
+static const wchar_t *COLNAME[NCOL] = {L"Navn", L"Størrelse", L"Ændret", L"Rettigheder", L"Attributter", L"Ejer", L"Gruppe", L"Type"};
+static const int COLDEF[NCOL] = {230, 80, 110, 76, 62, 70, 70, 110};
+static const int COLSTD[NCOL] = {0, 1, 7, 2, 3, 4, 5, 6};     /* standardrækkefølgen */
+
+/* "Type" for en fil: Windows' typenavn ud fra endelsen (kun navnet bruges – filen åbnes ikke), gemt pr. endelse */
+static void type_text(const RFile *f, wchar_t *out, int cap)
+{
+    if (f->isdir) { wcpy(out, f->islink ? TR(L"Mappe (link)") : TR(L"Mappe"), cap); return; }
+    const char *dot = strrchr(f->name, '.');
+    if (!dot || dot == f->name || !dot[1] || strlen(dot) > 16) { wcpy(out, f->islink ? TR(L"Link") : TR(L"Fil"), cap); return; }
+    static struct { char ext[17]; wchar_t name[80]; } cache[128];
+    static int ncache, next;
+    for (int i = 0; i < ncache; i++)
+        if (!_stricmp(cache[i].ext, dot)) { wcpy(out, cache[i].name, cap); return; }
+    wchar_t fake[24], *w = u2w(dot);
+    _snwprintf(fake, 24, L"x%s", w);
+    fake[23] = 0;
+    free(w);
+    SHFILEINFOW sfi;
+    memset(&sfi, 0, sizeof sfi);
+    wchar_t nm[80];
+    if (SHGetFileInfoW(fake, FILE_ATTRIBUTE_NORMAL, &sfi, sizeof sfi, SHGFI_TYPENAME | SHGFI_USEFILEATTRIBUTES) && sfi.szTypeName[0])
+        wcpy(nm, sfi.szTypeName, 80);
+    else {
+        wchar_t *u = u2w(dot + 1);
+        CharUpperW(u);
+        _snwprintf(nm, 80, TR(L"%s-fil"), u);
+        nm[79] = 0;
+        free(u);
+    }
+    int k = ncache < 128 ? ncache++ : (next++ & 127);
+    scpy(cache[k].ext, dot, sizeof cache[k].ext);
+    wcpy(cache[k].name, nm, 80);
+    wcpy(out, nm, cap);
+}
 
 static void save_columns(Panel *p)
 {
     if (!p->nvis) return;
     for (int i = 0; i < p->nvis; i++) g_set.colw[p->id][p->vis[i]] = ListView_GetColumnWidth(p->hList, i);
-    int ord[8], o = 0, out[8];
+    int ord[NCOL + 1], o = 0, out[NCOL + 1];
     ListView_GetColumnOrderArray(p->hList, p->nvis, ord);
     for (int k = 0; k < p->nvis; k++) out[o++] = p->vis[ord[k]];
-    for (int k = 0; k < 7 && g_set.colorder[p->id][k] >= 0; k++) {     /* skjulte beholder deres plads bagerst */
+    for (int k = 0; k < NCOL && g_set.colorder[p->id][k] >= 0; k++) {     /* skjulte beholder deres plads */
         int c = g_set.colorder[p->id][k], have = 0;
         for (int m = 0; m < o; m++) have |= out[m] == c;
-        if (!have && o < 7) out[o++] = c;
+        if (!have && o < NCOL) out[o++] = c;
     }
-    for (int c = 0; c < 7; c++) {
+    for (int c = 0; c < NCOL; c++) {
         int have = 0;
         for (int m = 0; m < o; m++) have |= out[m] == c;
-        if (!have && o < 7) out[o++] = c;
+        if (!have && o < NCOL) out[o++] = c;
     }
-    for (int k = 0; k < 7; k++) g_set.colorder[p->id][k] = out[k];
-    g_set.colorder[p->id][7] = -1;
+    for (int k = 0; k < NCOL; k++) g_set.colorder[p->id][k] = out[k];
+    g_set.colorder[p->id][NCOL] = -1;
 }
 
 static void rebuild_columns(Panel *p)
 {
     while (ListView_DeleteColumn(p->hList, 0)) ;
     p->nvis = 0;
-    for (int c = 0; c < 7; c++) {
+    for (int c = 0; c < NCOL; c++) {
         if (c && !(g_set.colmask[p->id] & (1 << c))) continue;
         LVCOLUMNW col;
         memset(&col, 0, sizeof col);
@@ -4157,8 +4289,8 @@ static void rebuild_columns(Panel *p)
         ListView_InsertColumn(p->hList, p->nvis, &col);
         p->vis[p->nvis++] = c;
     }
-    int ord[8], n = 0;
-    for (int k = 0; k < 7 && g_set.colorder[p->id][k] >= 0; k++)
+    int ord[NCOL + 1], n = 0;
+    for (int k = 0; k < NCOL && g_set.colorder[p->id][k] >= 0; k++)
         for (int i = 0; i < p->nvis; i++)
             if (p->vis[i] == g_set.colorder[p->id][k]) {
                 int dup = 0;
@@ -4179,8 +4311,10 @@ static void column_menu(Panel *p)
 {
     if (GetTickCount() - g_colMenuTick < 400) return;
     HMENU m = CreatePopupMenu();
-    for (int c = 0; c < 7; c++)
+    for (int k = 0; k < NCOL; k++) {
+        int c = COLSTD[k];                        /* i standardrækkefølgen, så Type står ved Størrelse */
         AppendMenuW(m, MF_STRING | (c == 0 ? MF_GRAYED : 0) | ((c == 0 || (g_set.colmask[p->id] & (1 << c))) ? MF_CHECKED : 0), 100 + c, COLNAME[c]);
+    }
     AppendMenuW(m, MF_SEPARATOR, 0, NULL);
     AppendMenuW(m, MF_STRING, 200, L"Standard (alle kolonner)");
     POINT pt;
@@ -4191,8 +4325,9 @@ static void column_menu(Panel *p)
     if (!r) return;
     save_columns(p);
     if (r == 200) {
-        g_set.colmask[p->id] = 0x7F;
-        for (int c = 0; c < 7; c++) { g_set.colorder[p->id][c] = c; g_set.colw[p->id][c] = 0; }
+        g_set.colmask[p->id] = 0xFF;
+        for (int c = 0; c < NCOL; c++) { g_set.colorder[p->id][c] = COLSTD[c]; g_set.colw[p->id][c] = 0; }
+        g_set.colorder[p->id][NCOL] = -1;
     } else g_set.colmask[p->id] ^= 1 << (r - 100);
     int hadOwner = g_wantLocalOwner;
     rebuild_columns(p);
@@ -4347,6 +4482,10 @@ static LRESULT on_notify(NMHDR *nh)
     case LVN_ITEMCHANGED: {
         const NMLISTVIEW *lv = (const NMLISTVIEW *)nh;
         if (g_qvOn && side == g_active && ((lv->uNewState ^ lv->uOldState) & LVIS_FOCUSED)) qv_schedule();
+        if (lv->iItem >= 0 && (lv->uNewState & LVIS_FOCUSED) && !(lv->uOldState & LVIS_FOCUSED) && lv->iItem != p->curItem) {
+            p->prevItem = p->curItem;                 /* til Shift+klik */
+            p->curItem = lv->iItem;
+        }
         return 0;
     }
     case LVN_GETDISPINFOW: {
@@ -4368,7 +4507,7 @@ static LRESULT on_notify(NMHDR *nh)
             case 0: u2wb(f->name, it->pszText, it->cchTextMax); break;
             case 1:
                 if (p->conn->islocal && !p->path[0]) { if (f->size) { fmt_size_short(f->size, b, 64); wcpy(it->pszText, b, it->cchTextMax); } else it->pszText[0] = 0; }
-                else if (f->isdir) wcpy(it->pszText, TR(L"<MAPPE>"), it->cchTextMax);
+                else if (f->isdir) it->pszText[0] = 0;               /* mappe: står i kolonnen Type */
                 else { fmt_size(f->size, b, 64); wcpy(it->pszText, b, it->cchTextMax); }
                 break;
             case 2: fmt_time(f->mtime, b, 64); wcpy(it->pszText, b, it->cchTextMax); break;
@@ -4398,6 +4537,10 @@ static LRESULT on_notify(NMHDR *nh)
                 if (p->conn->islocal && !p->path[0]) drive_text_tr(it->pszText, it->cchTextMax);   /* drevtypen */
                 break;
             case 6: u2wb(f->group, it->pszText, it->cchTextMax); break;
+            case 7:
+                if (p->conn->islocal && !p->path[0]) { u2wb(f->owner, it->pszText, it->cchTextMax); drive_text_tr(it->pszText, it->cchTextMax); }
+                else type_text(f, it->pszText, it->cchTextMax);
+                break;
             }
         }
         return 0;
@@ -4453,6 +4596,16 @@ static LRESULT on_notify(NMHDR *nh)
         if (GetKeyState(VK_CONTROL) < 0 && ia->iItem >= 0) {
             int i = ia->iItem - p->hasParent;
             if (i >= 0 && i < p->files.n) { p->marks[i] = !p->marks[i]; ListView_RedrawItems(p->hList, ia->iItem, ia->iItem); panel_info(p); }
+        } else if (GetKeyState(VK_SHIFT) < 0 && ia->iItem >= 0 && p->prevItem >= 0) {
+            /* Shift+klik: markér alt fra den forrige markørplads til den klikkede (begge med) – som Total Commander */
+            int a = p->prevItem, b = ia->iItem;
+            if (a > b) { int t = a; a = b; b = t; }
+            for (int r = a; r <= b; r++) {
+                int i = r - p->hasParent;
+                if (i >= 0 && i < p->files.n) p->marks[i] = 1;
+            }
+            ListView_RedrawItems(p->hList, a, b);
+            panel_info(p);
         }
         return 0;
     }
@@ -4496,7 +4649,7 @@ static LRESULT on_notify(NMHDR *nh)
     case LVN_COLUMNCLICK: {
         NMLISTVIEW *lv = (NMLISTVIEW *)nh;
         set_active(side);
-        int map[7] = {0, 3, 2, 4, 5, 6, 7};
+        int map[NCOL] = {0, 3, 2, 4, 5, 6, 7, 1};     /* Type sorterer efter endelse */
         int logical = lv->iSubItem >= 0 && lv->iSubItem < p->nvis ? p->vis[lv->iSubItem] : 0;
         sort_by(map[logical]);
         return 0;
@@ -4902,23 +5055,10 @@ static LRESULT CALLBACK wnd_proc(HWND h, UINT m, WPARAM w, LPARAM l)
         return 0;
     case WM_APP_ASK: {
         struct { int kind; const wchar_t *text; int result; } *a = (void *)l;
-        if (IsWindowVisible(g_hProg) && (a->kind == ASK_OVERWRITE || a->kind == ASK_ERROR)) {
-            /* Ét samlet vindue: spørgsmålet overtager fremskridtsvinduets plads, titel og status,
-               så der ikke står to bokse oven i hinanden. Fremskridtet vises igen bagefter. */
-            wchar_t cap[128], op[600], st[400], foot[1100];
-            GetWindowTextW(g_hProg, cap, 128);
-            GetDlgItemTextW(g_hProg, IDC_G_OP, op, 600);
-            GetDlgItemTextW(g_hProg, IDC_G_STAT, st, 400);
-            _snwprintf(foot, 1100, L"%s%s%s", op, op[0] && st[0] ? L"\n" : L"", st);
-            foot[1099] = 0;
-            g_progAsking = 1;
-            ShowWindow(g_hProg, SW_HIDE);
-            a->result = ask_dialog_ex(h, a->kind, a->text, cap, foot);
-            g_progAsking = 0;
-            if (g_job && !scrlock_active()) {
-                EnableWindow(h, FALSE);                  /* dialogen har slået hovedvinduet til igen */
-                ShowWindow(g_hProg, SW_SHOW);
-            }
+        if (g_hProg && g_job && !g_pqOn && !scrlock_active() && (a->kind == ASK_OVERWRITE || a->kind == ASK_ERROR)) {
+            /* Ét samlet vindue: spørgsmålet vises nederst i selve fremskridtsvinduet (det bliver højere),
+               så kopieringen og "Filen findes allerede" er den samme boks. */
+            a->result = prog_ask(a->kind, a->text);
             return 0;
         }
         HWND owner = IsWindowVisible(g_hProg) ? g_hProg : h;
@@ -5353,6 +5493,29 @@ static int run_test(const wchar_t *url, const wchar_t *logpath)
     path_join(j->arg2, sizeof j->arg2, rdir, "data2.bin", '/');
     CHECK(!t_run(j), "omdøb data.bin -> data2.bin");
     job_free(j);
+    /* skjulte filer som .htaccess skal kunne omdøbes på alle slags servere – frem og tilbage */
+    j = job_new(J_RENAME);
+    j->src = c;
+    path_join(j->arg, sizeof j->arg, rdir, "data2.bin", '/');
+    path_join(j->arg2, sizeof j->arg2, rdir, ".htaccess", '/');
+    int hok = !t_run(j);
+    job_free(j);
+    {
+        int seen = 0;
+        j = job_new(J_LIST);
+        j->src = c;
+        scpy(j->arg, rdir, sizeof j->arg);
+        t_run(j);
+        for (int i = 0; i < j->list.n; i++) seen |= !strcmp(j->list.v[i].name, ".htaccess");
+        job_free(j);
+        j = job_new(J_RENAME);
+        j->src = c;
+        path_join(j->arg, sizeof j->arg, rdir, ".htaccess", '/');
+        path_join(j->arg2, sizeof j->arg2, rdir, "data2.bin", '/');
+        int back = !t_run(j);
+        job_free(j);
+        CHECK(hok && seen && back, "omdøb til .htaccess, vises i listen, og tilbage igen");
+    }
 
     if (c->ops->chmod) {
         j = job_new(J_CHMOD);
@@ -5722,7 +5885,7 @@ static int run_cfgtest(const wchar_t *logpath)
               wcsstr(sum, L"skrivbare for alle"), "advarer om sikkerhed, filen slår fra");
         cfg_import_file(f3, S | SI | H, NULL, sum, 1600);
         CHECK(g_set.theme == 0 && g_set.startMode[0] == 0 && g_set.sortCol[0] == 0 && g_set.colorder[0][0] == 0 &&
-              g_set.colorder[0][6] == 6, "ugyldige tal rettes til gyldige værdier");
+              g_set.colorder[0][2] == 7 && g_set.colorder[0][7] == 6, "ugyldige tal rettes til gyldige værdier");
         CHECK(!vault_enabled(), "[Vault] i en fil kan ikke sætte en master-adgangskode");
         CHECK(site_load(L"ok", &t) == 0 && t.port == 22 && site_load(L"ond", &t) != 0 && site_load(L"tom", &t) != 0,
               "ugyldige forbindelser springes over, ugyldig port rettes");

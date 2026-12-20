@@ -1,4 +1,4 @@
-OneSFTP 1.9.0 – TEKNIK OG SIKKERHED (FULD UDGAVE)
+OneSFTP 1.9.1 – TEKNIK OG SIKKERHED (FULD UDGAVE)
 =================================================
 Den fulde tekniske dokumentation af OneSFTP: hvordan programmet er bygget,
 hvad det gør på netværket og på din pc, og hvordan det beskytter dig.

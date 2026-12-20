@@ -76,8 +76,8 @@ ZIEHEN UND ABLEGEN
 
 MARKIEREN (rote Dateien)
   Einfg / Leertaste    Markieren und nach unten   Shift+Pfeil  Markieren und bewegen
-  Ctrl+Klick           Mit der Maus markieren
-  Num +  / Num -       Nach Muster markieren / Markierung aufheben (*.php;*.css)
+  Ctrl+Klick           Mit der Maus markieren  Shift+Klick  Vom Cursor bis hier markieren
+  Num +  / Num -       Nach Muster markieren / Markierung aufheben (*.php;*.css) – Dateien und Ordner
   Num *                Umkehren            Ctrl+A  Alle markieren
   Ctrl+Num -           Alle Markierungen aufheben
   Shift+F2             Ordner vergleichen (markiert neuere/fehlende Dateien)
