@@ -21,6 +21,11 @@ NYT I 1.9.1
   Windows' typenavn for filer (fx "Tekstdokument"). <MAPPE> står ikke
   længere i kolonnen Størrelse. Kolonnen kan slås fra med højreklik på
   kolonneoverskrifterne, og der sorteres efter endelse.
+- Filstørrelser kan vises som du vil (Indstillinger → Filer og editor):
+  automatisk (B, KB, MB, GB), præcist antal bytes eller fast KB, MB
+  eller GB – med 0, 1 eller 2 decimaler. Standard er automatisk med én
+  decimal, fx 575,9 MB. 1 KB = 1024 bytes som i Stifinder. Egenskaber
+  (F9) viser både det præcise tal og den korte størrelse.
 - Filen findes allerede / fejl under en overførsel: spørgsmålet vises nu
   nederst i selve fremskridtsvinduet, så kopiering og spørgsmål er én
   boks. Fremskridtsvinduet viser også den rigtige målmappe.

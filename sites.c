@@ -829,9 +829,13 @@ void settings_load(void)
     g_set.eventLog = gpi(Z, L"EventLog", 0, ini) != 0;
     g_set.autoBackup = gpi(S, L"AutoBackup", 1, ini) != 0;
     g_set.dateFormat = gpi(S, L"DateFormat", 0, ini);
+    g_set.sizeUnit = gpi(S, L"SizeUnit", 0, ini);
+    g_set.sizeDec = gpi(S, L"SizeDecimals", 1, ini);
 #define CLAMP(v, lo, hi, def) do { if ((v) < (lo) || (v) > (hi)) (v) = (def); } while (0)
     CLAMP(g_set.exeDownload, 0, 2, 1);
     CLAMP(g_set.dateFormat, 0, 2, 0);
+    CLAMP(g_set.sizeUnit, 0, 4, 0);
+    CLAMP(g_set.sizeDec, 0, 2, 1);
     CLAMP(g_set.splitPm, 150, 850, 500);
     CLAMP(g_set.theme, 0, 3, 0);
     CLAMP(g_set.upPermMode, 0, 2, 0);
@@ -1009,6 +1013,8 @@ void settings_write(const wchar_t *ini, int portable)
 #undef WZ
     wint(L"AutoBackup", g_set.autoBackup, ini);
     wint(L"DateFormat", g_set.dateFormat, ini);
+    wint(L"SizeUnit", g_set.sizeUnit, ini);
+    wint(L"SizeDecimals", g_set.sizeDec, ini);
     if (!portable && !policy_locked(L"DefaultsFile"))
         WritePrivateProfileStringW(L"System", L"DefaultsFile", g_set.defaultsFile[0] ? g_set.defaultsFile : NULL, ini);
     wchar_t pb[16];

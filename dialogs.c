@@ -912,7 +912,7 @@ int lock_screen(HWND owner)
 /* Hvert punkt i menutræet er én side. Gruppepunkterne (Generelt, Sikkerhed, Forbindelse, System) er oversigter;
    underpunkterne viser kun deres egne felter. */
 static const int C_GEN[] = {IDC_S_OVTEXT, 0};
-static const int C_FILES[] = {IDC_S_GL1, IDC_S_EDITOR, IDC_S_BROWSE, IDC_S_CONFDEL, IDC_S_CONFOW, IDC_S_KEEPTIME, IDC_S_RECYCLE, IDC_S_REMPOS, 0};
+static const int C_FILES[] = {IDC_S_GL1, IDC_S_EDITOR, IDC_S_BROWSE, IDC_S_CONFDEL, IDC_S_CONFOW, IDC_S_KEEPTIME, IDC_S_RECYCLE, IDC_S_REMPOS, IDC_S_SZL, IDC_S_SZUNIT, IDC_S_SZL2, IDC_S_SZDEC, IDC_S_SZEX, 0};
 static const int C_START[] = {IDC_S_GL2, IDC_S_LMODE, IDC_S_LDIR, IDC_S_LBROWSE, IDC_S_GL3, IDC_S_RMODE, IDC_S_RDIR, IDC_S_RBROWSE, 0};
 static const int C_VIEW[] = {IDC_S_VL1, IDC_S_THEME, IDC_S_THEMEEDIT, IDC_S_ACCL, IDC_S_ACCENT, IDC_S_ACCPICK, IDC_S_ACCSW, IDC_S_HIDDEN,
                              IDC_S_BTNL, IDC_S_GREENBTN, IDC_S_REDBTN, IDC_S_TYPECOL, IDC_S_TYPEL1, IDC_S_TYPEGRP, IDC_S_TYPEPICK,
@@ -998,6 +998,8 @@ static const SetHelp HELP[] = {
     {IDC_S_RECYCLE, 0, L"Lokale filer, du sletter, havner i Windows' papirkurv, så de kan fortrydes. "
                        L"Gælder ikke filer på serveren – dem kan man ikke fortryde."},
     {IDC_S_REMPOS, 0, L"OneSFTP åbner samme sted på skærmen og i samme størrelse, som da du lukkede den."},
+    {IDC_S_SZUNIT, 0, L"Hvordan kolonnen Størrelse viser filerne. Automatisk vælger B, KB, MB eller GB efter størrelsen. Bytes viser det præcise tal. 1 KB = 1024 bytes, som i Windows' Stifinder. Statuslinjen og fremskridtet bruger samme decimaler."},
+    {IDC_S_SZDEC, 0, L"Antal decimaler ved KB, MB og GB. 0 = afrundet til hele tal."},
     {IDC_S_LMODE, 0, L"Den mappe, venstre panel viser, når OneSFTP starter: "
                      L"den mappe du brugte sidst, eller altid en fast mappe (fx dit projekt)."},
     {IDC_S_RMODE, 0, L"Den mappe, højre panel viser, når OneSFTP starter: "
@@ -1695,6 +1697,24 @@ static void swatch(HWND pane, int id, COLORREF c)
     if (old) DeleteObject(old);
 }
 
+/* eksempel under valget af filstørrelser: viser en rigtig størrelse med de valgte indstillinger */
+static void size_example(HWND s)
+{
+    int ou = g_set.sizeUnit, od = g_set.sizeDec;
+    int u = (int)SendDlgItemMessageW(s, IDC_S_SZUNIT, CB_GETCURSEL, 0, 0), d = (int)SendDlgItemMessageW(s, IDC_S_SZDEC, CB_GETCURSEL, 0, 0);
+    if (u >= 0 && u <= 4) g_set.sizeUnit = u;
+    if (d >= 0 && d <= 2) g_set.sizeDec = d;
+    wchar_t a[40], b[40], c[40], t[200];
+    fmt_size_list(603866471ull, a, 40);
+    fmt_size_list(36969ull, b, 40);
+    fmt_size_list(1400ull, c, 40);
+    g_set.sizeUnit = ou;
+    g_set.sizeDec = od;
+    _snwprintf(t, 200, TR(L"Eksempel: %s · %s · %s"), a, b, c);
+    t[199] = 0;
+    lang_set_raw_text(GetDlgItem(s, IDC_S_SZEX), t);
+}
+
 static void look_sync(HWND h)
 {
     HWND s = SP(h);
@@ -2023,6 +2043,11 @@ static int settings_apply(HWND h)
     g_set.keepTime = IsDlgButtonChecked(s, IDC_S_KEEPTIME) == BST_CHECKED;
     g_set.recycle = IsDlgButtonChecked(s, IDC_S_RECYCLE) == BST_CHECKED;
     g_set.rememberPos = IsDlgButtonChecked(s, IDC_S_REMPOS) == BST_CHECKED;
+    {
+        int u = (int)SendDlgItemMessageW(s, IDC_S_SZUNIT, CB_GETCURSEL, 0, 0), dd = (int)SendDlgItemMessageW(s, IDC_S_SZDEC, CB_GETCURSEL, 0, 0);
+        if (u >= 0 && u <= 4) g_set.sizeUnit = u;
+        if (dd >= 0 && dd <= 2) g_set.sizeDec = dd;
+    }
     g_set.strongCrypto = IsDlgButtonChecked(s, IDC_S_STRONG) == BST_CHECKED;
     {
         int tv = (int)SendDlgItemMessageW(s, IDC_S_TLSVER, CB_GETCURSEL, 0, 0);
@@ -2121,6 +2146,17 @@ static void settings_fill(HWND h)
     CheckDlgButton(s, IDC_S_KEEPTIME, g_set.keepTime);
     CheckDlgButton(s, IDC_S_RECYCLE, g_set.recycle);
     CheckDlgButton(s, IDC_S_REMPOS, g_set.rememberPos);
+    {
+        HWND cu = GetDlgItem(s, IDC_S_SZUNIT), cd = GetDlgItem(s, IDC_S_SZDEC);
+        SendMessageW(cu, CB_RESETCONTENT, 0, 0);
+        SendMessageW(cd, CB_RESETCONTENT, 0, 0);
+        static const wchar_t *U[] = {L"Automatisk (B, KB, MB, GB)", L"Bytes (præcist tal)", L"KB", L"MB", L"GB"};
+        for (int i = 0; i < 5; i++) SendMessageW(cu, CB_ADDSTRING, 0, (LPARAM)TR(U[i]));
+        for (int i = 0; i < 3; i++) { wchar_t t[4] = {(wchar_t)(L'0' + i), 0}; SendMessageW(cd, CB_ADDSTRING, 0, (LPARAM)t); }
+        SendMessageW(cu, CB_SETCURSEL, (WPARAM)g_set.sizeUnit, 0);
+        SendMessageW(cd, CB_SETCURSEL, (WPARAM)g_set.sizeDec, 0);
+        size_example(s);
+    }
     for (int i = 0; i < 2; i++) {
         SendDlgItemMessageW(s, i ? IDC_S_RMODE : IDC_S_LMODE, CB_SETCURSEL, g_set.startMode[i], 0);
         SetDlgItemTextW(s, i ? IDC_S_RDIR : IDC_S_LDIR, g_set.startDir[i]);
@@ -2502,6 +2538,7 @@ static INT_PTR CALLBACK settings_proc(HWND h, UINT m, WPARAM w, LPARAM l)
         case IDC_S_LMODE: case IDC_S_RMODE: if (HIWORD(w) == CBN_SELCHANGE) startdir_enable(h); break;
         case IDC_S_THEMEEDIT: if (HIWORD(w) == BN_CLICKED) { dlg_colors(h, ui_apply_theme); ui_apply_theme(); } break;
         case IDC_S_ACCENT: if (HIWORD(w) == CBN_SELCHANGE) look_sync(h); break;
+        case IDC_S_SZUNIT: case IDC_S_SZDEC: if (HIWORD(w) == CBN_SELCHANGE) size_example(SP(h)); break;
         case IDC_S_ACCPICK:
             if (HIWORD(w) == BN_CLICKED && pick_color(h, &s_accCol)) {
                 SendDlgItemMessageW(SP(h), IDC_S_ACCENT, CB_SETCURSEL, 2, 0);

@@ -99,6 +99,11 @@
 #define IDC_S_ZOOM         811
 #define IDC_S_VOLL         812
 #define IDC_S_VOL          813
+#define IDC_S_SZL          815      /* filstørrelser: enhed / decimaler / eksempel */
+#define IDC_S_SZUNIT       816
+#define IDC_S_SZL2         817
+#define IDC_S_SZDEC        818
+#define IDC_S_SZEX         819
 #define IDM_FAVS           1095   /* Kommandoer → Favoritmapper (Ctrl+D) */
 #define IDM_TABNEW         1096   /* Kommandoer → Nyt faneblad (Ctrl+T) */
 #define IDM_TABCLOSE       1097   /* Kommandoer → Luk faneblad (Ctrl+W) */

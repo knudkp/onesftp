@@ -188,6 +188,8 @@ typedef struct Settings {
     int eventLog;                  /* revisionslog til Windows' hændelseslog */
     int autoBackup;                /* backup af data ved ændring */
     int dateFormat;                /* 0 dd-mm-åååå, 1 åååå-mm-dd (ISO), 2 som Windows */
+    int sizeUnit;                  /* filstørrelser: 0 automatisk (B/KB/MB/GB), 1 bytes, 2 KB, 3 MB, 4 GB */
+    int sizeDec;                   /* decimaler ved KB/MB/GB: 0-2 */
     wchar_t defaultsFile[MAX_PATH];/* fælles standarder (fx \\server\it\onesftp.ini) */
     /* 1.9.0: udseende, lyd og ekstra funktioner (alle ekstra funktioner er slået fra fra start) */
     int accentMode;                /* 0 temaets egne farver, 1 Windows' accentfarve, 2 egen farve */
@@ -255,6 +257,7 @@ i64  ft2unix(const FILETIME *ft);
 void unix2ft(i64 t, FILETIME *ft);
 void fmt_size(u64 v, wchar_t *out, int cap);
 void fmt_size_short(u64 v, wchar_t *out, int cap);
+void fmt_size_list(u64 v, wchar_t *out, int cap);
 void fmt_time(i64 t, wchar_t *out, int cap);
 void fmt_perm(unsigned perm, int isdir, int islink, char *out);
 unsigned parse_perm(const char *s);

@@ -1793,14 +1793,18 @@ static void cmd_props(void)
     for (int i = 0; i < n; i++) anydir |= items[i].isdir;
     if (n == 1) {
         wchar_t *w = u2w(items[0].name), sz[40], tm[40], *own = u2w(items[0].owner);
-        fmt_size(items[0].size, sz, 40);
+        wchar_t szb[40], szh[40];
+        fmt_size(items[0].size, szb, 40);
+        fmt_size_short(items[0].size, szh, 40);
+        _snwprintf(sz, 40, items[0].size >= 1024 ? L"%s (%s)" : L"%s", szb, szh);
+        sz[39] = 0;
         fmt_time(items[0].mtime, tm, 40);
         char pr[12];
         fmt_perm(items[0].perm, items[0].isdir, items[0].islink, pr);
         wchar_t prw[12];
         u2wb(pr, prw, 12);
         wcpy(name, w, 600);
-        _snwprintf(info, 600, L"%s\nStørrelse: %s bytes\nÆndret: %s\nEjer: %s    Rettigheder: %s",
+        _snwprintf(info, 600, L"%s\nStørrelse: %s\nÆndret: %s\nEjer: %s    Rettigheder: %s",
                    TR(items[0].isdir ? L"Mappe" : items[0].islink ? L"Symbolsk link" : L"Fil"), sz, tm, own, prw);
         free(w);
         free(own);
@@ -4546,7 +4550,7 @@ static LRESULT on_notify(NMHDR *nh)
             case 1:
                 if (p->conn->islocal && !p->path[0]) { if (f->size) { fmt_size_short(f->size, b, 64); wcpy(it->pszText, b, it->cchTextMax); } else it->pszText[0] = 0; }
                 else if (f->isdir) it->pszText[0] = 0;               /* mappe: står i kolonnen Type */
-                else { fmt_size(f->size, b, 64); wcpy(it->pszText, b, it->cchTextMax); }
+                else { fmt_size_list(f->size, b, 64); wcpy(it->pszText, b, it->cchTextMax); }
                 break;
             case 2: fmt_time(f->mtime, b, 64); wcpy(it->pszText, b, it->cchTextMax); break;
             case 3:

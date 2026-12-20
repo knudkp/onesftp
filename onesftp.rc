@@ -279,6 +279,11 @@ BEGIN
     AUTOCHECKBOX    "Bevar filernes tidsstempler ved overførsel", IDC_S_KEEPTIME, 26, 134, 300, 10
     AUTOCHECKBOX    "Lokale filer slettes til papirkurven", IDC_S_RECYCLE, 26, 147, 300, 10
     AUTOCHECKBOX    "Husk vinduets placering og størrelse", IDC_S_REMPOS, 26, 160, 300, 10
+    LTEXT           "Vis filstørrelser som:", IDC_S_SZL, 26, 182, 90, 9
+    COMBOBOX        IDC_S_SZUNIT, 118, 180, 120, 120, CBS_DROPDOWNLIST | WS_TABSTOP
+    LTEXT           "Decimaler:", IDC_S_SZL2, 246, 182, 40, 9
+    COMBOBOX        IDC_S_SZDEC, 288, 180, 38, 120, CBS_DROPDOWNLIST | WS_TABSTOP
+    LTEXT           "", IDC_S_SZEX, 26, 198, 300, 9
 
     /* Generelt → Startmapper */
     LTEXT           "Startmappe i venstre panel:", IDC_S_GL2, 26, 76, 300, 9

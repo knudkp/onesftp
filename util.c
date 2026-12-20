@@ -330,16 +330,55 @@ void fmt_size(u64 v, wchar_t *out, int cap)
     wcpy(out, res, cap);
 }
 
+/* tal med tusindtalspunktum og decimalkomma (dec 0-2), korrekt afrundet */
+static void fmt_grouped(double d, int dec, wchar_t *out, int cap)
+{
+    wchar_t raw[64];
+    _snwprintf(raw, 64, L"%.*f", dec, d);
+    raw[63] = 0;
+    wchar_t *dot = wcschr(raw, L'.');
+    int il = dot ? (int)(dot - raw) : (int)wcslen(raw), o = 0;
+    wchar_t res[96];
+    for (int i = 0; i < il && o < 90; i++) {
+        if (i && (il - i) % 3 == 0) res[o++] = L'.';
+        res[o++] = raw[i];
+    }
+    if (dot) { res[o++] = L','; for (wchar_t *q = dot + 1; *q && o < 94; q++) res[o++] = *q; }
+    res[o] = 0;
+    wcpy(out, res, cap);
+}
+
+/* størrelse i den valgte enhed (Indstillinger → Filer og editor). 1 KB = 1024 bytes, som i Windows' Stifinder. */
+static void fmt_size_unit(u64 v, int unit, int dec, wchar_t *out, int cap)
+{
+    static const wchar_t *U[] = {L"B", L"KB", L"MB", L"GB", L"TB"};
+    if (unit == 1) { wchar_t b[48]; fmt_size(v, b, 48); _snwprintf(out, cap, L"%s B", b); out[cap - 1] = 0; return; }
+    int i = 0;
+    double d = (double)v;
+    if (unit >= 2) { i = unit - 1; for (int k = 0; k < i; k++) d /= 1024.0; }
+    else while (d >= 1024.0 && i < 4) { d /= 1024.0; i++; }
+    if (i == 0) { wchar_t b[48]; fmt_size(v, b, 48); _snwprintf(out, cap, L"%s B", b); out[cap - 1] = 0; return; }
+    double step = dec == 0 ? 1.0 : dec == 1 ? 0.1 : 0.01;
+    wchar_t num[64];
+    if (v && d < step / 2) {                           /* for lille til at blive vist som 0 */
+        fmt_grouped(step, dec, num, 64);
+        _snwprintf(out, cap, L"< %s %s", num, U[i]);
+    } else {
+        fmt_grouped(d, dec, num, 64);
+        _snwprintf(out, cap, L"%s %s", num, U[i]);
+    }
+    out[cap - 1] = 0;
+}
+
 void fmt_size_short(u64 v, wchar_t *out, int cap)
 {
-    const wchar_t *u[] = {L"B", L"KB", L"MB", L"GB", L"TB"};
-    double d = (double)v;
-    int i = 0;
-    while (d >= 1024.0 && i < 4) { d /= 1024.0; i++; }
-    if (i == 0) _snwprintf(out, cap, L"%llu B", v);
-    else _snwprintf(out, cap, L"%.1f %s", d, u[i]);
-    out[cap - 1] = 0;
-    for (wchar_t *p = out; *p; p++) if (*p == L'.') *p = L',';
+    /* opsummeringer (statuslinje, fremskridt, log): altid en enhed, der passer, med de valgte decimaler */
+    fmt_size_unit(v, g_set.sizeUnit == 1 ? 0 : g_set.sizeUnit, g_set.sizeDec, out, cap);
+}
+
+void fmt_size_list(u64 v, wchar_t *out, int cap)
+{
+    fmt_size_unit(v, g_set.sizeUnit, g_set.sizeDec, out, cap);
 }
 
 void fmt_perm(unsigned perm, int isdir, int islink, char *out)
