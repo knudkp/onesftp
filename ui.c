@@ -96,6 +96,8 @@ static void qv_update(void);
 static void tabs_apply(void);
 static void qv_toggle(void);
 static void search_open(void);
+static void dirsize_start(Panel *p, int idx);
+static void dirsize_done(Job *j, int cancelled);
 static void tabs_rebuild(int side);
 static void qv_mode(int side, int img);
 static void search_done(Job *j, int cancelled);
@@ -267,8 +269,11 @@ static void panel_info(Panel *p)
     u64 sz = 0, msz = 0;
     for (int i = 0; i < p->files.n; i++) {
         RFile *f = &p->files.v[i];
-        if (f->isdir) { nd++; if (p->marks[i]) md++; }
-        else { nf++; sz += f->size; if (p->marks[i]) { mf++; msz += f->size; } }
+        if (f->isdir) {
+            nd++;
+            if (p->marks[i]) md++;
+            if (f->sizecalc) { sz += f->size; if (p->marks[i]) msz += f->size; }   /* beregnet mappestørrelse */
+        } else { nf++; sz += f->size; if (p->marks[i]) { mf++; msz += f->size; } }
     }
     wchar_t a[40], b[40], t[300];
     fmt_size_short(msz, a, 40);
@@ -1200,6 +1205,7 @@ static void on_job_done(Job *j)
     switch (j->type) {
     case J_PEEK: qv_peek_done(j); break;
     case J_SEARCH: search_done(j, cancelled); break;
+    case J_DIRSIZE: dirsize_done(j, cancelled); break;
     case J_CONNECT:
         if (j->result) {
             msg_error(g_hwndMain, L"Kunne ikke forbinde", j->err);
@@ -3862,6 +3868,7 @@ static void do_command(int id)
         break;
     case IDM_FAVS: if (g_set.favorites) fav_menu(); break;
     case IDM_SEARCH: search_open(); break;
+    case IDM_DIRSIZE: if (!busy_check()) dirsize_start(AP(), -1); break;
     case IDM_TABNEW: if (g_set.tabs) tab_new(); break;
     case IDM_TABCLOSE: if (g_set.tabs) tab_close(); break;
     case IDM_QUICKVIEW: if (g_set.quickView) qv_toggle(); break;
@@ -3976,6 +3983,60 @@ static void do_command(int id)
     }
 }
 
+/* Beregn mappestørrelser: én mappe (idx >= 0), ellers de markerede mapper – eller alle, hvis ingen er markeret */
+static void dirsize_start(Panel *p, int idx)
+{
+    if (p->conn->islocal && !p->path[0]) return;
+    int n = 0, any = 0;
+    for (int i = 0; i < p->files.n; i++) any |= p->files.v[i].isdir && p->marks[i];
+    RFile *items = calloc((size_t)p->files.n + 1, sizeof(RFile));
+    for (int i = 0; i < p->files.n; i++) {
+        RFile *f = &p->files.v[i];
+        if (!f->isdir || f->islink) continue;
+        if (idx >= 0 ? i != idx : (any && !p->marks[i])) continue;
+        items[n] = *f;
+        items[n].name = xstrdup(f->name);
+        items[n].size = 0;
+        items[n].sizecalc = 0;
+        n++;
+    }
+    if (!n) { free(items); set_status(L"Ingen mapper at beregne"); return; }
+    Job *j = job_new(J_DIRSIZE);
+    j->src = p->conn;
+    j->panel = p->id;
+    j->items = items;
+    j->nitems = n;
+    scpy(j->srcdir, p->path, sizeof j->srcdir);
+    submit(j);
+}
+
+static void dirsize_done(Job *j, int cancelled)
+{
+    Panel *p = &P[j->panel];
+    if (p->conn != j->src || strcmp(p->path, j->srcdir)) return;       /* panelet er gået videre */
+    u64 tot = 0;
+    int got = 0;
+    for (int k = 0; k < j->nitems; k++) {
+        if (!j->items[k].sizecalc) continue;
+        for (int i = 0; i < p->files.n; i++)
+            if (p->files.v[i].isdir && !strcmp(p->files.v[i].name, j->items[k].name)) {
+                p->files.v[i].size = j->items[k].size;
+                p->files.v[i].sizecalc = 1;
+                tot += j->items[k].size;
+                got++;
+                break;
+            }
+    }
+    InvalidateRect(p->hList, NULL, FALSE);
+    panel_info(p);
+    if (got) {
+        wchar_t b[40];
+        fmt_size_short(tot, b, 40);
+        if (got == 1) set_status(TR(L"Mappestørrelse: %s"), b);
+        else set_status(TR(L"%d mapper: %s i alt"), got, b);
+    } else if (cancelled) set_status(L"Beregning af mappestørrelser afbrudt");
+}
+
 static void toggle_mark_down(Panel *p)
 {
     int row = panel_cursor(p);
@@ -3984,6 +4045,7 @@ static void toggle_mark_down(Panel *p)
         p->marks[i] = !p->marks[i];
         ListView_RedrawItems(p->hList, row, row);
         panel_info(p);
+        if (p->marks[i] && p->files.v[i].isdir && !p->files.v[i].sizecalc && !p->files.v[i].islink) dirsize_start(p, i);
     }
     if (row + 1 < panel_rows(p)) {
         ListView_SetItemState(p->hList, row, 0, LVIS_SELECTED | LVIS_FOCUSED);
@@ -4005,7 +4067,7 @@ static int handle_key(HWND hw, UINT vk)
         switch (vk) {
         case VK_F1: do_command(IDM_DRIVE_L); return 1;
         case VK_F2: do_command(IDM_DRIVE_R); return 1;
-        case VK_RETURN: do_command(IDM_PROPS); return 1;
+        case VK_RETURN: do_command(shift ? IDM_DIRSIZE : IDM_PROPS); return 1;   /* Alt+Shift+Enter: mappestørrelser */
         case VK_F5: do_command(IDM_ARCNEW); return 1;          /* Alt+F5: pak i nyt arkiv */
         case VK_F7: do_command(IDM_SEARCH); return 1;          /* Alt+F7: søg efter filer */
         }
@@ -4359,12 +4421,31 @@ static void column_menu(Panel *p)
     }
     AppendMenuW(m, MF_SEPARATOR, 0, NULL);
     AppendMenuW(m, MF_STRING, 200, L"Standard (alle kolonner)");
+    {
+        HMENU sm = CreatePopupMenu();
+        static const wchar_t *U[] = {L"Automatisk (B, KB, MB, GB)", L"Bytes (præcist tal)", L"KB", L"MB", L"GB"};
+        static const wchar_t *D[] = {L"0 decimaler (afrundet)", L"1 decimal", L"2 decimaler"};
+        int lock = policy_locked(L"SizeUnit"), lockd = policy_locked(L"SizeDecimals");
+        for (int u = 0; u < 5; u++) AppendMenuW(sm, MF_STRING | (g_set.sizeUnit == u ? MF_CHECKED : 0) | (lock ? MF_GRAYED : 0), 300 + u, U[u]);
+        AppendMenuW(sm, MF_SEPARATOR, 0, NULL);
+        for (int d = 0; d < 3; d++) AppendMenuW(sm, MF_STRING | (g_set.sizeDec == d ? MF_CHECKED : 0) | (lockd || g_set.sizeUnit == 1 ? MF_GRAYED : 0), 310 + d, D[d]);
+        AppendMenuW(m, MF_SEPARATOR, 0, NULL);
+        AppendMenuW(m, MF_POPUP, (UINT_PTR)sm, L"Vis filstørrelser som");
+    }
     POINT pt;
     GetCursorPos(&pt);
     int r = TrackPopupMenu(m, TPM_RETURNCMD | TPM_RIGHTBUTTON, pt.x, pt.y, 0, g_hwndMain, NULL);
     DestroyMenu(m);
     g_colMenuTick = GetTickCount();
     if (!r) return;
+    if (r >= 300 && r < 320) {                     /* filstørrelser – samme valg som under Indstillinger */
+        if (r < 305) g_set.sizeUnit = r - 300;
+        else g_set.sizeDec = r - 310;
+        settings_save();
+        applogx(LC_SETTINGS, LOG_INFO, "Filstørrelser vises nu som enhed %d med %d decimaler", g_set.sizeUnit, g_set.sizeDec);
+        for (int i = 0; i < 2; i++) { InvalidateRect(P[i].hList, NULL, FALSE); panel_info(&P[i]); }
+        return;
+    }
     save_columns(p);
     if (r == 200) {
         g_set.colmask[p->id] = 0xFF;
@@ -4549,6 +4630,7 @@ static LRESULT on_notify(NMHDR *nh)
             case 0: u2wb(f->name, it->pszText, it->cchTextMax); break;
             case 1:
                 if (p->conn->islocal && !p->path[0]) { if (f->size) { fmt_size_short(f->size, b, 64); wcpy(it->pszText, b, it->cchTextMax); } else it->pszText[0] = 0; }
+                else if (f->isdir && f->sizecalc) { fmt_size_list(f->size, b, 64); wcpy(it->pszText, b, it->cchTextMax); }
                 else if (f->isdir) it->pszText[0] = 0;               /* mappe: står i kolonnen Type */
                 else { fmt_size_list(f->size, b, 64); wcpy(it->pszText, b, it->cchTextMax); }
                 break;
@@ -5928,6 +6010,19 @@ static int run_cfgtest(const wchar_t *logpath)
         cfg_import_file(f3, S | SI | H, NULL, sum, 1600);
         CHECK(g_set.theme == 0 && g_set.startMode[0] == 0 && g_set.sortCol[0] == 0 && g_set.colorder[0][0] == 0 &&
               g_set.colorder[0][2] == 7 && g_set.colorder[0][7] == 6, "ugyldige tal rettes til gyldige værdier");
+    {                                              /* filstørrelser (1.9.1): enheder, decimaler og afrunding */
+        int ou = g_set.sizeUnit, od = g_set.sizeDec;
+        wchar_t a1[40], a2[40], a3[40], a4[40], a5[40], a6[40];
+        g_set.sizeUnit = 0; g_set.sizeDec = 1; fmt_size_list(603866471ull, a1, 40); fmt_size_list(512, a2, 40);
+        g_set.sizeUnit = 1; fmt_size_list(603866471ull, a3, 40);
+        g_set.sizeUnit = 3; g_set.sizeDec = 2; fmt_size_list(2766, a4, 40);
+        g_set.sizeUnit = 2; g_set.sizeDec = 0; fmt_size_list(603866471ull, a5, 40);
+        g_set.sizeUnit = 0; g_set.sizeDec = 0; fmt_size_list(1536, a6, 40);
+        g_set.sizeUnit = ou; g_set.sizeDec = od;
+        CHECK(!wcscmp(a1, L"575,9 MB") && !wcscmp(a2, L"512 B") && !wcscmp(a3, L"603.866.471 B") && !wcscmp(a4, L"< 0,01 MB") &&
+              !wcscmp(a5, L"589.713 KB") && !wcscmp(a6, L"2 KB"),
+              "filstørrelser: automatisk, bytes, MB med 2 decimaler, KB uden decimaler og afrunding");
+    }
         CHECK(!vault_enabled(), "[Vault] i en fil kan ikke sætte en master-adgangskode");
         CHECK(site_load(L"ok", &t) == 0 && t.port == 22 && site_load(L"ond", &t) != 0 && site_load(L"tom", &t) != 0,
               "ugyldige forbindelser springes over, ugyldig port rettes");

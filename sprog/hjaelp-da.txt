@@ -77,6 +77,8 @@ MARKERING (røde filer)
   Num +  / Num -       Marker / fjern markering efter mønster (*.php;*.css) – filer og mapper
   Num *                Invertér            Ctrl+A  Marker alle
   Ctrl+Num -           Fjern alle markeringer
+  Mellemrum på mappe   Markerer og beregner mappens størrelse
+  Alt+Shift+Enter      Beregn mappestørrelser (markerede, ellers alle)
   Shift+F2             Sammenlign mapper (marker nyere/manglende filer)
 
 ANDET

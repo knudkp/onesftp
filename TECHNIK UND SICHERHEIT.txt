@@ -628,7 +628,7 @@ schreiben können. Ein Wert dort gewinnt immer und sperrt das Feld
 den Menüs (Sprache, Design, versteckte Dateien, portabler Modus) und beim
 Import. Zahlen werden in ihren gültigen Grenzen gehalten. ADMX/ADML-
 Vorlagen (dänisch und englisch) und eine Anleitung liegen in quelle\admx.
-43 Einstellungen lassen sich verwalten.
+48 Einstellungen lassen sich verwalten.
 
 Gemeinsame Standards: eine Standarddatei (gleiches Format wie ein Export
 ohne Passwörter) auf einer Netzwerkfreigabe. Reihenfolge: OneSFTP-Standard

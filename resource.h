@@ -82,7 +82,8 @@
 #define IDM_ARCNEW         1092   /* Filer → Pak i nyt arkiv (Alt+F5) */
 #define IDM_LICENSES       1093   /* Hjælp → Licenser */
 #define IDM_APPEARANCE     1094   /* Vis → Udseende... */
-#define IDM_SEARCH         1007   /* Kommandoer → Søg efter filer (Alt+F7) */
+#define IDM_SEARCH         1007
+#define IDM_DIRSIZE        1008   /* Marker → Beregn mappestørrelser (Alt+Shift+Enter) */   /* Kommandoer → Søg efter filer (Alt+F7) */
 #define IDD_SEARCH         130
 #define IDC_FS_NAME        800
 #define IDC_FS_TEXT        801

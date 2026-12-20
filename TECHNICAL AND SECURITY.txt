@@ -584,7 +584,7 @@ wins over everything else and locks the field (greyed out, "Locked by your
 organisation") in Settings, in the menus (language, theme, hidden files,
 portable mode) and on import. Numbers are kept within their valid limits.
 ADMX/ADML templates (Danish and English) and a guide are in source\admx.
-43 settings can be managed.
+48 settings can be managed.
 
 Shared defaults: a defaults file (same format as an export without
 passwords) on a network share. The order is OneSFTP's own default → the

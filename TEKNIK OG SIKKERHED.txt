@@ -577,7 +577,7 @@ En værdi dér vinder over alt andet og låser feltet (gråt, "Låst af din
 organisation") i Indstillinger, i menuerne (sprog, tema, skjulte filer,
 bærbar tilstand) og ved import. Tal holdes inden for de gyldige grænser.
 ADMX/ADML-skabeloner (dansk og engelsk) og en vejledning ligger i
-kilde\admx. 43 indstillinger kan styres.
+kilde\admx. 48 indstillinger kan styres.
 
 Fælles standarder: en standardfil (samme format som en eksport uden
 adgangskoder) på en netværksdeling. Rækkefølgen er OneSFTP's egen standard

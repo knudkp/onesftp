@@ -35,6 +35,8 @@ static const PolDef POL[] = {
     {L"Recycle", &g_set.recycle, 0, 1, 1, IDC_S_RECYCLE, L"Slet til papirkurven"},
     {L"Theme", &g_set.theme, 0, 3, 0, IDC_S_THEME, L"Tema"},
     {L"DateFormat", &g_set.dateFormat, 0, 2, 0, IDC_S_DATEFMT, L"Datoformat"},
+    {L"SizeUnit", &g_set.sizeUnit, 0, 4, 0, IDC_S_SZUNIT, L"Vis filstørrelser som"},
+    {L"SizeDecimals", &g_set.sizeDec, 0, 2, 0, IDC_S_SZDEC, L"Decimaler i filstørrelser"},
     {L"AutoBackup", &g_set.autoBackup, 0, 1, 1, IDC_S_BKAUTO, L"Automatisk backup"},
     {L"StrongCrypto", &g_set.strongCrypto, 0, 1, 1, IDC_S_STRONG, L"Kun stærk kryptografi"},
     {L"AllowTls13", &g_set.allowTls13, 0, 1, 1, IDC_S_TLSVER, L"Tillad TLS 1.3"},

@@ -596,6 +596,32 @@ static int remote_contains(Job *j, Conn *c, const char *path, const RFile *f, co
     return found;
 }
 
+/* mappestørrelse: alle filer i mappen og dens undermapper (links følges ikke) */
+static u64 dirsize_walk(Job *j, Conn *c, const char *dir, int depth)
+{
+    if (CANCELLED() || depth > 64) return 0;
+    set_cur(j, dir, 0);
+    RList l = {0};
+    if (do_list(c, dir, &l)) { rlist_free(&l); return 0; }
+    u64 sum = 0;
+    char sep = c->ops->sep;
+    for (int i = 0; i < l.n && !CANCELLED(); i++) {
+        RFile *f = &l.v[i];
+        if (!strcmp(f->name, ".") || !strcmp(f->name, "..")) continue;
+        if (f->isdir) {
+            if (f->islink) continue;
+            char sub[2048];
+            path_join(sub, sizeof sub, dir, f->name, sep);
+            sum += dirsize_walk(j, c, sub, depth + 1);
+        } else {
+            sum += f->size;
+            j->filesdone++;
+        }
+    }
+    rlist_free(&l);
+    return sum;
+}
+
 static void search_walk(Job *j, Conn *c, const char *dir, const char *rel, int depth)
 {
     if (CANCELLED() || depth > 40 || j->list.n >= 5000) return;
@@ -833,6 +859,7 @@ static const char *job_kind(const Job *j)
     case J_ARCNEW: return "Pak i nyt arkiv";
     case J_PEEK: return "Hurtigvisning";
     case J_SEARCH: return "Søg efter filer";
+    case J_DIRSIZE: return "Beregn mappestørrelser";
     }
     return "Handling";
 }
@@ -880,7 +907,7 @@ void job_run(Job *j)
     }
     job_run_inner(j);
     /* arkiver: gem ændringerne tilbage (ny fil ved siden af, kontrolleres, erstatter originalen) */
-    if (j->type != J_KEEPALIVE && j->type != J_ARCOPEN && j->type != J_ARCNEW && j->type != J_PEEK && j->type != J_SEARCH) {
+    if (j->type != J_KEEPALIVE && j->type != J_ARCOPEN && j->type != J_ARCNEW && j->type != J_PEEK && j->type != J_SEARCH && j->type != J_DIRSIZE) {
         Conn *cs[2] = {j->src, j->dst};
         for (int i = 0; i < 2; i++) {
             Conn *c = cs[i];
@@ -1030,6 +1057,16 @@ static void job_run_inner(Job *j)
         j->output[n] = 0;
         break;
     }
+    case J_DIRSIZE:     /* srcdir = mappen, items = mapperne; størrelsen skrives tilbage i items[i].size */
+        if (ensure(j, c)) break;
+        for (int i = 0; i < j->nitems && !CANCELLED(); i++) {
+            char p[2048];
+            path_join(p, sizeof p, j->srcdir, j->items[i].name, c->ops->sep);
+            j->items[i].size = dirsize_walk(j, c, p, 0);
+            j->items[i].sizecalc = !CANCELLED();
+        }
+        if (CANCELLED()) j->result = -1;
+        break;
     case J_SEARCH:      /* arg = mappe, arg2 = navnemønster, focus = tekst (servere: filer op til 5 MB), move = undermapper */
         if (ensure(j, c)) break;
         search_walk(j, c, j->arg, "", 0);

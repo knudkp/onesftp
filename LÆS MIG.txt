@@ -25,7 +25,13 @@ NYT I 1.9.1
   automatisk (B, KB, MB, GB), præcist antal bytes eller fast KB, MB
   eller GB – med 0, 1 eller 2 decimaler. Standard er automatisk med én
   decimal, fx 575,9 MB. 1 KB = 1024 bytes som i Stifinder. Egenskaber
-  (F9) viser både det præcise tal og den korte størrelse.
+  (F9) viser både det præcise tal og den korte størrelse. Højreklik på
+  kolonneoverskrifterne → "Vis filstørrelser som" skifter hurtigt, og en
+  organisation kan låse valget via politik (SizeUnit, SizeDecimals).
+- Mappestørrelser: markér en mappe med Mellemrum/Insert, så beregnes
+  dens samlede størrelse (alle undermapper) – også på servere og i
+  arkiver. Alt+Shift+Enter (Marker → Beregn mappestørrelser) beregner de
+  markerede mapper, eller alle mapper, hvis ingen er markeret. Esc stopper.
 - Filen findes allerede / fejl under en overførsel: spørgsmålet vises nu
   nederst i selve fremskridtsvinduet, så kopiering og spørgsmål er én
   boks. Fremskridtsvinduet viser også den rigtige målmappe.

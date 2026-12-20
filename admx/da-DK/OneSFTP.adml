@@ -93,6 +93,15 @@
       <string id="Theme_1">Mørkt</string>
       <string id="Theme_2">Høj kontrast</string>
       <string id="Theme_3">Egne farver</string>
+      <string id="SizeUnit">Vis filstørrelser som</string>
+      <string id="SizeUnit_Help">Indstillingen låses i OneSFTP (Indstillinger → Filer og editor). 1 KB = 1024 bytes.</string>
+      <string id="SizeUnit_0">Automatisk (B, KB, MB, GB)</string>
+      <string id="SizeUnit_1">Bytes (præcist tal)</string>
+      <string id="SizeUnit_2">KB</string>
+      <string id="SizeUnit_3">MB</string>
+      <string id="SizeUnit_4">GB</string>
+      <string id="SizeDecimals">Decimaler i filstørrelser</string>
+      <string id="SizeDecimals_Help">0, 1 eller 2 decimaler ved KB, MB og GB. Indstillingen låses i OneSFTP.</string>
       <string id="DateFormat">Datoformat</string>
       <string id="DateFormat_Help">Indstillingen låses i OneSFTP.</string>
       <string id="DateFormat_0">Dansk (dd-mm-åååå)</string>
@@ -140,6 +149,8 @@
       <presentation id="Language"><dropdownList refId="Language" noSort="true">Sprog</dropdownList></presentation>
       <presentation id="Editor"><textBox refId="Editor"><label>Editor til F4</label></textBox></presentation>
       <presentation id="Theme"><dropdownList refId="Theme" noSort="true">Tema</dropdownList></presentation>
+      <presentation id="SizeUnit"><dropdownList refId="SizeUnit" noSort="true">Vis filstørrelser som</dropdownList></presentation>
+      <presentation id="SizeDecimals"><decimalTextBox refId="SizeDecimals" defaultValue="1">Decimaler (0-2)</decimalTextBox></presentation>
       <presentation id="DateFormat"><dropdownList refId="DateFormat" noSort="true">Datoformat</dropdownList></presentation>
       <presentation id="ConnPanel"><dropdownList refId="ConnPanel" noSort="true">Panel til nye forbindelser</dropdownList></presentation>
       <presentation id="ConnTimeout"><decimalTextBox refId="ConnTimeout" defaultValue="20">Tidsgrænse for at forbinde (sek.)</decimalTextBox></presentation>

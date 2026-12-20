@@ -93,6 +93,15 @@
       <string id="Theme_1">Dark</string>
       <string id="Theme_2">High contrast</string>
       <string id="Theme_3">Custom colours</string>
+      <string id="SizeUnit">Show file sizes as</string>
+      <string id="SizeUnit_Help">The setting is locked in OneSFTP (Settings → Files and editor). 1 KB = 1024 bytes.</string>
+      <string id="SizeUnit_0">Automatic (B, KB, MB, GB)</string>
+      <string id="SizeUnit_1">Bytes (exact number)</string>
+      <string id="SizeUnit_2">KB</string>
+      <string id="SizeUnit_3">MB</string>
+      <string id="SizeUnit_4">GB</string>
+      <string id="SizeDecimals">Decimals in file sizes</string>
+      <string id="SizeDecimals_Help">0, 1 or 2 decimals for KB, MB and GB. The setting is locked in OneSFTP.</string>
       <string id="DateFormat">Date format</string>
       <string id="DateFormat_Help">The setting is locked in OneSFTP.</string>
       <string id="DateFormat_0">Danish (dd-mm-yyyy)</string>
@@ -140,6 +149,8 @@
       <presentation id="Language"><dropdownList refId="Language" noSort="true">Language</dropdownList></presentation>
       <presentation id="Editor"><textBox refId="Editor"><label>Editor for F4</label></textBox></presentation>
       <presentation id="Theme"><dropdownList refId="Theme" noSort="true">Theme</dropdownList></presentation>
+      <presentation id="SizeUnit"><dropdownList refId="SizeUnit" noSort="true">Show file sizes as</dropdownList></presentation>
+      <presentation id="SizeDecimals"><decimalTextBox refId="SizeDecimals" defaultValue="1">Decimals (0-2)</decimalTextBox></presentation>
       <presentation id="DateFormat"><dropdownList refId="DateFormat" noSort="true">Date format</dropdownList></presentation>
       <presentation id="ConnPanel"><dropdownList refId="ConnPanel" noSort="true">Panel for new connections</dropdownList></presentation>
       <presentation id="ConnTimeout"><decimalTextBox refId="ConnTimeout" defaultValue="20">Connection time limit (s)</decimalTextBox></presentation>

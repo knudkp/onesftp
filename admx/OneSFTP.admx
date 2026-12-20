@@ -267,6 +267,26 @@
         </enum>
       </elements>
     </policy>
+    <policy name="SizeUnit" class="Both" displayName="$(string.SizeUnit)" explainText="$(string.SizeUnit_Help)" key="Software\Policies\OneSFTP" presentation="$(presentation.SizeUnit)">
+      <parentCategory ref="CatGen" />
+      <supportedOn ref="SUPPORTED_Win10" />
+      <elements>
+        <enum id="SizeUnit" valueName="SizeUnit" required="true">
+          <item displayName="$(string.SizeUnit_0)"><value><decimal value="0" /></value></item>
+          <item displayName="$(string.SizeUnit_1)"><value><decimal value="1" /></value></item>
+          <item displayName="$(string.SizeUnit_2)"><value><decimal value="2" /></value></item>
+          <item displayName="$(string.SizeUnit_3)"><value><decimal value="3" /></value></item>
+          <item displayName="$(string.SizeUnit_4)"><value><decimal value="4" /></value></item>
+        </enum>
+      </elements>
+    </policy>
+    <policy name="SizeDecimals" class="Both" displayName="$(string.SizeDecimals)" explainText="$(string.SizeDecimals_Help)" key="Software\Policies\OneSFTP" presentation="$(presentation.SizeDecimals)">
+      <parentCategory ref="CatGen" />
+      <supportedOn ref="SUPPORTED_Win10" />
+      <elements>
+        <decimal id="SizeDecimals" valueName="SizeDecimals" minValue="0" maxValue="2" required="true" />
+      </elements>
+    </policy>
     <policy name="ConfirmDelete" class="Both" displayName="$(string.ConfirmDelete)" explainText="$(string.ConfirmDelete_Help)" key="Software\Policies\OneSFTP" valueName="ConfirmDelete">
       <parentCategory ref="CatGen" />
       <supportedOn ref="SUPPORTED_Win10" />

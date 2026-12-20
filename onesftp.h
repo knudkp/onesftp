@@ -82,6 +82,7 @@ typedef struct RFile {
     char owner[32];
     char group[32];
     unsigned attr;       /* lokale Windows-attributter (FILE_ATTRIBUTE_*) */
+    unsigned char sizecalc;   /* mappe: size er beregnet (Mellemrum / Beregn mappestørrelser) */
 } RFile;
 
 typedef struct RList { RFile *v; int n, cap; } RList;
@@ -504,7 +505,7 @@ void xlog_path(wchar_t *out, int cap);
 
 /* ---------- jobs.c ---------- */
 enum { J_CONNECT = 1, J_LIST, J_COPY, J_DELETE, J_MKDIR, J_RENAME, J_CHMOD, J_EDITGET, J_EDITPUT,
-       J_EXEC, J_SYNCSCAN, J_SYNCRUN, J_NEWFILE, J_KEEPALIVE, J_ARCOPEN, J_ARCNEW, J_PEEK, J_SEARCH };
+       J_EXEC, J_SYNCSCAN, J_SYNCRUN, J_NEWFILE, J_KEEPALIVE, J_ARCOPEN, J_ARCNEW, J_PEEK, J_SEARCH, J_DIRSIZE };
 
 typedef struct SyncItem {
     char *src, *dst;

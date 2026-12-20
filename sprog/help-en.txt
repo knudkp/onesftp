@@ -77,6 +77,8 @@ MARKING (red files)
   Num +  / Num -       Mark / unmark by pattern (*.php;*.css) – files and folders
   Num *                Invert              Ctrl+A  Mark all
   Ctrl+Num -           Unmark all
+  Space on a folder    Marks it and calculates its size
+  Alt+Shift+Enter      Calculate folder sizes (marked, otherwise all)
   Shift+F2             Compare folders (marks newer/missing files)
 
 OTHER

@@ -80,6 +80,8 @@ MARKIEREN (rote Dateien)
   Num +  / Num -       Nach Muster markieren / Markierung aufheben (*.php;*.css) – Dateien und Ordner
   Num *                Umkehren            Ctrl+A  Alle markieren
   Ctrl+Num -           Alle Markierungen aufheben
+  Leertaste auf Ordner Markiert ihn und berechnet seine Größe
+  Alt+Shift+Enter      Ordnergrößen berechnen (markierte, sonst alle)
   Shift+F2             Ordner vergleichen (markiert neuere/fehlende Dateien)
 
 SONSTIGES

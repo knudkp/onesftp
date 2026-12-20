@@ -1579,7 +1579,7 @@ Den korte udgave er "TEKNIK OG SIKKERHED.txt".
      og selve datamappen oprettes uden den (9.2).
   3. mingw-runtime med CFG: "de bygges med CFG fra mingw-w64 11.0.1's
      kildekode". byg.sh bygger ikke runtime-cfg/ (6.2).
-  4. Politikker: "43 indstillinger kan styres". Koden har 46 (42 + 4).
+  4. Politikker: rettet i 1.9.1 – dokumentationen siger nu 48, som koden og ADMX-filen (44 + 4).
   5. SMB: "SMB3-kryptering bruges, når serveren tilbyder det". Koden
      overlader det til Windows og skriver selv "hvis serveren kræver" (3.8).
   6. Eksport: kommentaren øverst i export.c nævner stadig PBKDF2 (1 mio.

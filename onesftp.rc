@@ -59,6 +59,7 @@ BEGIN
         MENUITEM "Fjern a&lle markeringer\tCtrl+Num -", IDM_SEL_NONE
         MENUITEM "&Invertér markering\tNum *", IDM_SEL_INVERT
         MENUITEM SEPARATOR
+        MENUITEM "&Beregn mappestørrelser\tAlt+Shift+Enter", IDM_DIRSIZE
         MENUITEM "&Sammenlign mapper\tShift+F2", IDM_COMPARE
     END
     POPUP "&Kommandoer"
