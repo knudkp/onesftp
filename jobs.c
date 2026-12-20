@@ -691,8 +691,11 @@ static int delete_local_recycle(Job *j)
     memset(&op, 0, sizeof op);
     op.wFunc = FO_DELETE;
     op.pFrom = list;
-    op.fFlags = FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_SILENT | FOF_NOERRORUI;
+    op.fFlags = FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_SILENT | FOF_NOERRORUI | FOF_NO_CONNECTED_ELEMENTS;
+    /* skal-funktionerne er hurtigst og stabilest i en STA-tråd (sådan som Stifinder selv kører dem) */
+    HRESULT ci = CoInitializeEx(NULL, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
     int r = SHFileOperationW(&op);
+    if (SUCCEEDED(ci)) CoUninitialize();
     free(list);
     if (r || op.fAnyOperationsAborted) {
         snprintf(j->err, sizeof j->err, "Nogle filer kunne ikke flyttes til papirkurven (fejl %d)", r);

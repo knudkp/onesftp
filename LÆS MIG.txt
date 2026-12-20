@@ -24,6 +24,11 @@ NYT I 1.9.1
 - Filen findes allerede / fejl under en overførsel: spørgsmålet vises nu
   nederst i selve fremskridtsvinduet, så kopiering og spørgsmål er én
   boks. Fremskridtsvinduet viser også den rigtige målmappe.
+- Sletning føles hurtigere: de slettede filer forsvinder fra listen med
+  det samme, mens de flyttes til papirkurven (eller slettes på serveren)
+  i baggrunden. Markøren bliver stående på den næste fil, og viser det
+  andet panel samme mappe, opdateres det også. Lokale sletninger viser
+  ikke længere et fremskridtsvindue, der blinker.
 - Omdøbning af skjulte filer som .htaccess testes nu automatisk på alle
   protokoller, der kan omdøbe (SFTP, SCP, FTP, FTPES, FTPS, WebDAV, S3,
   Azure). HTTP og TFTP kan ikke omdøbe – det findes ikke i protokollerne.

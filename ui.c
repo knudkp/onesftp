@@ -503,6 +503,7 @@ static void start_job(Job *j)
     g_job = j;
     DWORD delay = 700;
     if (j->type == J_COPY || j->type == J_DELETE || j->type == J_SYNCRUN || j->type == J_CHMOD) delay = 150;
+    if (j->type == J_DELETE && j->src && j->src->islocal) delay = 800;   /* lokal sletning: intet vindue, der blinker */
     if (j->type == J_CONNECT) delay = 300;
     if (j->silent || j->type == J_EDITPUT || j->type == J_KEEPALIVE) delay = 0xFFFFFFFF;
     g_progShowAt = delay == 0xFFFFFFFF ? 0 : GetTickCount() + delay;
@@ -1269,7 +1270,11 @@ static void on_job_done(Job *j)
         break;
     case J_DELETE:
         if (j->result && j->err[0] && !cancelled) msg_error(g_hwndMain, L"Sletning gav fejl", j->err);
-        panel_reload(p, NULL);
+        panel_reload(p, j->focus[0] ? j->focus : NULL);          /* markøren bliver hvor den var */
+        {
+            Panel *o = &P[1 - p->id];                             /* viser det andet panel samme mappe? */
+            if (o->conn == p->conn && !strcmp(o->path, p->path) && (o->conn->islocal || o->depth == p->depth)) panel_reload(o, NULL);
+        }
         break;
     case J_MKDIR:
     case J_RENAME:
@@ -1611,6 +1616,38 @@ static void copy_items_ex(Panel *s, Panel *d, const char *srcdir, int flat, int 
     submit(j);
 }
 
+/* Slet: fjern elementerne fra listen MED DET SAMME, så man ikke venter på papirkurven/serveren.
+   Listen læses igen bagefter (så fejl viser filerne igen). out = navnet, markøren skal stå på. */
+static int name_in(const char *n, const RFile *items, int cnt)
+{
+    for (int i = 0; i < cnt; i++) if (!strcmp(items[i].name, n)) return 1;
+    return 0;
+}
+
+static void panel_drop(Panel *p, const RFile *items, int cnt, char *out, size_t outsz)
+{
+    out[0] = 0;
+    int cur = panel_cursor(p) - p->hasParent;
+    if (cur < 0) cur = 0;
+    for (int i = cur; i < p->files.n && !out[0]; i++)          /* næste, der bliver tilbage */
+        if (!name_in(p->files.v[i].name, items, cnt)) scpy(out, p->files.v[i].name, outsz);
+    for (int i = cur - 1; i >= 0 && !out[0]; i--)              /* ellers den forrige */
+        if (!name_in(p->files.v[i].name, items, cnt)) scpy(out, p->files.v[i].name, outsz);
+    int o = 0;
+    for (int i = 0; i < p->files.n; i++) {
+        if (name_in(p->files.v[i].name, items, cnt)) { free(p->files.v[i].name); continue; }
+        p->files.v[o] = p->files.v[i];
+        p->marks[o] = 0;                                         /* de slettede var de markerede */
+        p->icons[o] = p->icons[i];
+        o++;
+    }
+    p->files.n = o;
+    ListView_SetItemCountEx(p->hList, panel_rows(p), LVSICF_NOSCROLL);
+    InvalidateRect(p->hList, NULL, TRUE);
+    panel_focus_name(p, out[0] ? out : NULL);
+    panel_info(p);
+}
+
 static void cmd_delete(void)
 {
     if (busy_check()) return;
@@ -1649,6 +1686,7 @@ static void cmd_delete(void)
     j->items = items;
     j->nitems = n;
     scpy(j->srcdir, p->path, sizeof j->srcdir);
+    if (!p->conn->isarchive) panel_drop(p, items, n, j->focus, sizeof j->focus);
     submit(j);
 }
 
