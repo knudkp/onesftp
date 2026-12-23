@@ -3,8 +3,8 @@ OneSFTP 1.9.1 – TEKNIK OG SIKKERHED (FULD UDGAVE)
 Den fulde tekniske dokumentation af OneSFTP: hvordan programmet er bygget,
 hvad det gør på netværket og på din pc, og hvordan det beskytter dig.
 
-Grundlag:   kildekoden på grenen "udvikling", commit 162b7ea (december 2026),
-            APP_VER = 1.9.0 i onesftp.h.
+Grundlag:   kildekoden til OneSFTP 1.9.1 (december 2026), APP_VER = 1.9.1 i
+            onesftp.h. Afsnit 8.10 beskriver det, der er nyt i 1.9.1.
 Forhold:    "TEKNIK OG SIKKERHED.txt" er den korte udgave, der også ligger i
             programmet (Hjælp → Teknik og sikkerhed). Dette dokument går
             dybere og er skrevet direkte ud fra koden. Hvor den korte udgave
@@ -75,6 +75,7 @@ INDHOLD
      8.7 F3/F4 (vis og rediger), midlertidige filer
      8.8 Træk og slip, udklipsholder, skærmoptagelse
      8.9 Sprog og temaer
+     8.10 Kolonner, filstørrelser, mappestørrelser og sletning (1.9.1)
   9. Data, indstillinger og organisationer
      9.1 Datamappen og filerne
      9.2 Filrettigheder
@@ -1095,6 +1096,50 @@ afkodere, valgt ud fra filens indhold.
   Loggen skrives altid på dansk.
 - Mørkt tema bruger udokumenterede, men stabile funktioner i uxtheme.dll
   (ordinal 104, 133, 135, 136 – de samme som Notepad++ m.fl. bruger).
+
+8.10 Kolonner, filstørrelser, mappestørrelser og sletning (1.9.1)
+-----------------------------------------------------------------
+Kort sagt: nye visninger i fillisterne og en hurtigere sletning. Ingen af dem
+åbner filer eller sender noget på netværket, som programmet ikke gjorde før.
+
+- Standardkolonner i begge paneler: Navn, Størrelse, Type, Ændret og
+  Attributter. Kolonnerne gemmes som logiske numre (0-7) i settings.ini;
+  Type har nr. 7, så ældre indstillinger stadig kan læses. Indstillinger fra
+  før 1.9.1 får Type sat ind efter Størrelse, og den gamle standard med alle
+  kolonner skiftes én gang til den nye standard (ColDefaults0/1 = 2), så et
+  senere eget valg bliver stående. En ugyldig rækkefølge (fx fra en
+  importeret fil) nulstilles til standarden.
+- Kolonnen Type: mapper står som "Mappe"; filer får Windows' typenavn fra
+  SHGetFileInfoW med SHGFI_USEFILEATTRIBUTES | SHGFI_TYPENAME. Der sendes kun
+  et kunstigt navn ("x" + endelsen, højst 16 tegn) – filen selv åbnes aldrig,
+  og navne fra en server når derfor aldrig en skal-udvidelse som sti.
+  Resultatet gemmes pr. endelse (højst 128). Uden et typenavn vises
+  "ENDELSE-fil".
+- Filstørrelser (Indstillinger → Filer og editor, eller højreklik på
+  kolonneoverskrifterne): automatisk (B/KB/MB/GB), præcise bytes eller fast
+  KB/MB/GB med 0-2 decimaler; 1 KB = 1024 bytes. Tallene afrundes korrekt,
+  og en fil, der er for lille til den valgte enhed, vises som "< 0,1 MB" i
+  stedet for 0. Valget kan låses af en organisation (politikkerne SizeUnit og
+  SizeDecimals, se 9.7). Selvtesten (/cfgtest) kontrollerer formateringen.
+- Mappestørrelser (Mellemrum/Insert på en mappe eller Alt+Shift+Enter): et
+  job (J_DIRSIZE) gennemgår mappen rekursivt via den samme filsystem-driver
+  som alt andet – lokalt, på servere og i arkiver (i sandkassen). Links
+  følges ikke (ingen dobbelttælling eller løkker), dybden er højst 64, og Esc
+  afbryder. Resultatet vises kun, hvis panelet stadig står i samme mappe.
+- Markering: Num +/Num - markerer nu også mapper; Shift+klik markerer et
+  område fra den forrige markørplads.
+- Sletning: de valgte elementer fjernes fra listen med det samme, og mappen
+  læses igen, når jobbet er færdigt – så en fejl viser filerne igen sammen
+  med fejlbeskeden. Lokalt bruges SHFileOperationW i en STA-tråd (som
+  Stifinder) med FOF_NO_CONNECTED_ELEMENTS, så kun det valgte slettes – ikke
+  også en "side_files"-mappe ved siden af en .html-fil.
+- "Filen findes allerede" og fejl under en overførsel vises nu inde i selve
+  fremskridtsvinduet (én boks). Valgene og deres betydning er de samme som
+  før; Esc og luk-krydset betyder altid Annullér. Teksten fra serveren
+  vises som almindelig tekst (aldrig som links eller kommandoer).
+- Selvtesten omdøber nu også til og fra en skjult fil (.htaccess) på alle
+  protokoller, der kan omdøbe (SFTP, SCP, FTP, FTPES, FTPS, WebDAV, S3 og
+  Azure). HTTP og TFTP har ingen omdøbning i protokollen.
 
 
 9. DATA, INDSTILLINGER OG ORGANISATIONER
