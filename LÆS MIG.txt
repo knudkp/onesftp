@@ -21,6 +21,10 @@ NYT I 1.9.1
   Windows' typenavn for filer (fx "Tekstdokument"). <MAPPE> står ikke
   længere i kolonnen Størrelse. Kolonnen kan slås fra med højreklik på
   kolonneoverskrifterne, og der sorteres efter endelse.
+- Nye standardkolonner i begge paneler: Navn, Størrelse, Type, Ændret og
+  Attributter. Rettigheder, Ejer og Gruppe slås til med højreklik på
+  kolonneoverskrifterne ("Standardkolonner" vender tilbage hertil). Har
+  du selv valgt kolonner, bliver dit valg stående.
 - Filstørrelser kan vises som du vil (Indstillinger → Filer og editor):
   automatisk (B, KB, MB, GB), præcist antal bytes eller fast KB, MB
   eller GB – med 0, 1 eller 2 decimaler. Standard er automatisk med én

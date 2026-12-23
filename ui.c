@@ -4322,7 +4322,8 @@ static void layout(void)
 #define NCOL 8
 static const wchar_t *COLNAME[NCOL] = {L"Navn", L"Størrelse", L"Ændret", L"Rettigheder", L"Attributter", L"Ejer", L"Gruppe", L"Type"};
 static const int COLDEF[NCOL] = {230, 80, 110, 76, 62, 70, 70, 110};
-static const int COLSTD[NCOL] = {0, 1, 7, 2, 3, 4, 5, 6};     /* standardrækkefølgen */
+static const int COLSTD[NCOL] = {0, 1, 7, 2, 4, 3, 5, 6};     /* standardrækkefølgen */
+#define COLMASK_STD 0x97      /* Navn, Størrelse, Type, Ændret, Attributter */
 
 /* "Type" for en fil: Windows' typenavn ud fra endelsen (kun navnet bruges – filen åbnes ikke), gemt pr. endelse */
 static void type_text(const RFile *f, wchar_t *out, int cap)
@@ -4420,7 +4421,7 @@ static void column_menu(Panel *p)
         AppendMenuW(m, MF_STRING | (c == 0 ? MF_GRAYED : 0) | ((c == 0 || (g_set.colmask[p->id] & (1 << c))) ? MF_CHECKED : 0), 100 + c, COLNAME[c]);
     }
     AppendMenuW(m, MF_SEPARATOR, 0, NULL);
-    AppendMenuW(m, MF_STRING, 200, L"Standard (alle kolonner)");
+    AppendMenuW(m, MF_STRING, 200, L"Standardkolonner");
     {
         HMENU sm = CreatePopupMenu();
         static const wchar_t *U[] = {L"Automatisk (B, KB, MB, GB)", L"Bytes (præcist tal)", L"KB", L"MB", L"GB"};
@@ -4448,7 +4449,7 @@ static void column_menu(Panel *p)
     }
     save_columns(p);
     if (r == 200) {
-        g_set.colmask[p->id] = 0xFF;
+        g_set.colmask[p->id] = COLMASK_STD;
         for (int c = 0; c < NCOL; c++) { g_set.colorder[p->id][c] = COLSTD[c]; g_set.colw[p->id][c] = 0; }
         g_set.colorder[p->id][NCOL] = -1;
     } else g_set.colmask[p->id] ^= 1 << (r - 100);

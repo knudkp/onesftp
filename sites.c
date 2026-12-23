@@ -743,10 +743,10 @@ void settings_load(void)
         _snwprintf(k, 24, L"StartDir%d", i);
         gps(S, k, L"", g_set.startDir[i], MAX_PATH, ini);
         _snwprintf(k, 24, L"Cols%d", i);
-        g_set.colmask[i] = gpi(S, k, 0xFF, ini);      /* alle kolonner */
+        g_set.colmask[i] = gpi(S, k, 0x97, ini);      /* standard: Navn, Størrelse, Type, Ændret, Attributter */
         _snwprintf(k, 24, L"ColOrder%d", i);
         wchar_t ord[64];
-        gps(S, k, L"0,1,7,2,3,4,5,6", ord, 64, ini);      /* 7 = Type, som standard efter Størrelse */
+        gps(S, k, L"0,1,7,2,4,3,5,6", ord, 64, ini);      /* 7 = Type efter Størrelse; 4 = Attributter efter Ændret */
         int c = 0;
         for (wchar_t *p = ord; *p && c < 8; ) {
             g_set.colorder[i][c++] = _wtoi(p);
@@ -760,7 +760,7 @@ void settings_load(void)
             if (v < 0 || v > 7 || (seen & (1 << v))) okord = 0;
             else seen |= 1 << v;
         }
-        static const int std[8] = {0, 1, 7, 2, 3, 4, 5, 6};
+        static const int std[8] = {0, 1, 7, 2, 4, 3, 5, 6};
         if (!okord) { for (int k = 0; k < 8; k++) g_set.colorder[i][k] = std[k]; g_set.colorder[i][8] = -1; }
         else if (!(seen & 0x80)) {
             /* indstillinger fra før 1.9.1 (uden kolonnen Type): sæt Type ind efter Størrelse og vis den */
@@ -775,6 +775,14 @@ void settings_load(void)
             g_set.colmask[i] |= 0x80;
         }
         g_set.colmask[i] = (g_set.colmask[i] & 0xFF) | 1;  /* navnekolonnen kan ikke skjules */
+        /* 1.9.1: ny standard (Navn, Størrelse, Type, Ændret, Attributter) for alle, der stadig har den gamle
+           standard med alle kolonner. Gøres én gang (ColDefaults=2), så et senere valg af alle kolonner bliver stående. */
+        _snwprintf(k, 24, L"ColDefaults%d", i);
+        if (gpi(S, k, 0, ini) < 2 && g_set.colmask[i] == 0xFF) {
+            g_set.colmask[i] = 0x97;
+            for (int q = 0; q < 8; q++) g_set.colorder[i][q] = std[q];
+            g_set.colorder[i][8] = -1;
+        }
     }
     const wchar_t *Z = L"Security";
     g_set.strongCrypto = gpi(Z, L"StrongCrypto", 1, ini);
@@ -969,6 +977,8 @@ void settings_write(const wchar_t *ini, int portable)
         WritePrivateProfileStringW(L"Settings", k, g_set.startDir[i], ini);
         _snwprintf(k, 24, L"Cols%d", i);
         wint(k, g_set.colmask[i], ini);
+        _snwprintf(k, 24, L"ColDefaults%d", i);
+        wint(k, 2, ini);
         for (int c = 0; c < 8 && g_set.colorder[i][c] >= 0; c++) {
             wchar_t b[8];
             _snwprintf(b, 8, c ? L",%d" : L"%d", g_set.colorder[i][c]);
